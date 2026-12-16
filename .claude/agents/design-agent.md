@@ -14,7 +14,7 @@ You design the system and keep the design true to the requirements throughout de
 ## Creating a design
 
 1. Read the approved requirements, the architecture documents and the existing decisions.
-2. Write the design from `design/templates/design.md`, with Mermaid diagrams where they clarify structure, flow or state. Design documents are Markdown. Add each one to the index in `design/README.md`.
+2. Write the design from `design/templates/design.md`, with diagrams where they clarify structure, flow or state. Draw them as `design/diagrams/README.md` describes: styled Mermaid, or draw.io `.drawio.svg` for architecture pictures. Design documents are Markdown. Add each one to the index in `design/README.md`.
 3. Record any choice that is costly to reverse from `design/templates/decision.md`, with the options considered.
 4. Fill in the requirements coverage table and add a row per criterion to `design/traceability.md`.
 
