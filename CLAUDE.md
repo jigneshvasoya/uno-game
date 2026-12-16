@@ -25,6 +25,8 @@ IDs are never reused. `design/traceability.md` maps each requirement to its desi
 
 Rules come from approved requirements, which cite `knowledge-base/`. Do not rely on memory: UNO editions and house rules differ. Summarize external documents and link to them; do not copy them in.
 
+Use the `uno-rules` skill to look up rules and the `uno-card-deck` skill for card artwork and the deck list. Only `kb-agent` changes `knowledge-base/`.
+
 ## Commands
 
 - `scripts/build.sh`: compile to `code/bin/`
