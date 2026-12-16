@@ -21,7 +21,7 @@ As the player who starts a game, I want to choose the card theme for that game, 
 
 **Out:**
 
-- Other players choosing or changing the theme.
+- Other players choosing or changing the theme, except the player who takes over when the starter leaves (AC15).
 - Themes for the table, page background or anything other than cards (open question 3).
 - Any change to the deck, card IDs or rules. A theme changes only how a card looks.
 - Artwork copied from another product or seller, the UNO logo or Mattel card art.
@@ -37,6 +37,7 @@ As the player who starts a game, I want to choose the card theme for that game, 
 - **REQ-010-AC7:** Given a started game, when a player refreshes the browser, returns after leaving, or the game is paused and resumed, then the cards still show in the same theme.
 - **REQ-010-AC8:** Given a game in progress, when the player who started it picks another theme, then every player's cards switch to the new theme without refreshing, and the game state, turn, hands and timers are unchanged.
 - **REQ-010-AC13:** Given a game in progress, when any player other than the one who started it tries to change the theme, then they have no way to do so.
+- **REQ-010-AC15:** Given the player who started the game has left it, when the next player in join order who is still in the game picks another theme, then it changes as in AC8; nobody else can change it.
 - **REQ-010-AC14:** Given the theme changed during a game, when a player refreshes or the game is resumed, then the cards show in the latest theme, and the game history shows that latest theme.
 - **REQ-010-AC9:** Given a finished game, when someone views it in the game history, then the name of the theme it was played with is shown.
 - **REQ-010-AC10:** Given any theme, when a card is shown, then its color and value can be read from the visible left stripe in an overlapping hand, each color keeps its own shape (red diamond, yellow circle, green hexagon, blue square), 6 and 9 are underlined, and its alt text is the same as in the default theme.
@@ -48,8 +49,18 @@ As the player who starts a game, I want to choose the card theme for that game, 
 - Accessibility: every theme keeps the reference deck's rule that color is never the only cue, and text and symbols keep enough contrast to read at hand size.
 - All theme artwork is original to this project.
 
+## Themes
+
+The first set, proposed. Each is original artwork and keeps AC10 and AC11.
+
+| Theme | Look |
+|---|---|
+| Classic (default) | The current reference deck. |
+| Bold Pop | Inspired by the reference image: full-bleed flat color, a thick white border, and big white numerals and symbols with a heavy black outline and offset shadow. The center holds a large white panel in the color's own shape (diamond, circle, hexagon, square) instead of an oval. Wilds are black with the four shapes in their colors. |
+| Retro Comic | Cream paper with a halftone dot texture, ink-black outlines, and slightly faded print colors. |
+| Neon Night | Near-black cards with glowing color outlines and symbols, for a dark table. |
+
 ## Open questions
 
-1. **Who changes the theme if the player who started the game leaves it?** Proposed: nobody; the theme stays as it is.
-2. **Which themes ship first?** The reference image could not be opened from here, so its style is not yet described. Proposed: the default theme plus two new ones in the spirit of the reference image, named once the owner confirms the style.
-3. **Cards only, or the table too?** Proposed: cards only for now; a table theme can be a later requirement.
+1. **Which themes ship first?** Proposed: the four in **Themes** below.
+2. **Cards only, or the table too?** Proposed: cards only for now; a table theme can be a later requirement.

@@ -17,3 +17,9 @@ Then, settling who picks:
 Asked whether the theme can change after the start:
 
 "theme can also be change in the middle of the game, when it happens, all players view should be refreshed with selected style"
+
+Asked who changes the theme if the player who started the game leaves:
+
+"yes, next player can take over."
+
+The owner also uploaded the reference image: a sheet of flat-colored cards with a white border, a tilted white oval, large white numerals with a thick black outline and a drop shadow, and turned-round corner indices. The tilted oval and the card layout are Mattel's UNO trade dress, so themes take only the general style (bold flat color, white border, outlined chunky numerals), not that layout.
