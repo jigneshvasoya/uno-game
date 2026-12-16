@@ -27,6 +27,10 @@ Rules come from approved requirements, which cite `knowledge-base/`. Do not rely
 
 Use the `uno-rules` skill to look up rules and the `uno-card-deck` skill for card artwork and the deck list. Only `kb-agent` changes `knowledge-base/`.
 
+## Pull requests
+
+Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one needs an assignee and a label.
+
 ## Commands
 
 - `scripts/build.sh`: compile to `code/bin/`
