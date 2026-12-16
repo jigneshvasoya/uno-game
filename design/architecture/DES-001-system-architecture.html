@@ -103,7 +103,7 @@ stateDiagram-v2
 </ul>
 
 <h3 id="time">Time</h3>
-<p>The server counts playing time only while the state is Playing. A player's time to UNO is saved when they first hold one card, and never replaced. The winner's finishing time is the playing time when the game ends.</p>
+<p>The server counts playing time only while the state is Playing. When the server loads a saved game, playing time continues from the last saved move. A player's time to UNO is saved when they first hold one card, and never replaced. The winner's finishing time is the playing time when the game ends.</p>
 
 <h3 id="rules-kept-as-settings">Rules kept as settings</h3>
 <p>REQ-009 has the rules taken from Mattel 42001pr. That sheet leaves these points open, and the project owner settled them.</p>
@@ -204,7 +204,7 @@ erDiagram
 </tr>
 <tr>
 <td><code>POST /api/session</code></td>
-<td>Sign in: <code>{name, pin}</code></td>
+<td>Sign in: <code>{name, pin}</code>. Never creates a player.</td>
 </tr>
 <tr>
 <td><code>DELETE /api/session</code></td>
@@ -331,7 +331,8 @@ erDiagram
 <pre><code class="language-json">{
   &quot;version&quot;: 42,
   &quot;state&quot;: &quot;playing&quot;,
-  &quot;you&quot;: { &quot;id&quot;: 1, &quot;hand&quot;: [&quot;red-2&quot;, &quot;wild&quot;], &quot;playable&quot;: [&quot;red-2&quot;, &quot;wild&quot;] },
+  &quot;you&quot;: { &quot;id&quot;: 1, &quot;hand&quot;: [&quot;red-2&quot;, &quot;wild&quot;], &quot;playable&quot;: [&quot;red-2&quot;, &quot;wild&quot;],
+           &quot;canCallUno&quot;: true, &quot;risksChallenge&quot;: true },
   &quot;players&quot;: [
     { &quot;id&quot;: 1, &quot;name&quot;: &quot;Maya&quot;, &quot;cards&quot;: 2, &quot;connected&quot;: true },
     { &quot;id&quot;: 2, &quot;name&quot;: &quot;Arjun&quot;, &quot;cards&quot;: 5, &quot;connected&quot;: true }
@@ -343,9 +344,26 @@ erDiagram
   &quot;color&quot;: &quot;red&quot;,
   &quot;drawPile&quot;: 61,
   &quot;waitingFor&quot;: &quot;play&quot;,
+  &quot;catchable&quot;: null,
+  &quot;revealed&quot;: null,
+  &quot;pausedBy&quot;: null,
+  &quot;lastGame&quot;: 118,
   &quot;playedMs&quot;: 480000
 }
 </code></pre>
+<div class="scroll"><table>
+<thead>
+<tr><th>Field</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>waitingFor</code></td><td><code>play</code>, <code>drawn</code> (play or keep the drawn card), <code>challenge</code> (answer a Wild Draw 4) or <code>color</code> (choose for a starting Wild)</td></tr>
+<tr><td><code>risksChallenge</code></td><td>You hold a card of the color in play, so a Wild Draw 4 could be challenged successfully. Sent only to you.</td></tr>
+<tr><td><code>catchable</code></td><td>The player who has one card and has not called UNO, if any</td></tr>
+<tr><td><code>revealed</code></td><td>After a challenge, the other player and their cards. Sent only to the challenger, until the next action.</td></tr>
+<tr><td><code>pausedBy</code></td><td>Who paused the game, or whose connection was lost</td></tr>
+<tr><td><code>lastGame</code></td><td>The newest finished game. When a game ends, the client opens its results. If the game ended and this did not change, there was no winner.</td></tr>
+</tbody>
+</table></div>
 
 <h3 id="errors">Errors</h3>
 <p>The body is <code>{"error": "code", "message": "text for the player"}</code>.</p>
@@ -363,7 +381,7 @@ erDiagram
 </tr>
 <tr>
 <td>401</td>
-<td><code>no_session</code>, <code>wrong_name_or_pin</code></td>
+<td><code>no_session</code>, <code>wrong_pin</code></td>
 </tr>
 <tr>
 <td>403</td>
@@ -371,7 +389,7 @@ erDiagram
 </tr>
 <tr>
 <td>404</td>
-<td><code>not_found</code></td>
+<td><code>not_found</code>, <code>unknown_name</code> (the client then offers to create the player)</td>
 </tr>
 <tr>
 <td>409</td>
@@ -442,7 +460,7 @@ sequenceDiagram
 
 <h2 id="security">Security</h2>
 <ul>
-<li><strong>Hidden cards:</strong> views are built per player and never contain another hand or the draw pile's contents. A test must check this for every action.</li>
+<li><strong>Hidden cards:</strong> views are built per player and never contain another hand or the draw pile's contents. The only exception is <code>revealed</code>, which shows one hand to a challenger. A test must check this for every action.</li>
 <li><strong>Shuffling:</strong> uses <code>crypto/rand</code> in production and a fixed source in tests.</li>
 <li><strong>PINs:</strong> 6 digits, stored as bcrypt hashes. After 5 wrong attempts, a name is locked for 15 minutes. Attempts are also limited by network address.</li>
 <li><strong>Forgotten PINs:</strong> the owner resets one with a command on the server.</li>
@@ -495,7 +513,7 @@ sequenceDiagram
 </tr>
 <tr>
 <td>REQ-002</td>
-<td>Server-checked actions and per-player views. </td>
+<td>Server-checked actions and per-player views.</td>
 </tr>
 <tr>
 <td>REQ-003</td>
