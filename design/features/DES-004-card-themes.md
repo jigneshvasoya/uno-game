@@ -1,6 +1,6 @@
 # DES-004: Card themes
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, [2026-12-16](../../requirements/inbox/2026-12-16-card-themes-design-approval.md)
 - **Requirements:** REQ-010
 - **Decisions:** [ADR-007](../decisions/ADR-007-pregenerated-theme-images.md)
 
@@ -21,7 +21,7 @@ The artwork comes from the reference deck generator (`knowledge-base/card-deck/g
 
 ![The four themes](../../knowledge-base/card-deck/themes/themes-preview.png)
 
-**Bold Pop departs from REQ-010's Themes table in one point:** its center panel is the color's shape in a darker tint, ringed in white and black, not a white panel, because a white numeral on a white panel is hard to read at hand size. This needs the owner's decision; if accepted, the Themes row of REQ-010 is updated to match.
+Bold Pop's center panel is the color's shape in a darker tint, ringed in white and black, so the white numeral reads at hand size; the owner approved this and REQ-010 was updated to match.
 
 ## Who can change the theme
 

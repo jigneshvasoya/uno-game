@@ -1,6 +1,6 @@
 # REQ-010: Card themes
 
-- **Status:** Approved by the project owner, [2026-12-16](../inbox/2026-12-16-card-themes-approval.md)
+- **Status:** Approved by the project owner, [2026-12-16](../inbox/2026-12-16-card-themes-approval.md); Bold Pop panel approved [2026-12-16](../inbox/2026-12-16-card-themes-design-approval.md)
 - **Priority:** Should
 - **Source:** [Card themes ask](../inbox/2026-12-16-card-themes.md); card readability rules from the [reference deck](../../knowledge-base/card-deck/README.md); style from the owner's [reference image](../../knowledge-base/notes/card-style-reference-errorstar.md)
 - **Depends on:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-007, REQ-008
@@ -56,7 +56,7 @@ The first set, approved with this requirement. Each is original artwork and keep
 | Theme | Look |
 |---|---|
 | Classic (default) | The current reference deck. |
-| Bold Pop | Inspired by the reference image: full-bleed flat color, a thick white border, and big white numerals and symbols with a heavy black outline and offset shadow. The center holds a large white panel in the color's own shape (diamond, circle, hexagon, square) instead of an oval. Wilds are black with the four shapes in their colors. |
+| Bold Pop | Inspired by the reference image: full-bleed flat color, a thick white border, and big white numerals and symbols with a heavy black outline and offset shadow. The center holds a large panel in the color's own shape (diamond, circle, hexagon, square), in a darker tint ringed in white and black, instead of an oval. Wilds are black with the four shapes in their colors. |
 | Retro Comic | Cream paper with a halftone dot texture, ink-black outlines, and slightly faded print colors. |
 | Neon Night | Near-black cards with glowing color outlines and symbols, for a dark table. |
 

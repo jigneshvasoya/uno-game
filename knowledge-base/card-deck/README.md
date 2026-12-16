@@ -29,7 +29,7 @@
 
 ## Themes
 
-Added 2026-12-16 at the project owner's request for [REQ-010](../../requirements/features/REQ-010-card-themes.md), and not yet reviewed by the owner; only `classic` is the accepted look. A theme changes only how a card looks. Every theme has the same 55 images (each `deck.json` ID plus `back.svg`), the same `<title>` text as classic for alt text, the same 240 x 360 size and the same 56-unit left stripe with the value at the top and the color's shape at the bottom. All Design rules above apply to every theme.
+Added 2026-12-16 at the project owner's request for [REQ-010](../../requirements/features/REQ-010-card-themes.md). The owner accepted all four looks on 2026-12-16. A theme changes only how a card looks. Every theme has the same 55 images (each `deck.json` ID plus `back.svg`), the same `<title>` text as classic for alt text, the same 240 x 360 size and the same 56-unit left stripe with the value at the top and the color's shape at the bottom. All Design rules above apply to every theme.
 
 ![Theme preview](themes/themes-preview.png)
 

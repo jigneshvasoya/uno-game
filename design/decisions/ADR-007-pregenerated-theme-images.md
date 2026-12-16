@@ -1,6 +1,6 @@
 # ADR-007: Ship each card theme as generated image files
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **Requirements:** REQ-010
 
