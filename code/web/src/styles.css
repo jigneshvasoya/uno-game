@@ -1,0 +1,98 @@
+/* Styles from design/features/screens/mockups.html (DES-002, Style). */
+@font-face { font-family: Fredoka; src: url(/fonts/fredoka-600.woff2) format("woff2"); font-weight: 600; font-display: swap }
+:root { --paper:#FBF6EA; --ink:#23243A; --table:#DCE3E1; --line:#B4C0BD; --soft:#56586B;
+  --red:#D2303C; --yellow:#F4B81C; --green:#1E8449; --blue:#2460C0; --bad:#A3202B }
+* { box-sizing: border-box; margin: 0 }
+body { background: var(--table); color: var(--ink); font: 16px/1.45 system-ui, "DejaVu Sans", sans-serif; min-height: 100vh }
+h1, h2, button, .num { font-family: Fredoka, system-ui, sans-serif; font-weight: 600; line-height: 1.15 }
+button { font-size: 18px; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer }
+button:disabled, button[aria-disabled="true"].plain { color: #6A6C7C; border-color: var(--line); background: none; cursor: default }
+button.main { background: var(--ink); color: var(--paper) }
+button.main:disabled { background: none; color: #6A6C7C }
+button.link { min-height: 0; padding: 0; border: 0; background: none; text-decoration: underline; font: inherit }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px }
+input { width: 100%; height: 48px; font: inherit; padding: 0 14px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink) }
+label { display: block; font-weight: 600; margin-bottom: 6px }
+small { color: var(--soft); font-size: 14px }
+a { color: var(--ink) }
+section { display: none; min-height: 100vh }
+section.on { display: flex }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+.error { color: var(--bad); font-weight: 600 }
+.notice { background: var(--paper); border: 2px solid var(--line); border-radius: 12px; padding: 10px 14px }
+.banner { position: fixed; top: 0; left: 0; right: 0; z-index: 10; background: var(--ink); color: var(--paper); text-align: center; padding: 8px }
+
+#home { align-items: center; justify-content: center; gap: 88px; padding: 24px; position: relative }
+.form { width: 380px; display: grid; gap: 20px }
+.form h1 { font-size: 46px }
+
+.people { width: 460px; max-width: 100%; padding: 0; list-style: none; border-top: 2px solid var(--line) }
+.people li { display: flex; justify-content: space-between; padding: 14px 4px; border-bottom: 2px solid var(--line); font-size: 18px }
+.people li.off { color: var(--soft) }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
+.row.center { justify-content: center }
+
+#table { flex-direction: column; justify-content: space-between; padding: 20px 28px 0; position: relative; overflow: hidden; gap: 12px }
+.bar { display: flex; justify-content: space-between; align-items: center }
+.bar button { min-height: 44px; font-size: 16px }
+.seats { display: flex; justify-content: center; gap: 64px; flex-wrap: wrap }
+.seat { text-align: center; padding: 8px 16px 10px; border-radius: 14px; border: 2px solid transparent }
+.seat.next { border-color: var(--line) }
+.seat.off { color: var(--soft) }
+.seat .catch { min-height: 36px; font-size: 15px; margin-top: 6px; border-color: var(--bad); color: var(--bad) }
+.mini { display: flex; justify-content: center; height: 66px; margin-bottom: 6px }
+.mini img { width: 44px; margin-left: -28px } .mini img:first-child { margin-left: 0 }
+.off .mini { opacity: .4 }
+.mid { display: flex; justify-content: center; align-items: center; gap: 36px }
+.pile { text-align: center } .pile img { width: 140px; display: block; margin-bottom: 6px }
+.now { width: 220px } .now .num { font-size: 22px; display: flex; gap: 10px; align-items: center }
+.now .shape { width: 22px; height: 22px }
+.revealed .mini img { width: 40px; margin-left: -20px }
+.me { text-align: center }
+.me h2 { font-size: 26px; margin-bottom: 12px }
+.acts { display: flex; justify-content: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap }
+.me .error { margin-bottom: 10px }
+.hand { display: flex; justify-content: safe center; height: 196px; overflow-x: auto; overflow-y: hidden; padding: 0 8px }
+.hand .card { padding: 0; border: 0; background: none; min-height: 0; border-radius: 10px; width: 150px; flex: none; margin-left: -72px; align-self: flex-start; transition: transform .12s }
+.hand .card:first-child { margin-left: 0 }
+.hand .card img { width: 100%; display: block; filter: drop-shadow(-2px 1px 2px #23243a40) }
+.hand .card.no { margin-top: 26px }
+.hand .card.no img { filter: brightness(.8) saturate(.65) drop-shadow(-2px 1px 2px #23243a40) }
+.hand .card.ok:hover, .hand .card.ok:focus-visible { transform: translateY(-8px) }
+.hand .card:focus-visible { outline-offset: -2px; position: relative; z-index: 1 }
+
+.veil { position: fixed; inset: 0; background: #23243ab3; display: grid; place-items: center; z-index: 5 }
+.pick { background: var(--paper); border-radius: 18px; padding: 28px; text-align: center; width: 440px; max-width: calc(100vw - 32px) }
+.pick h2 { font-size: 26px; margin-bottom: 18px }
+.pick p { margin-bottom: 18px } .pick small { display: block; margin-top: 16px }
+.colors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px }
+.swatch { height: 96px; border: 0; color: var(--paper); display: flex; align-items: center; justify-content: center; gap: 12px }
+.swatch.red { background: var(--red) } .swatch.yellow { background: var(--yellow); color: var(--ink) }
+.swatch.green { background: var(--green) } .swatch.blue { background: var(--blue) }
+.swatch svg.on-swatch { width: 30px; height: 30px; fill: currentColor !important }
+.swatch:disabled { opacity: .6 }
+
+th { text-align: left; font-size: 14px; color: var(--soft) } th, td { padding: 13px 6px; border-bottom: 2px solid var(--line) }
+td:nth-child(n+3), th:nth-child(n+3), .facts td:nth-child(2) { text-align: right } td.num { font-size: 22px }
+.page, #lobby { flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px }
+h1 { font-size: 46px }
+table { width: 760px; max-width: 100%; border-collapse: collapse; font-size: 18px }
+.side { width: 420px; display: grid; gap: 16px } .side table { width: 100% }
+
+@media (max-width: 600px) {
+  #home { flex-direction: column; align-items: stretch; gap: 40px } .form, .side, .people { width: 100% } h1, .form h1 { font-size: 36px }
+  #table { padding: 12px 10px 0 }
+  .seats { gap: 2px } .seat { padding: 8px 6px }
+  .mini img { width: 36px; margin-left: -27px } .mini { height: 54px }
+  .mid { gap: 16px; flex-wrap: wrap } .pile img { width: 112px }
+  .now { width: 100%; text-align: center } .now .num { justify-content: center }
+  /* 44 pixels of each card stay visible, enough to tap (DES-002). */
+  .hand { height: 158px; justify-content: flex-start } .hand .card { width: 110px; margin-left: -66px } .hand .card.no { margin-top: 18px }
+  .me h2 { font-size: 22px }
+  table { font-size: 16px } th, td { padding: 10px 4px }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important }
+  .hand .card.ok:hover, .hand .card.ok:focus-visible { transform: none }
+}

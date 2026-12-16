@@ -52,3 +52,61 @@ func TestHomePageLoads(t *testing.T) {
 		t.Fatalf("GET / = %d, want an HTML page", resp.StatusCode)
 	}
 }
+
+// The built image serves the real client and its card images (DES-003,
+// Testing). Checked only against a running stack.
+func TestClientIsBuiltIn(t *testing.T) {
+	base := os.Getenv("BASE_URL")
+	if base == "" {
+		t.Skip("BASE_URL not set")
+	}
+	base = strings.TrimSuffix(base, "/")
+	resp, err := client.Get(base + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if strings.Contains(string(body), "not built into this server") || !strings.Contains(string(body), `id="root"`) {
+		t.Fatalf("GET / served the placeholder, not the client")
+	}
+	for _, path := range []string{"/cards/red-7.svg", "/cards/back.svg", "/fonts/fredoka-600.woff2", "/games/1"} {
+		resp, err := client.Get(base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("GET %s = %d, want 200", path, resp.StatusCode)
+		}
+	}
+}
+
+// Visitors get the table view without signing in (REQ-003-AC3, DES-001).
+func TestEventStreamAndRankingOpen(t *testing.T) {
+	base := os.Getenv("BASE_URL")
+	if base == "" {
+		t.Skip("BASE_URL not set")
+	}
+	base = strings.TrimSuffix(base, "/")
+	resp, err := client.Get(base + "/api/ranking")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/ranking = %d", resp.StatusCode)
+	}
+	req, _ := http.NewRequest(http.MethodGet, base+"/api/events", nil)
+	stream := &http.Client{}
+	resp, err = stream.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	buf := make([]byte, 512)
+	n, _ := resp.Body.Read(buf)
+	if !strings.HasPrefix(string(buf[:n]), "event: view\ndata: {") {
+		t.Fatalf("stream began %q", buf[:n])
+	}
+}

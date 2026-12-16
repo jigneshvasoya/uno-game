@@ -6,11 +6,12 @@
 | `internal/server/` | HTTP layer: Gin routes, event stream, serving the client. The only package that imports Gin. |
 | `internal/store/` | PostgreSQL access and schema migrations (`migrations/*.sql`). The only package that uses the database. |
 | `internal/game/` | Game rules, with no HTTP or storage code |
+| `internal/table/` | The site's one game: joining, starting, pausing, timers, times and each player's view |
 | `web/` | React client, built with Vite and embedded with the `client` build tag |
 | `docker/` | Dockerfiles and compose files |
 | `tests/` | Smoke, UAT and regression suites |
 
-The server is a skeleton so far: `/healthz` and the event stream work, and the other routes from DES-001 answer `501 not_implemented`.
+Every route from DES-001 and DES-003 works. The owner's command to reset a forgotten PIN (REQ-004-AC6) is not built yet.
 
 ## Configuration
 
