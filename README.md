@@ -1,20 +1,83 @@
 # uno-game
 
-A multi-player UNO game, built as a web application in Go.
+A multiplayer UNO game for the web: a Go server (Gin) with a React client, storing games in PostgreSQL and running as a Docker Compose stack.
 
-## Layout
+![The game table](design/features/screens/table.png)
+
+## Contents
+
+- [Run the game with Docker Compose](#run-the-game-with-docker-compose)
+- [Repository layout](#repository-layout)
+- [Requirements](#requirements)
+- [Design](#design)
+- [Code](#code)
+- [Build, run and test scripts](#build-run-and-test-scripts)
+- [Knowledge base](#knowledge-base)
+- [Agents and workflow](#agents-and-workflow)
+
+## Run the game with Docker Compose
+
+The stack in [`code/docker/`](code/docker/) has two services: `app`, the server with the client built in, and `db`, PostgreSQL. From the repository root, copy the settings file, set `POSTGRES_PASSWORD`, and start it:
+
+```sh
+cp code/docker/.env.example code/docker/.env
+docker compose -f code/docker/compose.yaml up --build
+```
+
+Open <http://localhost:8080>. [`scripts/stack.sh`](scripts/README.md) wraps the same stack (`up`, `rebuild`, `status`, `logs`, `down`) and waits for `/healthz`. HTTPS is left to a proxy outside the stack. See the [Docker README](code/docker/README.md) for the services, settings, building the image alone and backups.
+
+## Repository layout
 
 | Directory | Holds | Owning agent |
 |---|---|---|
-| [`requirements/`](requirements/) | Asks and structured feature requirements | `requirements-agent` |
-| [`design/`](design/) | Design documents, diagrams, decisions, traceability | `design-agent` |
-| [`code/`](code/) | Go source and all tests | `development-agent`, `test-agent` |
-| [`knowledge-base/`](knowledge-base/) | UNO rule sources, notes and the reference card deck | `kb-agent` |
-| [`scripts/`](scripts/) | Build, run and test scripts | `build-agent` |
-| [`.claude/agents/`](.claude/agents/) | Agent definitions | you |
-| [`.claude/skills/`](.claude/skills/) | Skills used by the agents | `kb-agent` for knowledge-base skills, otherwise you |
+| [`requirements/`](requirements/README.md) | Raw asks and structured feature requirements | `requirements-agent` |
+| [`design/`](design/README.md) | Designs, decision records, diagrams, traceability | `design-agent` |
+| [`code/`](code/README.md) | Go server, React client, Docker files and tests | `development-agent`, `build-agent`, `test-agent` |
+| [`scripts/`](scripts/README.md) | Build, run, stack and test scripts | `build-agent` |
+| [`knowledge-base/`](knowledge-base/README.md) | UNO rule sources, notes and the reference card deck | `kb-agent` |
+| [`.claude/agents/`](.claude/agents/) | Agent definitions | project owner |
+| [`.claude/skills/`](.claude/skills/) | Skills the agents use | `kb-agent` for knowledge-base skills, otherwise project owner |
 
-## Workflow
+[`CLAUDE.md`](CLAUDE.md) holds the rules every agent follows.
+
+## Requirements
+
+Each feature is a requirement `REQ-nnn` with numbered acceptance criteria, citing the knowledge base for game rules. Raw asks go in [`requirements/inbox/`](requirements/inbox/) and become files in [`requirements/features/`](requirements/features/). Ten requirements are approved so far, from joining and playing a game to history, ranking, pause and resume, card rules and card themes. The [requirements index](requirements/README.md#index) lists them with their status.
+
+## Design
+
+[DES-001](design/architecture/DES-001-system-architecture.md) describes the system architecture, and feature designs cover the [screens](design/features/DES-002-screens.md), the [web client](design/features/DES-003-web-client.md) and [card themes](design/features/DES-004-card-themes.md). Decision records in [`design/decisions/`](design/decisions/README.md) explain choices such as Gin, React, server-sent events and PostgreSQL. [Traceability](design/traceability.md) maps every acceptance criterion to its design, code and tests, and the [diagrams guide](design/diagrams/README.md) sets how diagrams are drawn. Start at the [design index](design/README.md).
+
+## Code
+
+| Path | Purpose |
+|---|---|
+| [`code/cmd/server/`](code/cmd/server/) | Program entry point |
+| [`code/internal/`](code/internal/) | `server` (HTTP and event stream), `store` (PostgreSQL and migrations), `game` (rules engine), `table` (the site's one game), `theme` (card themes) |
+| [`code/web/`](code/web/README.md) | React and TypeScript client, built with Vite and embedded in the server |
+| [`code/docker/`](code/docker/README.md) | Dockerfile and Compose stack |
+| [`code/tests/`](code/tests/README.md) | Smoke, UAT and regression suites; unit tests sit beside the source |
+
+The [code README](code/README.md) lists the configuration variables, such as `PORT` and `DATABASE_URL`.
+
+## Build, run and test scripts
+
+| Script | Purpose |
+|---|---|
+| `scripts/build.sh` | Compile the server to `code/bin/`, embedding the client when `npm` is available |
+| `scripts/run.sh` | Run the server locally (`PORT`, default 8080; `DATABASE_URL` required) |
+| `scripts/stack.sh [up\|rebuild\|status\|logs\|down]` | Manage the Docker Compose stack |
+| `scripts/test.sh [unit\|smoke\|uat\|regression\|full]` | Run tests (default `full`). Set `TEST_DATABASE_URL` to include the store tests. |
+
+Running without Docker needs Go (the version in [`code/docker/Dockerfile`](code/docker/Dockerfile)), Node for the client, and a PostgreSQL database. See the [scripts README](scripts/README.md) and the [tests README](code/tests/README.md).
+
+## Knowledge base
+
+UNO editions and house rules differ, so the game's rules come from cited sources rather than memory. [`knowledge-base/`](knowledge-base/README.md) indexes external rule sheets in [`links.md`](knowledge-base/links.md), keeps our own summaries in [`notes/`](knowledge-base/notes/README.md), and holds the original [reference card deck](knowledge-base/card-deck/README.md) with its themes and generator. Agents read it through the `uno-rules` and `uno-card-deck` skills.
+
+## Agents and workflow
+
+Work moves through five stages, each done by an agent in [`.claude/agents/`](.claude/agents/) and each starting only from the approved output of the one before.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
@@ -36,15 +99,7 @@ flowchart LR
 ```
 
 1. Put a raw ask in `requirements/inbox/`.
-2. Have each agent do its stage, for example:
-   `Use the requirements-agent to process requirements/inbox/my-ask.md`
-3. Review and approve the result before starting the next stage.
+2. Have each agent do its stage, for example `Use the requirements-agent to process requirements/inbox/my-ask.md`.
+3. Review and approve the result before starting the next stage. Only the project owner approves.
 
-## Quick start
-
-Needs Go 1.24 or later.
-
-```sh
-scripts/test.sh          # every test suite
-scripts/run.sh           # http://localhost:8080/healthz
-```
+Pull requests follow the [`github-pr` skill](.claude/skills/github-pr/SKILL.md): each one needs an assignee and a label, and is merged only on the owner's ask.
