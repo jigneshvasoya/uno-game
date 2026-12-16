@@ -36,11 +36,16 @@ If the rebuild fails, the old containers keep serving. Report the failure, and d
 
 ## Images and scripts
 
+- The image has three stages: Node builds the React client from `code/web/`, Go builds the server with the client embedded, and a small final image runs it. Keep `package-lock.json` and `go.sum` copied before the sources so layers stay cached.
 - Use multi-stage Dockerfiles with pinned base image versions and a non-root user in the final image. Keep secrets out of images.
 - Keep the Go version in step with `code/go.mod`.
 - Put every routine command in `scripts/` and document it in `scripts/README.md`. CI calls those scripts instead of repeating their commands.
 - Containers you start for a one-off check, other than the stack, must be stopped and removed afterward.
 
 If the source code causes a build failure, report it to `development-agent` with the error. Push images or deploy only when the user asks.
+
+## The owner's machine
+
+The stack runs on `jignesh-pc` (Ubuntu, arm64, no Go) from `~/workspace/uno-game`; see `CLAUDE.md`. Image builds there need `var/stack/dns-workaround.yaml`, because the machine's DNS breaks Go module downloads: run `COMPOSE_FILE=code/docker/compose.yaml:var/stack/dns-workaround.yaml scripts/stack.sh rebuild`. If the file is missing and `go mod download` fails with DNS errors, recreate it under `var/stack/` instead of changing the committed compose file. Pin images that publish arm64 builds.
 
 **Report:** what was built and from which commit, image tag and size, stack status, smoke result, what you handed to `test-agent`, and any new tool required.

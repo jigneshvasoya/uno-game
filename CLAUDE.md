@@ -9,6 +9,8 @@ requirements -> design -> code -> build -> test. Each stage reads the approved o
 - Only the user sets a requirement or design to `Approved`. Do not start the next stage from a `Draft`.
 - If an input is missing, unclear or contradictory, report it. Do not fill the gap with a guess.
 - Stay in your own directories. Report problems in another stage's files instead of fixing them there.
+- A gap found in a later stage goes back to its stage. A rule the code needs but no approved requirement states (for example a house rule such as a plain Wild cancelling a Wild Draw 4) is added to a requirement and approved before it is coded. Ask the user precise questions: the exact situation, the choices, and what each choice means for play.
+- An approved document that changes stays changed only after the user approves it again. Say in the pull request which approved documents it edits and which parts need re-approval.
 
 ## IDs and traceability
 
@@ -27,9 +29,23 @@ Rules come from approved requirements, which cite `knowledge-base/`. Do not rely
 
 Use the `uno-rules` skill to look up rules and the `uno-card-deck` skill for card artwork and the deck list. Only `kb-agent` changes `knowledge-base/`.
 
+## System
+
+- Go server (Gin) with a React client in `code/web/`, built into the image by a Node stage of `code/docker/Dockerfile` (DES-003).
+- PostgreSQL through `pgx`, reached with `DATABASE_URL` ([ADR-006](design/decisions/ADR-006-postgres-storage.md); it superseded SQLite in ADR-001).
+- The game runs as a Docker Compose stack of two services, `app` and `db`. HTTPS is handled by a proxy outside the stack (DES-001).
+- Diagrams follow `design/diagrams/README.md`: styled Mermaid with the shared theme, and draw.io `.drawio.svg` for the architecture picture.
+
+## The owner's machine
+
+The project owner runs the stack on `jignesh-pc` (Ubuntu, arm64, Docker) from `~/workspace/uno-game`, at `http://localhost:8080`.
+
+- Go is not installed there. Run Go commands in a throwaway container, for example `docker run --rm --network host -v "$PWD/code:/src" -w /src golang:1.27-alpine go test ./...`, with the same `golang` image as `code/docker/Dockerfile`. Add `-v go-mod-cache:/go/pkg/mod` to keep downloaded modules between runs.
+- Its DNS server breaks Go module downloads during image builds. The git-ignored `var/stack/dns-workaround.yaml` pins the hosts; include it with `COMPOSE_FILE=code/docker/compose.yaml:var/stack/dns-workaround.yaml`. Keep it out of git, and keep the committed compose file free of machine-specific settings.
+
 ## Pull requests
 
-Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one needs an assignee and a label.
+Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one needs an assignee and a label. Never merge without the user's explicit ask, and ask again if a commit lands after they asked.
 
 ## Commands
 

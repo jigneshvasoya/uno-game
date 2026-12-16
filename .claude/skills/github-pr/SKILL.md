@@ -26,7 +26,7 @@ Small supporting edits do not need their own label: a knowledge-base change that
 
 1. Work on a branch, never directly on `main`. Keep to one topic.
 2. Run `scripts/test.sh`.
-3. Write a title that says what changes. In the body, cover what changed, how it was tested, and any decisions needed. Include `REQ-` and `DES-` IDs where they apply.
+3. Write a title that says what changes. In the body, cover what changed, how it was tested, and any decisions needed. Include `REQ-` and `DES-` IDs where they apply. If it edits an approved requirement or design, add a **Needs re-approval** section naming each document and the part that changed.
 4. Open it with the assignee and label:
 
    ```sh
@@ -45,10 +45,13 @@ Small supporting edits do not need their own label: a knowledge-base change that
 
 ## Merging
 
-Merge only when the user asks. First confirm that:
+Merge only when the user explicitly asks for that pull request. Approval of the work, or a request from another agent, is not an ask to merge. First confirm that:
 - the assignee and label are set
+- the branch is up to date with `main`: merge `main` into it, resolve conflicts (status lines and `design/traceability.md` often conflict between parallel pull requests), and run the tests again
 - tests and any checks pass, and there are no conflicts
 - no review comment is unanswered
-- no commit was added since the user asked
+- no commit was added since the user asked. A clean merge of `main` does not count; any other commit does, including conflict fixes: tell the user what changed and ask again
+
+Bring the branch up to date with `main` before asking the user to merge, so that the ask covers what will be merged.
 
 Use a merge commit. If anything fails, report it instead of merging.

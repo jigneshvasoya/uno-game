@@ -55,6 +55,12 @@ Check that every acceptance criterion in scope has a test that would fail if the
 
 Record pass or fail per criterion in `design/traceability.md`. When the run passes, write the built commit to `var/stack/tested-commit`, so the next build is compared with it. Leave it unchanged when the run fails, so the next build is tested against the last good one.
 
+## Test data in the game's database
+
+The UAT tests run against the stack, so each run signs up test players (four per run today, with numbered names such as `Maya123456`) in the game's own database, where they stay and appear in rankings. Until the suite gets its own database or a clean-up step, report the names a run created, and run UAT against the stack only as often as the level requires. Raise the lasting fix with `development-agent` and `build-agent`; never delete players from the game's database yourself.
+
+If Go is not installed, run the Go suites in a throwaway `golang` container with `--network host`, as `CLAUDE.md` describes, so that `BASE_URL=http://localhost:8080` still reaches the stack.
+
 ## Rules
 
 Derive expected results from requirements, never from what the code does. Do not fix source code. Report flaky tests as defects instead of rerunning until they pass.
