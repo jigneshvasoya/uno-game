@@ -1,0 +1,10 @@
+# Used by BuildKit for the Dockerfile in this folder. Keeps the build context
+# small and keeps local builds, client packages and secrets out of the image.
+**/bin
+**/node_modules
+web/dist
+**/.env
+**/*.env
+docker
+tests
+**/*_test.go
