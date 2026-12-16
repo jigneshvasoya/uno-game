@@ -1,6 +1,6 @@
 # REQ-009: Card rules
 
-- **Status:** Draft. Approved on 2026-12-15, then changed; REQ-009-AC28 need approval.
+- **Status:** Approved by the project owner, 2026-12-15
 - **Priority:** Must
 - **Source:** [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md), chosen as the baseline in [approvals](../inbox/2026-12-15-approvals.md); open points settled in [this reply](../inbox/2026-12-15-card-rules-approval.md)
 - **Depends on:** REQ-002

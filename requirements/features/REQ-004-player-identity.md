@@ -1,6 +1,6 @@
 # REQ-004: Recognize returning players
 
-- **Status:** Draft. Approved on 2026-12-15, then changed; REQ-004-AC5, REQ-004-AC6 need approval.
+- **Status:** Approved by the project owner, 2026-12-15
 - **Priority:** Must
 - **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md). Implied by ranks and history
 - **Depends on:** none
