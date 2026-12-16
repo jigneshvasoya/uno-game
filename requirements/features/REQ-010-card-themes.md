@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Priority:** Should
-- **Source:** [Card themes ask](../inbox/2026-12-16-card-themes.md); card readability rules from the [reference deck](../../knowledge-base/card-deck/README.md)
+- **Source:** [Card themes ask](../inbox/2026-12-16-card-themes.md); card readability rules from the [reference deck](../../knowledge-base/card-deck/README.md); style from the owner's [reference image](../../knowledge-base/notes/card-style-reference-errorstar.md)
 - **Depends on:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-007, REQ-008
 
 ## User story
