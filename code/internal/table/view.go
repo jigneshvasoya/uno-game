@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/jigneshvasoya/uno-game/code/internal/game"
+	"github.com/jigneshvasoya/uno-game/code/internal/theme"
 )
 
 // View is one player's table view (DES-001, Table view, with the fields
@@ -30,6 +31,10 @@ type View struct {
 	LastGame    int64        `json:"lastGame"`
 	PlayedMs    int64        `json:"playedMs"`
 	Ended       *Ended       `json:"ended,omitempty"`
+	// Theme is the table's card theme, sent to everyone; ThemeHolder is who
+	// can change it, sent to seated players (DES-004, Interfaces).
+	Theme       string `json:"theme"`
+	ThemeHolder *int64 `json:"themeHolder,omitempty"`
 }
 
 // You is the viewer's own part of the view.
@@ -65,7 +70,8 @@ func (t *Table) ViewFor(viewer int64) View {
 
 func (t *Table) view(viewer int64) View {
 	s := &t.s
-	v := View{Version: s.Version, State: s.State, LastGame: s.LastGame, Ended: s.Ended, Players: []ViewPlayer{}}
+	v := View{Version: s.Version, State: s.State, LastGame: s.LastGame, Ended: s.Ended, Players: []ViewPlayer{},
+		Theme: theme.OrDefault(s.Theme)}
 	seat := s.seatOf(viewer)
 	if seat < 0 {
 		for _, p := range s.Seats {
@@ -74,6 +80,9 @@ func (t *Table) view(viewer int64) View {
 		return v
 	}
 	v.You = &You{ID: viewer}
+	if h := t.themeHolder(); h != 0 {
+		v.ThemeHolder = &h
+	}
 	v.Starter = s.Starter
 	v.LastAction = s.LastAction
 	v.PlayedMs = t.played()

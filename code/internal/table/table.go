@@ -17,6 +17,7 @@ import (
 
 	"github.com/jigneshvasoya/uno-game/code/internal/game"
 	"github.com/jigneshvasoya/uno-game/code/internal/store"
+	"github.com/jigneshvasoya/uno-game/code/internal/theme"
 )
 
 // Timings from DES-001 and REQ-007.
@@ -53,6 +54,8 @@ type Store interface {
 	ClearCurrent(ctx context.Context) error
 	FinishGame(ctx context.Context, g store.FinishedGame) (int64, error)
 	LastGameID(ctx context.Context) (int64, error)
+	PlayerTheme(ctx context.Context, id int64) (string, error)
+	SetPlayerTheme(ctx context.Context, id int64, theme string) error
 }
 
 // Clock gives the time and runs functions later. Tests pass a fake.
@@ -134,6 +137,8 @@ type snapshot struct {
 	LastAction  *LastAction `json:"lastAction,omitempty"`
 	LastGame    int64       `json:"lastGame"`
 	Ended       *Ended      `json:"ended,omitempty"`
+	// Theme is the table's card theme (REQ-010, DES-004).
+	Theme string `json:"theme,omitempty"`
 }
 
 func (s snapshot) clone() snapshot {
@@ -176,7 +181,7 @@ func New(ctx context.Context, st Store, clock Clock, rnd game.Rand, settings gam
 	if err != nil {
 		return nil, err
 	}
-	t.s = snapshot{State: StateWaiting, Seats: []Seat{}, LastGame: last}
+	t.s = snapshot{State: StateWaiting, Seats: []Seat{}, LastGame: last, Theme: theme.Default}
 	version, data, ok, err := st.LoadCurrent(ctx)
 	if err != nil {
 		return nil, err
@@ -188,6 +193,7 @@ func New(ctx context.Context, st Store, clock Clock, rnd game.Rand, settings gam
 		}
 		s.Version = version
 		s.LastGame = last
+		s.Theme = theme.OrDefault(s.Theme) // REQ-010-AC12
 		switch s.State {
 		case StatePlaying:
 			s.State = StatePaused
@@ -228,8 +234,16 @@ func (t *Table) played() int64 {
 // commit saves n and makes it the table's state, then sends every view. If
 // saving fails, the table stays as it was (DES-001, Failure handling).
 func (t *Table) commit(ctx context.Context, n snapshot) error {
+	return t.save(ctx, n, true)
+}
+
+// save is commit; move false keeps the move version, for a change that does
+// not alter the game, so an action chosen just before it is still current.
+func (t *Table) save(ctx context.Context, n snapshot, move bool) error {
 	n.Version = t.s.Version + 1
-	n.MoveVersion = n.Version
+	if move {
+		n.MoveVersion = n.Version
+	}
 	now := t.clock.Now()
 	if n.State == StatePlaying && t.s.State == StatePlaying {
 		// Save the time played so far, so that a restart continues from the
@@ -272,6 +286,9 @@ func (t *Table) Join(ctx context.Context, p Player) error {
 	n.Seats = append(n.Seats, Seat{Player: p})
 	n.Starter = n.Seats[0].ID
 	n.Ended = nil
+	if len(n.Seats) == 1 {
+		n.Theme = t.rememberedTheme(ctx, p.ID) // REQ-010-AC4, AC5
+	}
 	if err := t.commit(ctx, n); err != nil {
 		return err
 	}
@@ -303,8 +320,14 @@ func (t *Table) removeWaiting(ctx context.Context, i int) error {
 	n := t.s.clone()
 	n.Seats = append(n.Seats[:i], n.Seats[i+1:]...)
 	n.Starter = 0
+	n.Theme = theme.Default
 	if len(n.Seats) > 0 {
 		n.Starter = n.Seats[0].ID // REQ-001-AC11
+		if n.Starter == t.s.Starter {
+			n.Theme = t.s.Theme
+		} else {
+			n.Theme = t.rememberedTheme(ctx, n.Starter) // REQ-010-AC5
+		}
 	}
 	return t.commit(ctx, n)
 }
@@ -425,7 +448,7 @@ func (t *Table) abandon(ctx context.Context, reason string, by int64) error {
 	}
 	t.stopPauseTimer()
 	n := snapshot{State: StateWaiting, Seats: []Seat{}, LastGame: t.s.LastGame,
-		Ended: &Ended{Reason: reason, By: by}, Version: t.s.Version}
+		Ended: &Ended{Reason: reason, By: by}, Version: t.s.Version, Theme: theme.Default}
 	t.resetSeats(n)
 	return nil
 }
@@ -518,7 +541,8 @@ func (t *Table) Act(ctx context.Context, p Player, a ActionRequest) error {
 // finish saves the results and opens the table for the next game.
 func (t *Table) finish(ctx context.Context, n snapshot, played int64) error {
 	g := n.Game
-	fg := store.FinishedGame{StartedAt: n.StartedAt, EndedAt: t.clock.Now().UTC(), PlayedMs: played}
+	fg := store.FinishedGame{StartedAt: n.StartedAt, EndedAt: t.clock.Now().UTC(), PlayedMs: played,
+		Theme: n.Theme} // REQ-010-AC14
 	for i, seat := range n.Seats {
 		r := store.Result{PlayerID: seat.ID, Won: i == g.Winner, CardsLeft: len(g.Players[i].Hand), UnoMs: seat.UnoMs}
 		if i == g.Winner {
@@ -541,7 +565,7 @@ func (t *Table) finish(ctx context.Context, n snapshot, played int64) error {
 	winner := n.Seats[g.Winner].ID
 	la := n.LastAction
 	t.resetSeats(snapshot{State: StateWaiting, Seats: []Seat{}, LastGame: id,
-		Ended: &Ended{Reason: EndWon, By: winner}, LastAction: la})
+		Ended: &Ended{Reason: EndWon, By: winner}, LastAction: la, Theme: theme.Default})
 	return nil
 }
 
@@ -667,4 +691,70 @@ func (t *Table) stopPauseTimer() {
 		t.pauseTimer.Stop()
 		t.pauseTimer = nil
 	}
+}
+
+// rememberedTheme returns the theme a player last picked, or the default.
+// A failed lookup is logged and gives the default.
+func (t *Table) rememberedTheme(ctx context.Context, id int64) string {
+	th, err := t.store.PlayerTheme(ctx, id)
+	if err != nil {
+		log.Printf("table: theme of player %d: %v", id, err)
+	}
+	return theme.OrDefault(th)
+}
+
+// themeHolder returns the player who can change the theme, or 0 (DES-004,
+// Who can change the theme). While waiting it is the starter. During a game
+// it is the starter while connected, otherwise the first connected player in
+// join order (REQ-010-AC15).
+func (t *Table) themeHolder() int64 {
+	s := &t.s
+	if s.State == StateWaiting {
+		return s.Starter
+	}
+	if t.conns[s.Starter] > 0 {
+		return s.Starter
+	}
+	for _, seat := range s.Seats {
+		if t.conns[seat.ID] > 0 {
+			return seat.ID
+		}
+	}
+	return 0
+}
+
+// SetTheme changes the table's card theme. Only the theme holder can, at
+// any time (REQ-010-AC2, AC3, AC8, AC13, AC15). The game itself is not
+// changed, and the change keeps the move version, so a pending action is
+// not refused as stale. The pick is also remembered for the player
+// (REQ-010-AC5).
+func (t *Table) SetTheme(ctx context.Context, p Player, id string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !theme.Valid(id) {
+		return refuse(400, "invalid_request", "That card theme does not exist.")
+	}
+	if t.s.seatOf(p.ID) < 0 {
+		return refuse(403, "not_in_game", "You are not in this game.")
+	}
+	holder := t.themeHolder()
+	if p.ID != holder {
+		msg := "Only the player who started the game can change the cards."
+		if i := t.s.seatOf(holder); i >= 0 {
+			msg = "Only " + t.s.Seats[i].Name + " can change the cards now."
+		}
+		return refuse(403, "not_starter", msg)
+	}
+	if id == t.s.Theme {
+		return nil
+	}
+	n := t.s.clone()
+	n.Theme = id
+	if err := t.save(ctx, n, false); err != nil {
+		return err
+	}
+	if err := t.store.SetPlayerTheme(ctx, p.ID, id); err != nil {
+		log.Printf("table: remember theme of player %d: %v", p.ID, err)
+	}
+	return nil
 }

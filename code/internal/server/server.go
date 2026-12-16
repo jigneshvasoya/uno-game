@@ -90,6 +90,7 @@ func New(opts Options) (http.Handler, error) {
 		game.POST("/resume", a.tableCall(a.table.Resume))
 		game.POST("/end", a.tableCall(a.table.End))
 		game.POST("/actions", a.act)
+		game.POST("/theme", a.setTheme)
 	}
 
 	r.NoMethod(func(c *gin.Context) {
@@ -105,6 +106,7 @@ var routes = [][2]string{
 	{"GET", "/events"}, {"GET", "/games"}, {"GET", "/games/:id"}, {"GET", "/players/:id"},
 	{"GET", "/ranking"}, {"POST", "/game/join"}, {"POST", "/game/leave"}, {"POST", "/game/start"},
 	{"POST", "/game/pause"}, {"POST", "/game/resume"}, {"POST", "/game/end"}, {"POST", "/game/actions"},
+	{"POST", "/game/theme"},
 }
 
 // apiError is the error body from DES-001, Errors.
