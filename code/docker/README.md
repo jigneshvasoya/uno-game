@@ -26,7 +26,7 @@ Stop with `docker compose -f code/docker/compose.yaml down`. Add `-v` only to de
 
 | Service | Image | Notes |
 |---|---|---|
-| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release` and `DATABASE_URL`. Published on `PORT` (default 8080). |
+| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release` and `DATABASE_URL`. Published on `PORT` (default 8080). Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
 | `db` | `postgres:18-alpine` | Data in the `pgdata` volume. Not published to the host. The app starts once it is healthy. |
 
 ## Build the image alone
@@ -39,6 +39,5 @@ docker run --rm -p 8080:8080 -e DATABASE_URL=postgres://... uno-game
 ## Not covered yet
 
 - **Client:** the React client is not in `code/web/` yet. Once it is, add a Node stage that runs the Vite build, and build Go with `-tags client` (DES-001, "Building the client").
-- **App healthcheck:** the design (PR 11) has the binary provide `uno-server -healthcheck`, which calls `/healthz`. Once the server has that flag, add `healthcheck: test: ["CMD", "/usr/local/bin/uno-server", "-healthcheck"]` to `app`. It is left out until then, because the current binary would start a second server instead.
 - **HTTPS:** DES-001 puts the server behind HTTPS. That proxy depends on where the game is hosted, so it is not in this stack.
 - **Backups:** back up the `pgdata` volume, for example with `pg_dump`.
