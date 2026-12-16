@@ -1,0 +1,51 @@
+---
+name: github-pr
+description: Rules for pull requests in this repository, including the required assignee and labels. Use whenever opening, updating, labeling, reviewing or merging a pull request.
+---
+
+# Pull requests
+
+## Required on every pull request
+
+1. **Assignee:** `jigneshvasoya`, always, until the project owner changes this rule.
+2. **Label:** at least one from this table. Add one for each area the pull request mainly changes.
+
+| Label | Use for | Typical paths |
+|---|---|---|
+| `KB` | Knowledge base | `knowledge-base/`, `kb-agent`, knowledge-base skills |
+| `DESIGN` | Design | `design/` |
+| `BUILD` | CI/CD and build | `.github/workflows/`, `code/docker/`, `scripts/` |
+| `DOCS` | Documentation | `README.md`, `CLAUDE.md`, other guides and skills |
+
+Small supporting edits do not need their own label: a knowledge-base change that also updates a README is only `KB`. If no label fits, such as for game code, ask the user which to use. Do not create labels without asking.
+
+## Opening
+
+1. Work on a branch, never directly on `main`. Keep to one topic.
+2. Run `scripts/test.sh`.
+3. Write a title that says what changes. In the body, cover what changed, how it was tested, and any decisions needed. Include `REQ-` and `DES-` IDs where they apply.
+4. Open it with the assignee and label:
+
+   ```sh
+   gh pr create --base main --title "..." --body-file body.md --assignee jigneshvasoya --label KB
+   ```
+
+   If `gh pr` is unavailable, use the REST API:
+
+   ```sh
+   gh api repos/jigneshvasoya/uno-game/pulls -f title="..." -f head=BRANCH -f base=main -F body=@body.md
+   gh api repos/jigneshvasoya/uno-game/issues/NUMBER/assignees -f 'assignees[]=jigneshvasoya'
+   gh api repos/jigneshvasoya/uno-game/issues/NUMBER/labels -f 'labels[]=KB'
+   ```
+
+5. Read the pull request back to confirm the assignee and label. Fix them if a later push changes its scope.
+
+## Merging
+
+Merge only when the user asks. First confirm that:
+- the assignee and label are set
+- tests and any checks pass, and there are no conflicts
+- no review comment is unanswered
+- no commit was added since the user asked
+
+Use a merge commit. If anything fails, report it instead of merging.

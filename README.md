@@ -12,7 +12,7 @@ A multi-player UNO game, built as a web application in Go.
 | [`knowledge-base/`](knowledge-base/) | UNO rule sources, notes and the reference card deck | `kb-agent` |
 | [`scripts/`](scripts/) | Build, run and test scripts | `build-agent` |
 | [`.claude/agents/`](.claude/agents/) | Agent definitions | you |
-| [`.claude/skills/`](.claude/skills/) | Knowledge-base skills used by the agents | `kb-agent` |
+| [`.claude/skills/`](.claude/skills/) | Skills used by the agents | `kb-agent` for knowledge-base skills, otherwise you |
 
 ## Workflow
 
