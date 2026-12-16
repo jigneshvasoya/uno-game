@@ -35,6 +35,7 @@ Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one need
 
 - `scripts/build.sh`: compile to `code/bin/`
 - `scripts/run.sh`: run locally (`PORT`, default 8080)
+- `scripts/stack.sh [up|rebuild|status|logs|down]`: the Docker Compose stack (server and PostgreSQL). `build-agent` keeps it running and rebuilds it after final code changes; `test-agent` tests every build.
 - `scripts/test.sh [unit|smoke|uat|regression|full]`: run tests (default `full`)
 
 The root `.gitignore` ignores directories named `build/`, `dist/`, `lib/` and `var/`. Do not use those names for files that must be committed.
