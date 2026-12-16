@@ -26,8 +26,8 @@ Stop with `docker compose -f code/docker/compose.yaml down`. Add `-v` only to de
 
 | Service | Image | Notes |
 |---|---|---|
-| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release` and `DATABASE_URL`. Published on `UNO_PORT` (default 8080). |
-| `db` | `postgres:18-alpine` | Data in the `db-data` volume. Not published to the host. The app starts once it is healthy. |
+| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release` and `DATABASE_URL`. Published on `PORT` (default 8080). |
+| `db` | `postgres:18-alpine` | Data in the `pgdata` volume. Not published to the host. The app starts once it is healthy. |
 
 ## Build the image alone
 
@@ -40,4 +40,4 @@ docker run --rm -p 8080:8080 -e DATABASE_URL=postgres://... uno-game
 
 - **Client:** the React client is not in `code/web/` yet. Once it is, add a Node stage that runs the Vite build, and build Go with `-tags client` (DES-001, "Building the client").
 - **HTTPS:** DES-001 puts the server behind HTTPS. That proxy depends on where the game is hosted, so it is not in this stack.
-- **Backups:** back up the `db-data` volume, for example with `pg_dump`.
+- **Backups:** back up the `pgdata` volume, for example with `pg_dump`.

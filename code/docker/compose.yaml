@@ -3,7 +3,7 @@
 #   cp code/docker/.env.example code/docker/.env   # then set a password
 #   docker compose -f code/docker/compose.yaml up --build
 #
-# The game is then at http://localhost:8080 (change with UNO_PORT).
+# The game is then at http://localhost:8080 (change with PORT).
 # Put an HTTPS proxy in front of it for anything beyond local play (DES-001).
 
 name: uno-game
@@ -20,7 +20,7 @@ services:
       GIN_MODE: release
       DATABASE_URL: postgres://${POSTGRES_USER:-uno}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in code/docker/.env}@db:5432/${POSTGRES_DB:-uno}?sslmode=disable
     ports:
-      - "${UNO_PORT:-8080}:8080"
+      - "${PORT:-8080}:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -35,7 +35,7 @@ services:
     volumes:
       # PostgreSQL 18 images keep their data under /var/lib/postgresql/18/,
       # so the volume is mounted one level up.
-      - db-data:/var/lib/postgresql
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
@@ -45,4 +45,4 @@ services:
     # No port is published to the host.
 
 volumes:
-  db-data:
+  pgdata:
