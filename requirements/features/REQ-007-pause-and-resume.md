@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Priority:** Must
-- **Source:** [First version](../inbox/2026-12-15-first-version.md)
+- **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md)
 - **Depends on:** REQ-002, REQ-008
 
 ## User story
@@ -22,14 +22,22 @@ As a player, I want to pause a game and resume it later, so that we do not lose 
 - **REQ-007-AC3:** Given a paused game, when it is resumed, then hands, piles, color, direction, scores and turn are exactly as they were.
 - **REQ-007-AC4:** Given a paused game, when every player closes their browser and returns later, then it can still be resumed.
 - **REQ-007-AC5:** Given a paused game, when a new person tries to join, then they are refused.
+- **REQ-007-AC6:** Given a game in progress, when any player pauses it, then it pauses.
+- **REQ-007-AC7:** Given a paused game with every player connected, when the player who started it resumes it, then play continues. Nobody else can resume it.
+- **REQ-007-AC8:** Given a paused game with a player missing, when someone tries to resume it, then it is refused and the missing players are named.
+- **REQ-007-AC9:** Given a game has been paused for 24 hours, when that time is reached, then it ends without a winner and a new game can begin.
+- **REQ-007-AC10:** Given a game in progress or paused, when the server restarts, then the game can be resumed from its last state.
 
 ## Non-functional needs
 
-See question 3 about server restarts.
+The game must be stored after every move, so a restart loses nothing.
+
+## Decisions
+
+- Any player can pause. The player who started the game resumes it, once everyone is back.
+- A pause lasts up to 24 hours.
+- A game survives a server restart.
 
 ## Open questions
 
-1. **Who can pause and resume?** Suggested: any player can pause; the player who started the game resumes it.
-2. **How long can a game stay paused?** With one game at a time, it blocks everyone else. Suggested: 24 hours, then it ends without a winner.
-3. **Must a game survive a server restart or update?** Suggested: yes, since "resume from last state" implies it.
-4. **Must everyone be back before it resumes?** Suggested: yes.
+1. **Can players end a paused game early?** Without this, one player who quits for good blocks the whole site for 24 hours. Suggested: the player who started the game can end it, without a winner.

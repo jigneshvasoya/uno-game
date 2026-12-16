@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Priority:** Must
-- **Source:** [First version](../inbox/2026-12-15-first-version.md)
+- **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md)
 - **Depends on:** none
 
 ## User story
@@ -22,14 +22,22 @@ As a player, I want to join a game from my web browser, so that I can play with 
 - **REQ-001-AC3:** Given a game that has started, when a new person tries to join, then they are refused and told that the game has started.
 - **REQ-001-AC4:** Given a game that has started, when an existing player returns, then they get their own place back and do not count as a new player.
 - **REQ-001-AC5:** Given a game already exists, when anyone tries to create a second one at the same time, then they are refused.
+- **REQ-001-AC6:** Given 2 to 10 players are waiting, when the player who joined first starts the game, then it starts. Nobody else can start it.
+- **REQ-001-AC7:** Given fewer than 2 players are waiting, when the first player tries to start, then it is refused with a reason.
+- **REQ-001-AC8:** Given 10 players are waiting, when another person tries to join, then they are refused and told that the game is full.
+- **REQ-001-AC9:** Given a game has ended, when anyone opens the site, then they can join the next one.
 
 ## Non-functional needs
 
 Works in a web browser, with nothing to install.
 
+## Decisions
+
+- The whole site has one game at a time, with no separate rooms.
+- The player who joined first starts the game. If they leave before it starts, the next player to have joined takes over.
+- 2 to 10 players, as in [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md).
+- The next game can begin as soon as the current one ends.
+
 ## Open questions
 
-1. **What does "just have one game" mean?** This draft assumes one game running at a time for the whole site, with no separate rooms.
-2. **Who can start the game?** Suggested: the first player to join.
-3. **How many players can join?** Suggested: 2 to 10, as in [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md).
-4. **When can the next game begin?** Suggested: as soon as the current one ends. A paused game would hold up everyone else.
+- none

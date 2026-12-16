@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Priority:** Must
-- **Source:** [First version](../inbox/2026-12-15-first-version.md). Implied by ranks and history
+- **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md). Implied by ranks and history
 - **Depends on:** none
 
 ## User story
@@ -17,16 +17,20 @@ As a player, I want the site to know me each time I play, so that my wins, times
 
 ## Acceptance criteria
 
-- **REQ-004-AC1:** Given a player has played before, when they come back and play again, then both games appear under the same player.
-- **REQ-004-AC2:** Given a name belongs to an existing player, when someone else tries to use it, then they cannot add results to that player.
+- **REQ-004-AC1:** Given a player has played before, when they sign in with the same name and PIN and play again, then both games appear under the same player.
+- **REQ-004-AC2:** Given a name belongs to an existing player, when someone enters it with the wrong PIN, then they are refused.
+- **REQ-004-AC3:** Given repeated wrong PINs for a name, when another attempt is made, then it is refused for a while, even with the right PIN.
+- **REQ-004-AC4:** Given a signed-in player, when they use another device, then they can sign in there with the same name and PIN.
 
 ## Non-functional needs
 
-Depends on the method chosen. Passwords or email addresses would need to be stored securely.
+PINs are stored only as secure hashes. No email address or other personal data is collected.
+
+## Decisions
+
+- Players use a name and a PIN.
+- The owner resets a forgotten PIN.
 
 ## Open questions
 
-1. **How should players identify themselves?** This was not in the request, but ranks and history across games need it. Options:
-   - **Name and PIN (suggested):** quick, works on any device and needs no email. A forgotten PIN needs help from the owner.
-   - **Name remembered by the browser:** quickest, but a new device or cleared browser starts a new player.
-   - **Full account with email and password:** strongest, but the most work and personal data to protect.
+- none
