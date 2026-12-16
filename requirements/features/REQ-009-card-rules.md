@@ -1,0 +1,53 @@
+# REQ-009: Card rules
+
+- **Status:** Draft
+- **Priority:** Must
+- **Source:** [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md), chosen as the baseline in [approvals](../inbox/2026-12-15-approvals.md)
+- **Depends on:** REQ-002
+
+## User story
+
+As a player, I want the game to follow the official rules, so that everyone knows what to expect.
+
+## Scope
+
+**In:** one round of the standard game, for 2 to 10 players.
+
+**Out:** playing to 500 points, partners, tournaments, Challenge UNO, the lowest-total scoring variant, blank cards and house rules.
+
+## Acceptance criteria
+
+- **REQ-009-AC1:** Given a new game, when it starts, then the deck has the 108 cards listed in `deck.json`, every player has 7, and the rest form the draw pile.
+- **REQ-009-AC2:** Given a turn, when a player plays a card that matches the current color, or the number or symbol of the top card, or is a Wild, then it is accepted.
+- **REQ-009-AC3:** Given a turn, when a player draws, whether or not they could have played, then they get one card and may play only that card, if it can be played. Otherwise their turn ends.
+- **REQ-009-AC4:** Given a Draw 2 is played, then the next player draws 2 cards and misses their turn.
+- **REQ-009-AC5:** Given a Reverse is played with three or more players, then the direction of play changes.
+- **REQ-009-AC6:** Given a Skip is played, then the next player misses their turn.
+- **REQ-009-AC7:** Given a Wild is played, then the player chooses the color, which may be the current one.
+- **REQ-009-AC8:** Given a Wild Draw 4 is played and accepted, then the player chooses the color, and the next player draws 4 cards and misses their turn.
+- **REQ-009-AC9:** Given a Wild Draw 4 was played by someone holding a card of the color in play before it, when the next player challenges, then the player who played it draws 4 cards.
+- **REQ-009-AC10:** Given a Wild Draw 4 was played by someone holding no card of that color, when the next player challenges, then the challenger draws 6 cards and misses their turn.
+- **REQ-009-AC11:** Given a challenge, then only the challenger is shown the other player's hand, and only that player's.
+- **REQ-009-AC12:** Given two players, when one plays a Reverse, Skip, Draw 2 or accepted Wild Draw 4, then the same player goes again.
+- **REQ-009-AC13:** Given a player has one card left and has not called UNO, when another player catches them before the next player draws or plays, then they draw 4 cards.
+- **REQ-009-AC14:** Given a player forgot to call UNO, when they call it before anyone catches them, then there is no penalty.
+- **REQ-009-AC15:** Given a Draw 2 is turned up to start, then the first player draws 2 cards.
+- **REQ-009-AC16:** Given a Reverse is turned up to start with three or more players, then the player to the dealer's right starts and play goes to the right.
+- **REQ-009-AC17:** Given a Skip is turned up to start, then the player to the dealer's left is skipped.
+- **REQ-009-AC18:** Given a Wild Draw 4 is turned up to start, then it goes back into the deck and another card is turned up.
+- **REQ-009-AC19:** Given the draw pile is empty, when a card must be drawn, then the discard pile, except its top card, is shuffled to form a new draw pile.
+- **REQ-009-AC20:** Given a player plays a Draw 2 or Wild Draw 4 as their last card, then the next player draws those cards before scoring.
+- **REQ-009-AC21:** Given a game has ended, then the winner scores the cards left in all other hands: number cards at face value, Draw 2, Reverse and Skip 20 each, Wild and Wild Draw 4 50 each. Other players score 0.
+
+## Non-functional needs
+
+The server applies every rule. The client never decides whether a move is legal.
+
+## Open questions
+
+1. **What happens when a Wild is turned up to start?** The sheet gives two answers: put it back, or let the first player choose the color. Suggested: the first player chooses the color, as the section about that card says.
+2. **Does the first player miss their turn after a starting Draw 2?** The sheet does not say. Suggested: yes, the same as when it is played.
+3. **With two players, who starts after a Reverse is turned up?** The sheet does not say. Suggested: treat it as a Skip, so the dealer starts.
+4. **After a successful Wild Draw 4 challenge, what happens next?** The sheet does not say. Suggested: the chosen color stays and the challenger takes a normal turn.
+5. **What if there are no cards left to draw at all?** The sheet does not say. Suggested: the player draws what is available, and play moves on.
+6. **Who is the dealer?** The sheet has each player draw a card, and the highest deals. Suggested: the server picks at random, which is just as fair and needs no extra step.

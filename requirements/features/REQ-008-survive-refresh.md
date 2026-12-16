@@ -1,6 +1,6 @@
 # REQ-008: Keep the game after a browser refresh
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, 2026-12-15
 - **Priority:** Must
 - **Source:** [First version](../inbox/2026-12-15-first-version.md)
 - **Depends on:** REQ-001, REQ-002

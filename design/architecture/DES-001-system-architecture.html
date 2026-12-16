@@ -14,14 +14,15 @@
 <main>
 <h1>DES-001: System architecture</h1>
 <dl>
-<div><dt>Status</dt><dd>Draft</dd></div>
-<div><dt>Requirements</dt><dd>REQ-001 to REQ-008 (drafts)</dd></div>
+<div><dt>Status</dt><dd>Approved by the project owner, 2026-12-15</dd></div>
+<div><dt>Card rules</dt><dd>Waiting for REQ-009, which is a draft</dd></div>
+<div><dt>Requirements</dt><dd>REQ-001 to REQ-008</dd></div>
 <div><dt>Decisions</dt><dd><a href="../decisions/ADR-001-sqlite-storage.html">ADR-001</a>, <a href="../decisions/ADR-002-server-sent-events.html">ADR-002</a>, <a href="../decisions/ADR-003-react-client.html">ADR-003</a>, <a href="../decisions/ADR-004-name-and-pin.html">ADR-004</a>, <a href="../decisions/ADR-005-gin-server.html">ADR-005</a></dd></div>
 </dl>
 
 <h2 id="overview">Overview</h2>
 <p>One Go program serves the React client, runs the game and stores the results. The whole site has one game at a time. Players sign in with a name and PIN, join before the game starts, and can pause and resume it. Every move is saved, so neither a refresh nor a server restart loses the game.</p>
-<p>Some card rules are still undecided, so they are kept apart from everything else as settings.</p>
+<p>The card rules follow Mattel 42001pr. The points that sheet leaves open are kept apart from everything else as settings.</p>
 
 <h2 id="components">Components</h2>
 <pre class="mermaid">
@@ -91,7 +92,7 @@ stateDiagram-v2
   Playing --&gt; Paused: a player pauses, leaves or is gone 60 s
   Paused --&gt; Playing: starter resumes, everyone connected
   Playing --&gt; Finished: a player plays their last card
-  Paused --&gt; Abandoned: 24 hours pass
+  Paused --&gt; Abandoned: starter ends it, or 24 hours pass
   Finished --&gt; Waiting: result saved
   Abandoned --&gt; Waiting: nothing saved to history
 </pre>
@@ -106,38 +107,38 @@ stateDiagram-v2
 <p>The server counts playing time only while the state is Playing. A player's time to UNO is saved when they first hold one card, and never replaced. The winner's finishing time is the playing time when the game ends.</p>
 
 <h3 id="rules-kept-as-settings">Rules kept as settings</h3>
-<p>The baseline rules are parked. The server will have no default for these until they are chosen.</p>
+<p>REQ-009 has the rules taken from Mattel 42001pr. These are the points that sheet leaves open. The server will have no default for them until REQ-009 is approved.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
 <th>Setting</th>
-<th>What the sources say</th>
+<th>Suggested in REQ-009</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Penalty for a missed UNO call</td>
-<td>4 cards in Mattel 42001pr; 2 in the Geeky Hobbies guide</td>
-</tr>
-<tr>
 <td>Wild turned up to start</td>
-<td>Redraw, or the first player picks the color</td>
+<td>First player chooses the color</td>
 </tr>
 <tr>
 <td>First player's turn after a starting Draw 2</td>
-<td>The guide says it is lost; Mattel does not say</td>
+<td>Missed</td>
 </tr>
 <tr>
-<td>Whether a held Wild makes a Wild Draw 4 illegal</td>
-<td>The guide says most versions do; Mattel does not say</td>
+<td>Starting Reverse with two players</td>
+<td>Treated as a Skip</td>
 </tr>
 <tr>
-<td>Scoring</td>
-<td>Winner scores opponents' cards; a lowest-total variant exists</td>
+<td>After a successful Wild Draw 4 challenge</td>
+<td>The color stays, and the challenger takes a normal turn</td>
 </tr>
 <tr>
-<td>Deck</td>
-<td>108 cards in the reference deck</td>
+<td>No cards left to draw</td>
+<td>Draw what is available, then play moves on</td>
+</tr>
+<tr>
+<td>Choosing the dealer</td>
+<td>Random</td>
 </tr>
 </tbody>
 </table></div>
@@ -267,6 +268,10 @@ erDiagram
 <td>Resume (the player who started, with everyone connected)</td>
 </tr>
 <tr>
+<td><code>POST /api/game/end</code></td>
+<td>End a paused game without a winner (the player who started)</td>
+</tr>
+<tr>
 <td><code>POST /api/game/actions</code></td>
 <td>Take a game action</td>
 </tr>
@@ -306,7 +311,7 @@ erDiagram
 <tr>
 <td><code>call-uno</code></td>
 <td></td>
-<td>Before playing your second-to-last card</td>
+<td>Before playing your second-to-last card, or after it until someone catches you</td>
 </tr>
 <tr>
 <td><code>catch</code></td>
@@ -486,7 +491,7 @@ sequenceDiagram
 </tr>
 <tr>
 <td>REQ-002</td>
-<td>Server-checked actions and per-player views. Card rules wait for the baseline.</td>
+<td>Server-checked actions and per-player views. Card rules wait for REQ-009.</td>
 </tr>
 <tr>
 <td>REQ-003</td>
@@ -515,11 +520,8 @@ sequenceDiagram
 </tbody>
 </table></div>
 
-<h2 id="open-questions">Open questions</h2>
-<ol>
-<li><strong>Can the player who started a game end it early while it is paused?</strong> Suggested: yes. Otherwise one player who quits blocks the site for 24 hours.</li>
-<li><strong>Where will it run?</strong> Suggested: one Docker container behind HTTPS, with a volume for the database.</li>
-</ol>
+<h2 id="deployment">Deployment</h2>
+<p>One Docker container behind HTTPS, with a volume for the database.</p>
 </main>
 </body>
 </html>

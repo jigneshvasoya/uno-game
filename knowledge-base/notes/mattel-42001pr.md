@@ -2,7 +2,7 @@
 
 - **Source:** https://service.mattel.com/instruction_sheets/42001pr.pdf
 - **Edition:** 2001 (the sheet itself is numbered 41001-0925)
-- **Type:** Official, 2 to 10 players
+- **Type:** Official, 2 to 10 players. **Baseline for this project.**
 - **Read:** 2026-12-15
 
 The PDF's text cannot be extracted by tools. Open it in a browser to read it.
@@ -46,7 +46,7 @@ The card is legal only if the player holds nothing in the current color. Holding
 
 ## Calling UNO
 
-A player must call before their second-to-last card touches the discard pile. If caught after that, and before the next player starts a turn, they draw 4.
+A player must call before their second-to-last card touches the discard pile. If caught after that, and before the next player starts a turn, they draw 4. A player who forgets can still call late, and is safe if nobody has caught them yet. A turn starts when the player draws or plays a card.
 
 ## Ending and scoring
 
@@ -64,3 +64,6 @@ A player must call before their second-to-last card touches the discard pile. If
 
 - **Wild turned up to start:** the setup section puts it back in the deck, but the Wild card section has the player to the dealer's left choose the color and start.
 - **Draw 2 turned up to start:** the sheet does not say whether the first player also misses the turn.
+- **Reverse turned up with two players:** the sheet does not say who starts.
+- **Successful Wild Draw 4 challenge:** the sheet does not say whether the challenger then takes a normal turn.
+- **No cards left to draw:** the sheet covers reshuffling, but not what happens if the discard pile has only its top card.

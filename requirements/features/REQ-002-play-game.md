@@ -1,6 +1,6 @@
 # REQ-002: Play a multiplayer game
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, 2026-12-15
 - **Priority:** Must
 - **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md)
 - **Depends on:** REQ-001
@@ -13,7 +13,7 @@ As a player, I want to play UNO with others, each on our own device, so that we 
 
 **In:** taking turns, checking moves, and keeping every player up to date.
 
-**Out:** the detailed card rules, which need their own requirements once the baseline is chosen.
+**Out:** the detailed card rules, which are in [REQ-009](REQ-009-card-rules.md).
 
 ## Acceptance criteria
 
@@ -32,8 +32,9 @@ None stated. How quickly moves must appear is not decided.
 
 - One game is a single round. It ends when someone plays their last card.
 - A player leaving or losing connection pauses the game. The 60-second wait lets a refresh go unnoticed.
+- The baseline rules are [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md).
+- Nothing happens automatically when a connected player does not take their turn. Any player can pause.
 
 ## Open questions
 
-1. **Which rules are the baseline?** Parked by the project owner. Card effects and scoring cannot be built or tested until it is chosen.
-2. **What if a player is connected but never takes their turn?** Suggested: nothing automatic, because any player can pause.
+- none
