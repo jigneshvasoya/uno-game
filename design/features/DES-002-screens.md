@@ -1,6 +1,6 @@
 # DES-002: Screens
 
-- **Status:** Approved by the project owner, 2026-12-15
+- **Status:** Approved by the project owner, 2026-12-15; Wild cancel changes approved 2026-12-16
 - **Requirements:** REQ-001 to REQ-009
 - **Decisions:** [ADR-003](../decisions/ADR-003-react-client.md)
 
