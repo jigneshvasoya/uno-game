@@ -12,12 +12,15 @@ description: Rules for pull requests in this repository, including the required 
 
 | Label | Use for | Typical paths |
 |---|---|---|
+| `REQ` | Requirements | `requirements/` |
 | `KB` | Knowledge base | `knowledge-base/`, `kb-agent`, knowledge-base skills |
 | `DESIGN` | Design | `design/` |
+| `FEATURE` | Code for a new feature | `code/`, except `code/docker/` |
+| `BUG` | Code that fixes a bug | `code/`, except `code/docker/` |
 | `BUILD` | CI/CD and build | `.github/workflows/`, `code/docker/`, `scripts/` |
 | `DOCS` | Documentation | `README.md`, `CLAUDE.md`, other guides and skills |
 
-Small supporting edits do not need their own label: a knowledge-base change that also updates a README is only `KB`. If no label fits, such as for game code, ask the user which to use. Do not create labels without asking.
+Small supporting edits do not need their own label: a knowledge-base change that also updates a README is only `KB`, and tests that ship with a feature are only `FEATURE`. If no label fits, such as for a refactor, ask the user which to use. Do not create labels without asking.
 
 ## Opening
 
