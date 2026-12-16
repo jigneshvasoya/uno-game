@@ -8,6 +8,7 @@
 |---|---|---|
 | [DES-001](architecture/DES-001-system-architecture.md) | System architecture | Approved |
 | [DES-002](features/DES-002-screens.md) | Screens | Approved |
+| [DES-003](features/DES-003-web-client.md) | Web client | Draft |
 | [ADR-001](decisions/ADR-001-sqlite-storage.md) | Store games in SQLite | Superseded |
 | [ADR-002](decisions/ADR-002-server-sent-events.md) | Send updates with server-sent events | Accepted |
 | [ADR-003](decisions/ADR-003-react-client.md) | Build the client with React | Accepted |
