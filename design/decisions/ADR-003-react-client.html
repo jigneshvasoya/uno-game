@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ADR-003: Build the client with React</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav><a href="../index.html">Design</a> <a href="../architecture/DES-001-system-architecture.html">Architecture</a> <a href="../features/DES-002-screens.html">Screens</a> <a href="../traceability.html">Traceability</a></nav>
+<main>
+<h1>ADR-003: Build the client with React</h1>
+<dl>
+<div><dt>Status</dt><dd>React accepted by the project owner, 2026-12-15; TypeScript and Vite proposed</dd></div>
+<div><dt>Date</dt><dd>2026-12-15</dd></div>
+<div><dt>Requirements</dt><dd>All</dd></div>
+</dl>
+
+<h2 id="context">Context</h2>
+<p>The client has eight screens, live updates and interactive cards. The project owner chose React.</p>
+
+<h2 id="options-considered">Options considered</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>For</th>
+<th>Against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>React</td>
+<td>Suits interactive screens; widely known; reusable card and table components</td>
+<td>Adds Node, packages and a second build</td>
+</tr>
+<tr>
+<td>Plain JavaScript</td>
+<td>No build step</td>
+<td>We would organize a growing client ourselves</td>
+</tr>
+</tbody>
+</table></div>
+
+<h2 id="decision">Decision</h2>
+<p>Use React with TypeScript, built with Vite. Keep the server's latest view in React state, and add no state library. Embed the built client in the Go program.</p>
+<p>React is the owner's choice. TypeScript and Vite are suggestions, to be confirmed when this design is approved.</p>
+
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Building a release needs Node as well as Go. The finished container needs neither.</li>
+<li>The client holds no game rules. The server says which cards are playable.</li>
+<li>Packages need regular updates, and a lock file is committed.</li>
+</ul>
+</main>
+</body>
+</html>

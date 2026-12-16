@@ -1,0 +1,39 @@
+name: Publish design docs
+
+on:
+  push:
+    branches: [main]
+    paths: [design/**, knowledge-base/card-deck/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Skipped until the owner turns on GitHub Pages in the repository settings.
+    if: github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - name: Collect the site
+        run: |
+          mkdir -p _site/knowledge-base
+          cp -r design _site/
+          cp -r knowledge-base/card-deck _site/knowledge-base/
+          echo '<!DOCTYPE html><meta charset="utf-8"><title>Design</title><meta http-equiv="refresh" content="0; url=design/"><a href="design/">Design</a>' > _site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5

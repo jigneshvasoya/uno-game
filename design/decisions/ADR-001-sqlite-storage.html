@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ADR-001: Store games in SQLite</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav><a href="../index.html">Design</a> <a href="../architecture/DES-001-system-architecture.html">Architecture</a> <a href="../features/DES-002-screens.html">Screens</a> <a href="../traceability.html">Traceability</a></nav>
+<main>
+<h1>ADR-001: Store games in SQLite</h1>
+<dl>
+<div><dt>Status</dt><dd>Proposed</dd></div>
+<div><dt>Date</dt><dd>2026-12-15</dd></div>
+<div><dt>Requirements</dt><dd>REQ-003, REQ-007, REQ-008</dd></div>
+</dl>
+
+<h2 id="context">Context</h2>
+<p>Games must survive a server restart, and results must be kept for good (REQ-003, REQ-007). The site runs one game at a time, so there is little traffic.</p>
+
+<h2 id="options-considered">Options considered</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>For</th>
+<th>Against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQLite</td>
+<td>One file and no extra service; easy to back up</td>
+<td>One server only</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>Allows several servers</td>
+<td>Another service to run and secure; not needed for one game</td>
+</tr>
+<tr>
+<td>Memory only</td>
+<td>Simplest</td>
+<td>Loses games and history</td>
+</tr>
+</tbody>
+</table></div>
+
+<h2 id="decision">Decision</h2>
+<p>Use SQLite, through <code>internal/store</code> only. Save the current game as one JSON record after every move, and finished results in tables. Choose a driver written in Go, so that builds need no C compiler.</p>
+
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>The container needs a volume, and the file needs backups.</li>
+<li>Only one copy of the server can run.</li>
+<li>If the saved format changes between versions, the new version must be able to read a game saved by the old one.</li>
+<li>Moving to PostgreSQL later changes only <code>internal/store</code>.</li>
+</ul>
+</main>
+</body>
+</html>

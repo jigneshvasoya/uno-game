@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>DES-002: Screens</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav><a href="../index.html">Design</a> <a href="../architecture/DES-001-system-architecture.html">Architecture</a> <a href="../features/DES-002-screens.html">Screens</a> <a href="../traceability.html">Traceability</a></nav>
+<main>
+<h1>DES-002: Screens</h1>
+<dl>
+<div><dt>Status</dt><dd>Draft</dd></div>
+<div><dt>Requirements</dt><dd>REQ-001 to REQ-008 (drafts)</dd></div>
+<div><dt>Decisions</dt><dd><a href="../decisions/ADR-003-react-client.html">ADR-003</a></dd></div>
+</dl>
+
+<h2 id="overview">Overview</h2>
+<p>Eight screens cover signing in, playing, and looking back at results. <a href="screens/mockups.html?screen=home">Open the live mockups</a>, which use the reference card deck. All names, scores and times are examples.</p>
+
+<h2 id="home">Home</h2>
+<p>Anyone can see the ranking here. One form signs in and joins. If the name is new, the app asks "Create a new player called Maya?" first, so a typing mistake does not create one.</p>
+<p><img alt="Home screen" src="screens/home.png" /></p>
+<p>The line under the heading depends on the game:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Text</th>
+<th>Button</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nobody waiting</td>
+<td>No game is running. Join now and wait for others.</td>
+<td>Join the game</td>
+</tr>
+<tr>
+<td>Players waiting</td>
+<td>3 players are waiting to start.</td>
+<td>Join the game</td>
+</tr>
+<tr>
+<td>Game in progress or paused</td>
+<td>A game is in progress. You can join the next one.</td>
+<td>Sign in</td>
+</tr>
+<tr>
+<td>You are in the game</td>
+<td>Your game is waiting for you.</td>
+<td>Return to your game</td>
+</tr>
+</tbody>
+</table></div>
+<p><img src="screens/home-phone.png" alt="Home screen on a phone" width="300"></p>
+
+<h2 id="waiting-to-start">Waiting to start</h2>
+<p>Everyone sees who has joined. Only the first player sees <strong>Start game</strong>. Others see "Waiting for Maya to start".</p>
+<p><img alt="Waiting to start" src="screens/lobby.png" /></p>
+
+<h2 id="table">Table</h2>
+<p>Your cards are at the bottom, with opponents across the top in turn order.</p>
+<p><img alt="Table on a desktop" src="screens/table.png" /></p>
+<ul>
+<li>The heading always says whose turn it is and, on your turn, what you can match.</li>
+<li>Playable cards sit higher. Other cards are lower and darker, and selecting one explains why it cannot be played.</li>
+<li><strong>Draw a card</strong> works only on your turn. <strong>Call UNO</strong> works only on your turn when you hold two cards.</li>
+<li>A <strong>Catch</strong> button appears beside an opponent who missed their call.</li>
+<li>After a drawn card that can be played, the buttons become <strong>Play it</strong> and <strong>Keep it</strong>.</li>
+<li>After a Wild Draw 4, the player who must draw sees <strong>Draw 4 cards</strong> and <strong>Challenge</strong>.</li>
+<li>The border marks whose turn is next, or whose turn it is when it is not yours.</li>
+</ul>
+<p>On a phone, 44 pixels of each card stay visible, enough to tap. Larger hands scroll sideways.</p>
+<p><img src="screens/table-phone.png" alt="Table on a phone" width="300"></p>
+
+<h2 id="choosing-a-color">Choosing a color</h2>
+<p>Opens after a player selects a wild card. <strong>Cancel</strong> returns the card to the hand.</p>
+<p><img alt="Choosing a color" src="screens/choose-color.png" /></p>
+
+<h2 id="paused">Paused</h2>
+<p>Says who paused the game and who is missing. <strong>Resume</strong> appears only for the player who started the game, and works once everyone is back.</p>
+<p><img alt="Game paused" src="screens/paused.png" /></p>
+
+<h2 id="results">Results</h2>
+<p>Opens when the game ends, and later from the history. The winner has both times; other players have a time to UNO only if they reached one card.</p>
+<p><img alt="Results" src="screens/results.png" /></p>
+
+<h2 id="past-games">Past games</h2>
+<p>Open to anyone. Games that ended without a winner are not listed.</p>
+<p><img alt="Past games" src="screens/history.png" /></p>
+
+<h2 id="player">Player</h2>
+<p>Open to anyone, from the ranking or a game.</p>
+<p><img alt="Player summary" src="screens/player.png" /></p>
+
+<h2 id="messages">Messages</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Text</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wrong PIN</td>
+<td>That name and PIN don't match. Try again.</td>
+</tr>
+<tr>
+<td>Too many wrong PINs</td>
+<td>Too many tries. Wait 15 minutes, then try again.</td>
+</tr>
+<tr>
+<td>Game already started</td>
+<td>This game has already started. You can join the next one.</td>
+</tr>
+<tr>
+<td>Game full</td>
+<td>This game already has 10 players. You can join the next one.</td>
+</tr>
+<tr>
+<td>Connection lost</td>
+<td>Reconnecting... Your seat is saved.</td>
+</tr>
+<tr>
+<td>Paused for 24 hours</td>
+<td>This game was paused for 24 hours, so it ended without a winner.</td>
+</tr>
+</tbody>
+</table></div>
+
+<h2 id="accessibility">Accessibility</h2>
+<ul>
+<li>Every color is also shown by its shape and name.</li>
+<li>Everything works with a keyboard: arrow keys move through the hand and Enter plays a card.</li>
+<li>Turn changes and plays are announced to screen readers.</li>
+<li>Cards have text names, such as "Red 7".</li>
+<li>Movement is short, and removed when the device asks for reduced motion.</li>
+</ul>
+
+<h2 id="style">Style</h2>
+<p>Colors come from the card deck: paper <code>#FBF6EA</code>, ink <code>#23243A</code>, table <code>#DCE3E1</code>. Headings and buttons use Fredoka SemiBold, served with the app under its open license. Other text uses the device's own font.</p>
+
+<h2 id="requirements-coverage">Requirements coverage</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Screen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REQ-001</td>
+<td>Home, Waiting to start</td>
+</tr>
+<tr>
+<td>REQ-002</td>
+<td>Table, Choosing a color</td>
+</tr>
+<tr>
+<td>REQ-003</td>
+<td>Past games, Results, Player</td>
+</tr>
+<tr>
+<td>REQ-004</td>
+<td>Home</td>
+</tr>
+<tr>
+<td>REQ-005</td>
+<td>Home</td>
+</tr>
+<tr>
+<td>REQ-006</td>
+<td>Results, Player</td>
+</tr>
+<tr>
+<td>REQ-007</td>
+<td>Paused</td>
+</tr>
+<tr>
+<td>REQ-008</td>
+<td>Table, after reconnecting</td>
+</tr>
+</tbody>
+</table></div>
+
+<h2 id="open-questions">Open questions</h2>
+<ol>
+<li><strong>Should playable cards be highlighted for everyone?</strong> Suggested: yes. It makes the game easier to learn, though some groups prefer to spot moves themselves.</li>
+<li><strong>What should the app be called?</strong> The home screen uses a plain heading for now. UNO is Mattel's trademark, so choose another name before making it public.</li>
+</ol>
+</main>
+</body>
+</html>

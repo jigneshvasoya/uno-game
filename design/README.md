@@ -1,25 +1,26 @@
 # Design
 
+The design documents are HTML pages. Open [`index.html`](index.html) in a browser, or use the GitHub Pages site once it is turned on.
+
 | Path | Purpose |
 |---|---|
+| `index.html` | Home page and list of every document |
 | `architecture/` | System-wide design |
-| `features/` | One design per feature |
+| `features/` | One design per feature, and the screens |
 | `diagrams/` | Diagrams shared by several documents |
 | `decisions/` | Architecture decision records |
 | `templates/` | Starting points for designs and decisions |
-| `traceability.md` | Requirement to design, code and tests |
-
-Diagrams are written in Mermaid, so they render on GitHub and show up in diffs.
+| `traceability.html` | Requirement to design, code and tests |
+| `style.css`, `docs.js` | Shared look and diagram drawing |
 
 Status: `Draft` -> `Approved` -> `Superseded`. Only the project owner approves.
 
-## Index
+## Writing a page
 
-| ID | Title | Status |
-|---|---|---|
-| [DES-001](architecture/DES-001-system-architecture.md) | System architecture | Draft |
-| [DES-002](features/DES-002-screens.md) | Screens | Draft |
-| [ADR-001](decisions/ADR-001-in-memory-state.md) | Keep game state in memory | Proposed |
-| [ADR-002](decisions/ADR-002-server-sent-events.md) | Send updates with server-sent events | Proposed |
-| [ADR-003](decisions/ADR-003-plain-web-client.md) | Build the client without a framework | Proposed |
-| [ADR-004](decisions/ADR-004-no-accounts.md) | Let players join without accounts | Proposed |
+Copy a file from `templates/`, then add it to `index.html`. Write diagrams in Mermaid inside `<pre class="mermaid">`, with `<`, `>` and `&` escaped. Use relative links, so pages work on disk and on the site.
+
+## GitHub Pages
+
+`.github/workflows/pages.yml` publishes this directory and the card deck when they change on `main`. It does nothing until Pages is turned on under **Settings > Pages > Source: GitHub Actions**.
+
+**The site is public, even while the repository is private.** Pages on a private repository also needs a paid GitHub plan.
