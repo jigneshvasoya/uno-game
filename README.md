@@ -17,14 +17,22 @@ A multi-player UNO game, built as a web application in Go.
 ## Workflow
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
 flowchart LR
-  ask[Raw ask] --> R[requirements-agent] --> D[design-agent] --> C[development-agent] --> B[build-agent] --> T[test-agent]
+  ask[/Raw ask/] --> R[requirements-agent] --> D[design-agent] --> C[development-agent] --> B[build-agent] --> T[test-agent]
   K[kb-agent] --> KB[(knowledge-base)]
   KB --> R
   KB --> D
   KB --> C
   T -. defects .-> C
   T -. gaps .-> R
+
+  classDef input fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
+  classDef agent fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
+  classDef kb fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+  class ask input
+  class R,D,C,B,T agent
+  class K,KB kb
 ```
 
 1. Put a raw ask in `requirements/inbox/`.

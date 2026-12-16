@@ -29,6 +29,6 @@
 | `templates/` | Starting points for designs and decisions |
 | `traceability.md` | Requirement to design, code and tests |
 
-Documents are Markdown, with diagrams in Mermaid, so GitHub displays them and shows changes clearly. The card artwork is in [`knowledge-base/card-deck/`](../knowledge-base/card-deck/).
+Documents are Markdown, so GitHub displays them and shows changes clearly. Diagrams are styled Mermaid, and the architecture picture is an editable draw.io SVG; see [Diagrams](diagrams/README.md) for how to draw and change them. The card artwork is in [`knowledge-base/card-deck/`](../knowledge-base/card-deck/).
 
 Status: `Draft` -> `Approved` -> `Superseded`. Decisions use `Proposed` -> `Accepted` -> `Superseded`. Only the project owner approves.

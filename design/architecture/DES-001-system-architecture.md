@@ -12,25 +12,9 @@ The card rules follow Mattel 42001pr. The points that sheet leaves open are kept
 
 ## Components
 
-```mermaid
-flowchart LR
-  subgraph Browser
-    UI[React client]
-  end
-  subgraph Server[Go program]
-    HTTP[internal/server<br>Gin routes, sessions, events]
-    TABLE[internal/table<br>the current game, pause, timers]
-    GAME[internal/game<br>rules and scoring]
-    STORE[internal/store<br>reads and writes]
-  end
-  DB[(PostgreSQL)]
-  UI -- "actions: POST" --> HTTP
-  HTTP -- "table view: event stream" --> UI
-  HTTP --> TABLE --> GAME
-  TABLE --> STORE
-  HTTP -- "history, ranking" --> STORE
-  STORE --> DB
-```
+![System architecture: the browser reaches the Go server through an HTTPS proxy; inside the Docker Compose stack, internal/server, internal/table, internal/game and internal/store run in the app container and store talks to PostgreSQL](../diagrams/system-architecture.drawio.svg)
+
+<sub>Edit [`system-architecture.drawio.svg`](../diagrams/system-architecture.drawio.svg) in draw.io; see [Diagrams](../diagrams/README.md).</sub>
 
 | Component | Responsibility |
 |---|---|
@@ -51,6 +35,7 @@ flowchart LR
 ## Game states
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
 stateDiagram-v2
   [*] --> Waiting
   Waiting --> Playing: first player starts, 2 to 10 joined
@@ -60,6 +45,17 @@ stateDiagram-v2
   Paused --> Abandoned: starter ends it, or 24 hours pass
   Finished --> Waiting: result saved
   Abandoned --> Waiting: nothing saved to history
+
+  classDef waiting fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
+  classDef playing fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+  classDef paused fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
+  classDef finished fill:#E0F2FE,stroke:#0284C7,stroke-width:1.5px,color:#0C4A6E
+  classDef abandoned fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
+  class Waiting waiting
+  class Playing playing
+  class Paused paused
+  class Finished finished
+  class Abandoned abandoned
 ```
 
 - A lock means that only one action changes the game at a time. `version` goes up with every change.
@@ -89,6 +85,7 @@ The project owner also added one house rule: a plain Wild cancels any Wild Draw 
 ## Data
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
 erDiagram
   PLAYER ||--o{ SESSION : has
   PLAYER ||--o{ RESULT : earns
@@ -230,26 +227,34 @@ The body is `{"error": "code", "message": "text for the player"}`.
 ## Flow
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
 sequenceDiagram
+  autonumber
   participant M as Maya
   participant S as Server
   participant D as Database
   participant A as Arjun
-  M->>S: play red-7, version 5
-  S->>S: check the move
-  S->>D: save the game, version 6
-  S-->>M: 204, then Maya's view
-  S-->>A: Arjun's view
-  A->>S: pause
-  S->>D: save as paused
-  S-->>M: view: paused by Arjun
+  rect rgb(238, 242, 255)
+    M->>S: play red-7, version 5
+    S->>S: check the move
+    S->>D: save the game, version 6
+    S-->>M: 204, then Maya's view
+    S-->>A: Arjun's view
+  end
+  rect rgb(255, 247, 230)
+    A->>S: pause
+    S->>D: save as paused
+    S-->>M: view: paused by Arjun
+  end
   Note over M,A: browsers close, or the server restarts
-  M->>S: open events
-  S-->>M: view: paused, waiting for Arjun
-  A->>S: open events
-  S-->>M: view: everyone is here
-  M->>S: resume
-  S-->>A: view: playing, same turn and cards
+  rect rgb(236, 253, 245)
+    M->>S: open events
+    S-->>M: view: paused, waiting for Arjun
+    A->>S: open events
+    S-->>M: view: everyone is here
+    M->>S: resume
+    S-->>A: view: playing, same turn and cards
+  end
 ```
 
 ## Failure handling
@@ -308,6 +313,7 @@ A 6-digit PIN is light protection. It suits game results, not sensitive data.
 A Docker Compose stack starts the whole game with `docker compose up`. The files live in `code/docker/` and are written by `build-agent`.
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
 flowchart LR
   P[Player's browser] -- "HTTPS" --> PROXY[HTTPS proxy<br>outside the stack]
   PROXY -- "HTTP, PORT" --> APP
@@ -318,6 +324,18 @@ flowchart LR
     APP -- "DATABASE_URL" --> DB
     DB --- VOL
   end
+
+  classDef client fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
+  classDef external fill:#FFFFFF,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:5 4,color:#334155
+  classDef app fill:#E6F8FC,stroke:#00ADD8,stroke-width:1.5px,color:#0B4F5C
+  classDef db fill:#EAF0F7,stroke:#336791,stroke-width:1.5px,color:#1E3A5F
+  classDef volume fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
+  class P client
+  class PROXY external
+  class APP app
+  class DB db
+  class VOL volume
+  style Compose fill:#F8FAFC,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:6 4,color:#334155
 ```
 
 | Service | Image | Notes |
