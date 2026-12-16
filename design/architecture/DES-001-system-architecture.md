@@ -1,6 +1,6 @@
 # DES-001: System architecture
 
-- **Status:** Approved by the project owner, 2026-12-16
+- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes
 - **Requirements:** REQ-001 to REQ-009
 - **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-004](../decisions/ADR-004-name-and-pin.md), [ADR-005](../decisions/ADR-005-gin-server.md)
 
@@ -84,6 +84,8 @@ REQ-009 has the rules taken from Mattel 42001pr. That sheet leaves these points 
 | No cards left to draw | Draw what is available, then play moves on |
 | Choosing the dealer | Random |
 
+The project owner also added one house rule: a plain Wild cancels any Wild Draw 4 (REQ-009-AC29 to AC31). Nobody draws, and the player of the Wild chooses the color. A Wild Draw 4 played as a last card cannot be challenged, only cancelled or drawn.
+
 ## Data
 
 ```mermaid
@@ -164,7 +166,7 @@ Requests and responses use JSON. A session cookie identifies the player.
 
 | `type` | Extra fields | When |
 |---|---|---|
-| `play` | `card`, and `color` for wild cards | Your turn |
+| `play` | `card`, and `color` for wild cards | Your turn; or a Wild, to cancel a Wild Draw 4 you must answer |
 | `draw` |  | Your turn |
 | `pass` |  | After drawing a playable card |
 | `challenge`, `accept` |  | You must answer a Wild Draw 4 |
@@ -205,7 +207,7 @@ Every change sends each player a complete view. After a refresh, one message is 
 
 | Field | Meaning |
 |---|---|
-| `waitingFor` | `play`, `drawn` (play or keep the drawn card), `challenge` (answer a Wild Draw 4) or `color` (choose for a starting Wild) |
+| `waitingFor` | `play`, `drawn` (play or keep the drawn card), `challenge` (answer a Wild Draw 4: challenge, accept, or cancel it with a Wild) or `color` (choose for a starting Wild) |
 | `risksChallenge` | You hold a card of the color in play, so a Wild Draw 4 could be challenged successfully. Sent only to you. |
 | `catchable` | The player who has one card and has not called UNO, if any |
 | `revealed` | After a challenge, the other player and their cards. Sent only to the challenger, until the next action. |

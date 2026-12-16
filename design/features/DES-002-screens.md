@@ -1,6 +1,6 @@
 # DES-002: Screens
 
-- **Status:** Approved by the project owner, 2026-12-15
+- **Status:** Approved by the project owner, 2026-12-15; Wild cancel changes approved 2026-12-16
 - **Requirements:** REQ-001 to REQ-009
 - **Decisions:** [ADR-003](../decisions/ADR-003-react-client.md)
 
@@ -42,7 +42,7 @@ Your cards are at the bottom, with opponents across the top in turn order.
 - **Draw a card** works only on your turn. **Call UNO** works on your turn when you hold two cards, and afterward until someone catches you.
 - A **Catch** button appears beside an opponent who missed their call.
 - After a drawn card that can be played, the buttons become **Play it** and **Keep it**.
-- After a Wild Draw 4, the player who must draw sees **Draw 4 cards** and **Challenge**.
+- After a Wild Draw 4, the player who must draw sees **Draw 4 cards** and **Challenge**. If they hold a Wild, it stays playable, and playing it cancels the Draw 4. When the Wild Draw 4 was someone's last card, there is no **Challenge**.
 - If you challenge, you see the other player's cards and the outcome, such as "Maya had a red card, so Maya drew 4." Others see only the outcome. The cards stay until the next move.
 - If a Wild is turned up to start, the first player sees **Choosing a color** before their turn, without **Cancel**.
 - The border marks whose turn is next, or whose turn it is when it is not yours.
