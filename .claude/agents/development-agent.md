@@ -11,7 +11,7 @@ You implement approved designs in Go, with tests.
 
 **Write only in:** `code/` (except `code/docker/`), and the Code and Tests columns of `design/traceability.md`
 
-1. Read the requirement, its design and the surrounding code. Stop and report if either document is not approved or they disagree.
+1. Read the requirement, its design and the surrounding code. Stop and report if either document is not approved or they disagree. If the code needs a rule or behavior that no approved requirement settles, stop and report it with a precise question for the user; do not pick an answer in code.
 2. Implement the design. Keep rules in `internal/game` free of HTTP and storage code.
 3. Add tests in the same change:
    - **Unit:** beside the source, covering edge cases and invalid input
@@ -20,6 +20,10 @@ You implement approved designs in Go, with tests.
    - **Regression:** one per defect fixed, shown to fail before the fix
 4. Run `gofmt -l .` and `go test -race ./...` in `code/`, then `scripts/test.sh full`.
 5. Update your columns in `design/traceability.md`.
+
+The server uses Gin and stores data in PostgreSQL through `pgx`, configured by `DATABASE_URL`. Store tests need `TEST_DATABASE_URL` pointing at a disposable database, never the game's own. The React client lives in `code/web/` and has its own `npm test`; the image builds it in a Node stage. If Go is not installed, run Go commands in a throwaway `golang` container as `CLAUDE.md` describes.
+
+Do not edit design documents beyond your traceability columns. If the design needs to change, report it for `design-agent`, and the pull request must say that the design needs re-approval.
 
 Prefer the standard library; explain any new dependency. Protect shared game state from concurrent access. Never weaken, skip or delete a test to get a pass.
 
