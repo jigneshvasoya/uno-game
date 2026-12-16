@@ -12,8 +12,8 @@
 <main>
 <h1>DES-002: Screens</h1>
 <dl>
-<div><dt>Status</dt><dd>Draft</dd></div>
-<div><dt>Requirements</dt><dd>REQ-001 to REQ-008 (drafts)</dd></div>
+<div><dt>Status</dt><dd>Approved by the project owner, 2026-12-15</dd></div>
+<div><dt>Requirements</dt><dd>REQ-001 to REQ-008</dd></div>
 <div><dt>Decisions</dt><dd><a href="../decisions/ADR-003-react-client.html">ADR-003</a></dd></div>
 </dl>
 
@@ -67,7 +67,7 @@
 <ul>
 <li>The heading always says whose turn it is and, on your turn, what you can match.</li>
 <li>Playable cards sit higher. Other cards are lower and darker, and selecting one explains why it cannot be played.</li>
-<li><strong>Draw a card</strong> works only on your turn. <strong>Call UNO</strong> works only on your turn when you hold two cards.</li>
+<li><strong>Draw a card</strong> works only on your turn. <strong>Call UNO</strong> works on your turn when you hold two cards, and afterward until someone catches you.</li>
 <li>A <strong>Catch</strong> button appears beside an opponent who missed their call.</li>
 <li>After a drawn card that can be played, the buttons become <strong>Play it</strong> and <strong>Keep it</strong>.</li>
 <li>After a Wild Draw 4, the player who must draw sees <strong>Draw 4 cards</strong> and <strong>Challenge</strong>.</li>
@@ -81,7 +81,7 @@
 <p><img alt="Choosing a color" src="screens/choose-color.png" /></p>
 
 <h2 id="paused">Paused</h2>
-<p>Says who paused the game and who is missing. <strong>Resume</strong> appears only for the player who started the game, and works once everyone is back.</p>
+<p>Says who paused the game and who is missing. <strong>Resume</strong> appears only for the player who started the game, and works once everyone is back. They also see <strong>End game</strong>, which asks "End this game without a winner?" first.</p>
 <p><img alt="Game paused" src="screens/paused.png" /></p>
 
 <h2 id="results">Results</h2>
@@ -190,7 +190,6 @@
 
 <h2 id="open-questions">Open questions</h2>
 <ol>
-<li><strong>Should playable cards be highlighted for everyone?</strong> Suggested: yes. It makes the game easier to learn, though some groups prefer to spot moves themselves.</li>
 <li><strong>What should the app be called?</strong> The home screen uses a plain heading for now. UNO is Mattel's trademark, so choose another name before making it public.</li>
 </ol>
 </main>

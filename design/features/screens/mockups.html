@@ -160,7 +160,7 @@ const shapes = { Red: '<path d="M15 1 29 15 15 29 1 15Z"/>', Yellow: '<circle cx
 document.getElementById("color").innerHTML = table + `<div class="veil"><div class="pick" role="dialog" aria-label="Choose a color"><h2>Choose a color</h2><div>${
   Object.entries(shapes).map(([n, s]) => `<button style="background:var(--${n.toLowerCase()})${n === "Yellow" ? ";color:var(--ink)" : ""}"><svg viewBox="0 0 30 30" aria-hidden="true">${s}</svg>${n}</button>`).join("")}</div><button>Cancel</button></div></div>`;
 document.getElementById("paused").innerHTML = table + `<div class="veil"><div class="pick" role="dialog" aria-label="Game paused"><h2>Game paused</h2>
-  <p>Sofia paused the game. Waiting for Ben to come back.</p><button class="main" disabled>Resume</button>
+  <p>Sofia paused the game. Waiting for Ben to come back.</p><span class="row" style="justify-content:center"><button class="main" disabled>Resume</button><button>End game</button></span>
   <small>Everyone must be here to resume. The game ends on its own after 24 hours.</small></div></div>`;
 document.getElementById(new URLSearchParams(location.search).get("screen") || "home").classList.add("on");
 </script>

@@ -23,7 +23,7 @@
 
 ## Deck
 
-108 cards, matching [Mattel 42001pr](https://service.mattel.com/instruction_sheets/42001pr.pdf) without its 4 blank cards. The baseline rules are not chosen yet; check the counts again when they are.
+108 cards, matching [Mattel 42001pr](https://service.mattel.com/instruction_sheets/42001pr.pdf) without its 4 blank cards. That sheet is the baseline, and the counts were checked against it on 2026-12-15. Its blank cards are spares, so the app does not need them.
 
 ## Generating cards
 

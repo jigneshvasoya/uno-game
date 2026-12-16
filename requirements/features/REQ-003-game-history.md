@@ -1,6 +1,6 @@
 # REQ-003: Game history and player performance
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, 2026-12-15
 - **Priority:** Must
 - **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md)
 - **Depends on:** REQ-002, REQ-004
