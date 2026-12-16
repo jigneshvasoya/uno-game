@@ -1,8 +1,8 @@
 # REQ-009: Card rules
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, 2026-12-15
 - **Priority:** Must
-- **Source:** [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md), chosen as the baseline in [approvals](../inbox/2026-12-15-approvals.md)
+- **Source:** [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md), chosen as the baseline in [approvals](../inbox/2026-12-15-approvals.md); open points settled in [this reply](../inbox/2026-12-15-card-rules-approval.md)
 - **Depends on:** REQ-002
 
 ## User story
@@ -38,16 +38,21 @@ As a player, I want the game to follow the official rules, so that everyone know
 - **REQ-009-AC19:** Given the draw pile is empty, when a card must be drawn, then the discard pile, except its top card, is shuffled to form a new draw pile.
 - **REQ-009-AC20:** Given a player plays a Draw 2 or Wild Draw 4 as their last card, then the next player draws those cards before scoring.
 - **REQ-009-AC21:** Given a game has ended, then the winner scores the cards left in all other hands: number cards at face value, Draw 2, Reverse and Skip 20 each, Wild and Wild Draw 4 50 each. Other players score 0.
+- **REQ-009-AC22:** Given a Wild is turned up to start, then the first player chooses the color and then takes their turn.
+- **REQ-009-AC23:** Given a Draw 2 is turned up to start, when the first player has drawn 2 cards, then they miss their turn.
+- **REQ-009-AC24:** Given a Reverse is turned up to start with two players, then the dealer takes the first turn.
+- **REQ-009-AC25:** Given a challenge to a Wild Draw 4 succeeds, then the chosen color stays and the challenger takes a normal turn.
+- **REQ-009-AC26:** Given there are too few cards left to draw, when a player must draw, then they draw what is available and play moves on.
+- **REQ-009-AC27:** Given a new game, when it starts, then the server picks the dealer at random.
 
 ## Non-functional needs
 
 The server applies every rule. The client never decides whether a move is legal.
 
+## Decisions
+
+The baseline sheet leaves these points open or contradicts itself. The project owner settled them in AC22 to AC27: a starting Wild, a starting Draw 2, a starting Reverse with two players, the turn after a successful challenge, running out of cards, and choosing the dealer.
+
 ## Open questions
 
-1. **What happens when a Wild is turned up to start?** The sheet gives two answers: put it back, or let the first player choose the color. Suggested: the first player chooses the color, as the section about that card says.
-2. **Does the first player miss their turn after a starting Draw 2?** The sheet does not say. Suggested: yes, the same as when it is played.
-3. **With two players, who starts after a Reverse is turned up?** The sheet does not say. Suggested: treat it as a Skip, so the dealer starts.
-4. **After a successful Wild Draw 4 challenge, what happens next?** The sheet does not say. Suggested: the chosen color stays and the challenger takes a normal turn.
-5. **What if there are no cards left to draw at all?** The sheet does not say. Suggested: the player draws what is available, and play moves on.
-6. **Who is the dealer?** The sheet has each player draw a card, and the highest deals. Suggested: the server picks at random, which is just as fair and needs no extra step.
+- none
