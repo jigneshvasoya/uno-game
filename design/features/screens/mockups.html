@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen mockups</title>
+<!-- Static mockups. Open with ?screen=home, lobby, table, color or results. -->
+<style>
+@font-face { font-family: Fredoka; src: url(fredoka-600.woff2); font-weight: 600 }
+:root { --paper:#FBF6EA; --ink:#23243A; --table:#DCE3E1; --line:#B4C0BD; --soft:#56586B;
+  --red:#D2303C; --yellow:#F4B81C; --green:#1E8449; --blue:#2460C0 }
+* { box-sizing: border-box; margin: 0 }
+body { background: var(--table); color: var(--ink); font: 16px/1.45 system-ui, "DejaVu Sans", sans-serif; min-height: 100vh }
+h1, h2, button, .num { font-family: Fredoka, system-ui, sans-serif; font-weight: 600; line-height: 1.15 }
+button { font-size: 18px; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink) }
+button:disabled { color: #6A6C7C; border-color: var(--line); background: none }
+button.main { background: var(--ink); color: var(--paper) }
+input { width: 100%; height: 48px; font: inherit; padding: 0 14px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink) }
+label { display: block; font-weight: 600; margin-bottom: 6px }
+small { color: var(--soft); font-size: 14px }
+section { display: none; min-height: 100vh }
+section.on { display: flex }
+
+#home { align-items: center; justify-content: center; gap: 88px; padding: 24px }
+.fan { position: relative; width: 420px; height: 420px }
+.fan img { position: absolute; width: 190px; left: 115px; top: 60px; transform-origin: 50% 130%; filter: drop-shadow(0 3px 5px #23243a40) }
+.form { width: 380px; display: grid; gap: 20px }
+.form h1 { font-size: 46px }
+.join { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end }
+hr { border: 0; border-top: 2px solid var(--line) }
+
+#lobby { flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px }
+.code { font-size: 72px; letter-spacing: .12em; margin-right: -.12em }
+.people { width: 460px; padding: 0; list-style: none; border-top: 2px solid var(--line) }
+.people li { display: flex; justify-content: space-between; padding: 14px 4px; border-bottom: 2px solid var(--line); font-size: 18px }
+.row { display: flex; gap: 12px; align-items: center }
+
+#table, #color { flex-direction: column; justify-content: space-between; padding: 20px 28px 0; position: relative; overflow: hidden }
+.bar { display: flex; justify-content: space-between; align-items: center }
+.bar button { min-height: 44px; font-size: 16px }
+.seats { display: flex; justify-content: center; gap: 64px }
+.seat { text-align: center; padding: 8px 16px 10px; border-radius: 14px; border: 2px solid transparent }
+.seat.next { border-color: var(--line) }
+.seat.off { color: var(--soft) }
+.mini { display: flex; justify-content: center; height: 66px; margin-bottom: 6px }
+.mini img { width: 44px; margin-left: -28px } .mini img:first-child { margin-left: 0 }
+.off .mini { opacity: .4 }
+.mid { display: flex; justify-content: center; align-items: center; gap: 36px }
+.pile { text-align: center } .pile img { width: 140px; display: block; margin-bottom: 6px }
+.now { width: 190px } .now .num { font-size: 22px; display: flex; gap: 10px; align-items: center }
+.dia { width: 18px; height: 18px; background: var(--red); transform: rotate(45deg) }
+.me { text-align: center }
+.me h2 { font-size: 26px; margin-bottom: 12px }
+.acts { display: flex; justify-content: center; gap: 12px; margin-bottom: 30px }
+.hand { display: flex; justify-content: center; height: 196px }
+.hand img { width: 150px; margin-left: -72px; align-self: flex-start; filter: drop-shadow(-2px 1px 2px #23243a40) }
+.hand img:first-child { margin-left: 0 }
+.hand .no { margin-top: 26px; filter: brightness(.8) saturate(.65) }
+
+.veil { position: absolute; inset: 0; background: #23243ab3; display: grid; place-items: center }
+.pick { background: var(--paper); border-radius: 18px; padding: 28px; text-align: center; width: 420px; max-width: calc(100vw - 32px) }
+.pick h2 { font-size: 26px; margin-bottom: 18px }
+.pick div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px }
+.pick div button { height: 96px; border: 0; color: var(--paper); display: flex; align-items: center; justify-content: center; gap: 12px }
+.pick svg { width: 30px; height: 30px; fill: currentColor }
+
+#results { flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px }
+#results h1 { font-size: 46px }
+table { width: 560px; border-collapse: collapse; font-size: 18px }
+th { text-align: left; font-size: 14px; color: var(--soft) } th, td { padding: 13px 6px; border-bottom: 2px solid var(--line) }
+td:nth-child(n+2), th:nth-child(n+2) { text-align: right } td.num { font-size: 22px }
+
+@media (max-width: 600px) {
+  #table, #color { padding: 12px 10px 0 }
+  .seats { gap: 2px } .seat { padding: 8px 6px }
+  .mini img { width: 36px; margin-left: -27px } .mini { height: 54px }
+  .mid { gap: 16px; flex-wrap: wrap } .pile img { width: 112px }
+  .now { width: 100%; text-align: center } .now .num { justify-content: center }
+  .hand { height: 158px } .hand img { width: 110px; margin-left: -66px } .hand .no { margin-top: 18px }
+  .me h2 { font-size: 22px }
+}
+</style>
+
+<section id="home">
+  <div class="fan" aria-hidden="true"></div>
+  <div class="form">
+    <h1>Play cards with friends</h1>
+    <div><label for="n">Your name</label><input id="n" value="Maya"></div>
+    <button class="main">Create a room</button>
+    <hr>
+    <div class="join"><div><label for="c">Room code</label><input id="c" placeholder="Example: K7M2QX"></div><button>Join room</button></div>
+  </div>
+</section>
+
+<section id="lobby">
+  <div style="text-align:center"><div>Room code</div><div class="num code">K7M2QX</div></div>
+  <button>Copy invite link</button>
+  <ul class="people"><li><b>Maya (you)</b><span>Host</span></li><li>Arjun</li><li>Sofia</li><li>Ben</li></ul>
+  <div style="text-align:center"><button class="main">Start game</button><br><small style="display:block;margin-top:10px">4 players are here. Nobody can join after the game starts.</small></div>
+</section>
+
+<section id="table"></section>
+<section id="color"></section>
+
+<section id="results">
+  <h1>Maya wins the round</h1>
+  <table><tr><th>Player</th><th>Cards left</th><th>This round</th><th>Total</th></tr>
+    <tr><td><b>Maya (you)</b></td><td>0</td><td>+87</td><td class="num">212</td></tr>
+    <tr><td>Sofia</td><td>3</td><td>0</td><td class="num">140</td></tr>
+    <tr><td>Arjun</td><td>5</td><td>0</td><td class="num">64</td></tr>
+    <tr><td>Ben</td><td>2</td><td>0</td><td class="num">0</td></tr></table>
+  <div class="row"><button class="main">Next round</button><button>Leave room</button></div>
+</section>
+
+<script>
+const deck = "../../../knowledge-base/card-deck/svg/";
+const img = (id, cls = "") => `<img class="${cls}" src="${deck}${id}.svg" alt="${id.replace(/-/g, " ")}">`;
+const seat = (name, n, note, cls = "") => `<div class="seat ${cls}"><div class="mini">${img("back").repeat(Math.min(n, 7))}</div><b>${name}</b><br><small>${n} cards${note}</small></div>`;
+const hand = [["red-2"], ["red-skip"], ["yellow-7"], ["green-4", "no"], ["blue-0", "no"], ["blue-draw-2", "no"], ["wild"]];
+const table = `
+  <div class="bar"><span>Room <b>K7M2QX</b></span><button>Leave</button></div>
+  <div class="seats">${seat("Arjun", 5, ", next", "next")}${seat("Sofia", 3, "")}${seat("Ben", 6, ", offline", "off")}</div>
+  <div class="mid"><div class="pile">${img("back")}<small>Draw pile</small></div><div class="pile">${img("red-7")}<small>Discard pile</small></div>
+    <div class="now"><div class="num"><i class="dia"></i>Red</div><small>Play goes to Arjun next</small></div></div>
+  <div class="me"><h2>Your turn: match red or 7</h2><div class="acts"><button>Draw a card</button><button disabled>Call UNO</button></div>
+    <div class="hand">${hand.map(([c, n]) => img(c, n)).join("")}</div></div>`;
+document.getElementById("table").innerHTML = table;
+const shapes = { Red: '<path d="M15 1 29 15 15 29 1 15Z"/>', Yellow: '<circle cx="15" cy="15" r="13"/>', Green: '<path d="M15 1 27 8V22L15 29 3 22V8Z"/>', Blue: '<rect x="3" y="3" width="24" height="24" rx="3"/>' };
+document.getElementById("color").innerHTML = table + `<div class="veil"><div class="pick" role="dialog" aria-label="Choose a color"><h2>Choose a color</h2><div>${
+  Object.entries(shapes).map(([n, s]) => `<button style="background:var(--${n.toLowerCase()})${n === "Yellow" ? ";color:var(--ink)" : ""}"><svg viewBox="0 0 30 30" aria-hidden="true">${s}</svg>${n}</button>`).join("")}</div><button>Cancel</button></div></div>`;
+document.querySelector(".fan").innerHTML = ["red-7", "yellow-2", "green-reverse", "blue-9", "wild"].map((c, i) =>
+  img(c).replace("<img", `<img style="transform:rotate(${(i - 2) * 13}deg)"`)).join("");
+document.getElementById(new URLSearchParams(location.search).get("screen") || "home").classList.add("on");
+</script>
+</html>
