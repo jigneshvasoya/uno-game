@@ -1,0 +1,329 @@
+{
+  "total": 108,
+  "cards": [
+    {
+      "id": "red-0",
+      "color": "red",
+      "value": "0",
+      "count": 1
+    },
+    {
+      "id": "red-1",
+      "color": "red",
+      "value": "1",
+      "count": 2
+    },
+    {
+      "id": "red-2",
+      "color": "red",
+      "value": "2",
+      "count": 2
+    },
+    {
+      "id": "red-3",
+      "color": "red",
+      "value": "3",
+      "count": 2
+    },
+    {
+      "id": "red-4",
+      "color": "red",
+      "value": "4",
+      "count": 2
+    },
+    {
+      "id": "red-5",
+      "color": "red",
+      "value": "5",
+      "count": 2
+    },
+    {
+      "id": "red-6",
+      "color": "red",
+      "value": "6",
+      "count": 2
+    },
+    {
+      "id": "red-7",
+      "color": "red",
+      "value": "7",
+      "count": 2
+    },
+    {
+      "id": "red-8",
+      "color": "red",
+      "value": "8",
+      "count": 2
+    },
+    {
+      "id": "red-9",
+      "color": "red",
+      "value": "9",
+      "count": 2
+    },
+    {
+      "id": "red-skip",
+      "color": "red",
+      "value": "skip",
+      "count": 2
+    },
+    {
+      "id": "red-reverse",
+      "color": "red",
+      "value": "reverse",
+      "count": 2
+    },
+    {
+      "id": "red-draw-2",
+      "color": "red",
+      "value": "draw-2",
+      "count": 2
+    },
+    {
+      "id": "yellow-0",
+      "color": "yellow",
+      "value": "0",
+      "count": 1
+    },
+    {
+      "id": "yellow-1",
+      "color": "yellow",
+      "value": "1",
+      "count": 2
+    },
+    {
+      "id": "yellow-2",
+      "color": "yellow",
+      "value": "2",
+      "count": 2
+    },
+    {
+      "id": "yellow-3",
+      "color": "yellow",
+      "value": "3",
+      "count": 2
+    },
+    {
+      "id": "yellow-4",
+      "color": "yellow",
+      "value": "4",
+      "count": 2
+    },
+    {
+      "id": "yellow-5",
+      "color": "yellow",
+      "value": "5",
+      "count": 2
+    },
+    {
+      "id": "yellow-6",
+      "color": "yellow",
+      "value": "6",
+      "count": 2
+    },
+    {
+      "id": "yellow-7",
+      "color": "yellow",
+      "value": "7",
+      "count": 2
+    },
+    {
+      "id": "yellow-8",
+      "color": "yellow",
+      "value": "8",
+      "count": 2
+    },
+    {
+      "id": "yellow-9",
+      "color": "yellow",
+      "value": "9",
+      "count": 2
+    },
+    {
+      "id": "yellow-skip",
+      "color": "yellow",
+      "value": "skip",
+      "count": 2
+    },
+    {
+      "id": "yellow-reverse",
+      "color": "yellow",
+      "value": "reverse",
+      "count": 2
+    },
+    {
+      "id": "yellow-draw-2",
+      "color": "yellow",
+      "value": "draw-2",
+      "count": 2
+    },
+    {
+      "id": "green-0",
+      "color": "green",
+      "value": "0",
+      "count": 1
+    },
+    {
+      "id": "green-1",
+      "color": "green",
+      "value": "1",
+      "count": 2
+    },
+    {
+      "id": "green-2",
+      "color": "green",
+      "value": "2",
+      "count": 2
+    },
+    {
+      "id": "green-3",
+      "color": "green",
+      "value": "3",
+      "count": 2
+    },
+    {
+      "id": "green-4",
+      "color": "green",
+      "value": "4",
+      "count": 2
+    },
+    {
+      "id": "green-5",
+      "color": "green",
+      "value": "5",
+      "count": 2
+    },
+    {
+      "id": "green-6",
+      "color": "green",
+      "value": "6",
+      "count": 2
+    },
+    {
+      "id": "green-7",
+      "color": "green",
+      "value": "7",
+      "count": 2
+    },
+    {
+      "id": "green-8",
+      "color": "green",
+      "value": "8",
+      "count": 2
+    },
+    {
+      "id": "green-9",
+      "color": "green",
+      "value": "9",
+      "count": 2
+    },
+    {
+      "id": "green-skip",
+      "color": "green",
+      "value": "skip",
+      "count": 2
+    },
+    {
+      "id": "green-reverse",
+      "color": "green",
+      "value": "reverse",
+      "count": 2
+    },
+    {
+      "id": "green-draw-2",
+      "color": "green",
+      "value": "draw-2",
+      "count": 2
+    },
+    {
+      "id": "blue-0",
+      "color": "blue",
+      "value": "0",
+      "count": 1
+    },
+    {
+      "id": "blue-1",
+      "color": "blue",
+      "value": "1",
+      "count": 2
+    },
+    {
+      "id": "blue-2",
+      "color": "blue",
+      "value": "2",
+      "count": 2
+    },
+    {
+      "id": "blue-3",
+      "color": "blue",
+      "value": "3",
+      "count": 2
+    },
+    {
+      "id": "blue-4",
+      "color": "blue",
+      "value": "4",
+      "count": 2
+    },
+    {
+      "id": "blue-5",
+      "color": "blue",
+      "value": "5",
+      "count": 2
+    },
+    {
+      "id": "blue-6",
+      "color": "blue",
+      "value": "6",
+      "count": 2
+    },
+    {
+      "id": "blue-7",
+      "color": "blue",
+      "value": "7",
+      "count": 2
+    },
+    {
+      "id": "blue-8",
+      "color": "blue",
+      "value": "8",
+      "count": 2
+    },
+    {
+      "id": "blue-9",
+      "color": "blue",
+      "value": "9",
+      "count": 2
+    },
+    {
+      "id": "blue-skip",
+      "color": "blue",
+      "value": "skip",
+      "count": 2
+    },
+    {
+      "id": "blue-reverse",
+      "color": "blue",
+      "value": "reverse",
+      "count": 2
+    },
+    {
+      "id": "blue-draw-2",
+      "color": "blue",
+      "value": "draw-2",
+      "count": 2
+    },
+    {
+      "id": "wild",
+      "color": null,
+      "value": "wild",
+      "count": 4
+    },
+    {
+      "id": "wild-draw-4",
+      "color": null,
+      "value": "wild-draw-4",
+      "count": 4
+    }
+  ]
+}
