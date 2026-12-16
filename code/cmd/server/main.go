@@ -1,25 +1,123 @@
 // Command server runs the UNO web application.
+//
+// Environment:
+//
+//	PORT             port to listen on (default 8080)
+//	DATABASE_URL     PostgreSQL connection string (required)
+//	TRUSTED_PROXIES  comma-separated proxy addresses or CIDRs whose
+//	                 forwarding headers are trusted (default none)
+//	GIN_MODE         "release" in production
+//
+// With -healthcheck, the program does not serve: it requests /healthz from
+// the server on localhost:PORT and exits 0 on 200, 1 otherwise. Container
+// images without curl use it as their health check.
 package main
 
 import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jigneshvasoya/uno-game/code/internal/server"
+	"github.com/jigneshvasoya/uno-game/code/internal/store"
+	"github.com/jigneshvasoya/uno-game/code/web"
 )
 
 func main() {
+	healthcheck := flag.Bool("healthcheck", false, "check the running server's /healthz and exit")
+	flag.Parse()
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
+	if *healthcheck {
+		if err := checkHealth("http://localhost:" + port + "/healthz"); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if err := run(port); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// checkHealth returns nil only when url answers 200.
+func checkHealth(url string) error {
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("healthcheck: %s returned %d", url, resp.StatusCode)
+	}
+	return nil
+}
+
+func run(port string) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		return errors.New("DATABASE_URL is not set: give a PostgreSQL connection string")
+	}
+	db, err := store.Open(ctx, url) // retries for up to 30 seconds
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	opts := server.Options{DB: db, Client: web.Dist(), TrustedProxies: splitList(os.Getenv("TRUSTED_PROXIES"))}
+	if opts.Client == nil {
+		log.Print("web client not embedded: serving a placeholder page")
+	}
+
+	handler, err := server.New(opts)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           server.New(),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	log.Printf("listening on %s", srv.Addr)
-	log.Fatal(srv.ListenAndServe())
+	errc := make(chan error, 1)
+	go func() {
+		log.Printf("listening on %s", srv.Addr)
+		errc <- srv.ListenAndServe()
+	}()
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	// Event streams never end on their own, so give up on them after the timeout.
+	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	return nil
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
