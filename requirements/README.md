@@ -20,4 +20,4 @@ Status: `Draft` -> `Approved` -> `Implemented` -> `Verified` (or `Rejected`). On
 | [REQ-006](features/REQ-006-player-times.md) | Record player times | Must | Approved |
 | [REQ-007](features/REQ-007-pause-and-resume.md) | Pause and resume a game | Must | Approved |
 | [REQ-008](features/REQ-008-survive-refresh.md) | Keep the game after a browser refresh | Must | Approved |
-| [REQ-009](features/REQ-009-card-rules.md) | Card rules | Must | Approved |
+| [REQ-009](features/REQ-009-card-rules.md) | Card rules | Must | Draft (AC29 to AC32 added) |

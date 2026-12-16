@@ -1,8 +1,8 @@
 # REQ-009: Card rules
 
-- **Status:** Approved by the project owner, 2026-12-15
+- **Status:** Draft (AC29 to AC32 added 2026-12-16; AC1 to AC28 were approved 2026-12-15)
 - **Priority:** Must
-- **Source:** [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md), chosen as the baseline in [approvals](../inbox/2026-12-15-approvals.md); open points settled in [this reply](../inbox/2026-12-15-card-rules-approval.md)
+- **Source:** [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md), chosen as the baseline in [approvals](../inbox/2026-12-15-approvals.md); open points settled in [this reply](../inbox/2026-12-15-card-rules-approval.md); cancelling a Wild Draw 4 from [this ask](../inbox/2026-12-16-wild-cancels-draw-four.md)
 - **Depends on:** REQ-002
 
 ## User story
@@ -13,7 +13,7 @@ As a player, I want the game to follow the official rules, so that everyone know
 
 **In:** one round of the standard game, for 2 to 10 players.
 
-**Out:** playing to 500 points, partners, tournaments, Challenge UNO, the lowest-total scoring variant, blank cards and house rules.
+**Out:** playing to 500 points, partners, tournaments, Challenge UNO, the lowest-total scoring variant, blank cards and house rules other than cancelling a Wild Draw 4 with a Wild (AC29 to AC32).
 
 ## Acceptance criteria
 
@@ -45,6 +45,10 @@ As a player, I want the game to follow the official rules, so that everyone know
 - **REQ-009-AC26:** Given there are too few cards left to draw, when a player must draw, then they draw what is available and play moves on.
 - **REQ-009-AC27:** Given a new game, when it starts, then the server picks the dealer at random.
 - **REQ-009-AC28:** Given a player holds a card of the color in play, when they play a Wild Draw 4, then it is accepted, and the next player can challenge it.
+- **REQ-009-AC29:** Given a Wild Draw 4 is waiting for the next player's answer, when that player plays a Wild instead of challenging or accepting, then nobody draws, that player chooses the color, and play moves on from them as after any Wild.
+- **REQ-009-AC30:** Given a Wild Draw 4 is waiting for the next player's answer, when that player tries to answer it with a Wild Draw 4 or any card other than a Wild, then it is refused with a reason and the game does not change.
+- **REQ-009-AC31:** Given a player plays a Wild Draw 4 as their last card, when the next player holds a Wild, then they may cancel it as in AC29 and draw nothing; otherwise they draw 4 before scoring, as in AC20. Nobody can challenge a Wild Draw 4 played as a last card.
+- **REQ-009-AC32:** Given a player plays their second-to-last card without calling UNO and it is a Draw 2, when the skipped player draws the 2 cards, then the player can still be caught until the player after the skipped one draws or plays.
 
 ## Non-functional needs
 
@@ -53,6 +57,8 @@ The server applies every rule. The client never decides whether a move is legal.
 ## Decisions
 
 The baseline sheet leaves these points open or contradicts itself. The project owner settled them in AC22 to AC27: a starting Wild, a starting Draw 2, a starting Reverse with two players, the turn after a successful challenge, running out of cards, and choosing the dealer.
+
+The project owner added a house rule on 2026-12-16: a plain Wild cancels any Wild Draw 4 (AC29 to AC31). They also confirmed when the chance to catch a missed UNO call ends after a Draw 2 (AC32).
 
 ## Open questions
 
