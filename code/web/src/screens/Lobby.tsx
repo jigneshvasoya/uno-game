@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { messageFor } from "../messages";
 import { useRouter } from "../router";
+import { ThemeControl } from "../components/ThemePicker";
 import type { View } from "../types";
 
 export function Lobby({ view, onLeave }: { view: View; onLeave: () => void }) {
@@ -28,6 +29,7 @@ export function Lobby({ view, onLeave }: { view: View; onLeave: () => void }) {
   return (
     <section id="lobby" className="on">
       <h1>Waiting to start</h1>
+      <ThemeControl view={view} />
       <ul className="people">
         {view.players.map((p) => (
           <li key={p.id} className={p.connected === false ? "off" : ""}>

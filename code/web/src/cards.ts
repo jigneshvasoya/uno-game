@@ -39,7 +39,3 @@ export function cardName(card: Card): string {
 export function isWild(card: Card): boolean {
   return card === "wild" || card === "wild-draw-4";
 }
-
-export function cardSrc(card: Card): string {
-  return `/cards/${card}.svg`;
-}

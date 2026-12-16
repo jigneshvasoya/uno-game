@@ -59,6 +59,9 @@ export interface View {
   lastGame: number;
   playedMs: number;
   ended?: Ended;
+  /** The table's card theme, and who can change it (DES-004). */
+  theme?: string;
+  themeHolder?: number | null;
 }
 
 export interface GameSummary {
@@ -68,6 +71,7 @@ export interface GameSummary {
   winner: Player;
   score: number;
   players: number;
+  theme?: string;
 }
 
 export interface GameResult {
@@ -84,6 +88,7 @@ export interface GameDetail {
   startedAt: string;
   endedAt: string;
   playedMs: number;
+  theme?: string;
   results: GameResult[];
 }
 
