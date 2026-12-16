@@ -194,7 +194,7 @@ The screens of DES-002 gain one control. DES-002 itself is not changed.
 - **Results:** "Cards: Bold Pop" under the game's times (REQ-010-AC9).
 - **Color in play:** unchanged. The color badge with its shape and name is drawn by the client, not by a theme, so a wild card's chosen color reads the same in every theme (REQ-010-AC11).
 
-The browser fetches a theme's images when they are first shown. Each image is at most a few KB, so a change shows within a second on a normal connection; the picker's previews also warm the cache.
+The browser fetches a theme's images when they are first shown. Each image is under 10 KB, so a change shows within a second on a normal connection; the picker's previews also warm the cache.
 
 ## Failure handling and security
 
