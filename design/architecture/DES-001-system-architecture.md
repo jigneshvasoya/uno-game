@@ -146,7 +146,7 @@ Requests and responses use JSON. A session cookie identifies the player.
 | `GET /api/games/{id}` | One finished game with every player's result |
 | `GET /api/players/{id}` | A player's summary and games |
 | `GET /api/ranking` | All players with finished games, in order |
-| `GET /healthz` | Health check (exists). 200 when the server can reach the database, otherwise 503. |
+| `GET /healthz` | Health check (exists). 200 when the server can reach the database, otherwise 503. Running the binary with `-healthcheck` calls it on `localhost:PORT` and exits 0 on 200, 1 otherwise. |
 
 ### Signed-in players
 
@@ -320,14 +320,14 @@ flowchart LR
 
 | Service | Image | Notes |
 |---|---|---|
-| `app` | Built from the project's Dockerfile, with the client embedded | Publishes `PORT` (default 8080). Starts once `db` is healthy. Restarts unless stopped. Health check: `/healthz`. |
+| `app` | Built from the project's Dockerfile, with the client embedded | Publishes `PORT` (default 8080). Starts once `db` is healthy. Restarts unless stopped. Health check: the server binary run with `-healthcheck`, which calls `/healthz` and exits 0 or 1, because the image has no shell or `curl`. |
 | `db` | Official `postgres` image, pinned to a major version | Not published to the host. Data on the named volume `pgdata`. Health check: `pg_isready`. |
 
 | Setting | Used by | Default |
 |---|---|---|
 | `PORT` | `app` | `8080` |
-| `DATABASE_URL` | `app` | Built from the settings below, pointing at host `db` |
-| `POSTGRES_DB`, `POSTGRES_USER` | `db`, `app` | `uno`, `uno` |
+| `DATABASE_URL` | `app` | Built from the settings below: `postgres://USER:PASSWORD@db:5432/DB?sslmode=disable`. TLS is not used inside the Compose network. |
+| `POSTGRES_DB`, `POSTGRES_USER` | `db`, `app` | `uno`, `uno`; can be changed in `.env` |
 | `POSTGRES_PASSWORD` | `db`, `app` | None. Set in `.env`, which Git ignores; Compose refuses to start without it. |
 
 - Stopping or rebuilding the stack keeps the data; only removing the volume loses it.
