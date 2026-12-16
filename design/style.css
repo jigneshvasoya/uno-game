@@ -1,0 +1,25 @@
+@font-face { font-family: Fredoka; src: url(features/screens/fredoka-600.woff2); font-weight: 600 }
+:root { --paper: #FBF6EA; --ink: #23243A; --soft: #56586B; --line: #CFCAB9; --tint: #F1EBDA; --link: #2460C0 }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 system-ui, sans-serif }
+a { color: var(--link) }
+nav { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 14px 24px; background: var(--ink) }
+nav a { color: var(--paper); padding: 4px 0 }
+main { max-width: 900px; margin: 0 auto; padding: 40px 24px 96px }
+h1, h2, h3 { font-family: Fredoka, system-ui, sans-serif; font-weight: 600; line-height: 1.2; text-wrap: balance }
+h1 { font-size: 40px; margin: 0 0 20px } h2 { font-size: 27px; margin: 52px 0 14px } h3 { font-size: 20px; margin: 34px 0 10px }
+dl { margin: 0 0 32px; padding: 14px 0; border: solid var(--line); border-width: 1px 0 }
+dl div { display: flex; gap: 12px } dt { width: 120px; flex: none; color: var(--soft) } dd { margin: 0 }
+.scroll { overflow-x: auto; margin: 18px 0 }
+table { border-collapse: collapse; width: 100%; font-size: 16px }
+th, td { text-align: left; vertical-align: top; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line) }
+th { color: var(--soft); font-size: 14px }
+code { font: .88em ui-monospace, monospace; background: var(--tint); padding: 2px 5px; border-radius: 4px; overflow-wrap: anywhere }
+pre { overflow-x: auto; background: var(--tint); padding: 18px; border-radius: 8px; line-height: 1.45 }
+pre code { padding: 0; background: none; overflow-wrap: normal }
+pre.mermaid { background: #fff; border: 1px solid var(--line); text-align: center }
+pre.mermaid:not([data-processed]) { text-align: left }
+img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px }
+li { margin: 5px 0 }
+@media (max-width: 600px) { h1 { font-size: 32px } dl div { display: block } dd { margin-bottom: 8px } }
+td:first-child code { white-space: nowrap; overflow-wrap: normal }

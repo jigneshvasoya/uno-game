@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ADR-005: Build the server with Gin</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav><a href="../index.html">Design</a> <a href="../architecture/DES-001-system-architecture.html">Architecture</a> <a href="../features/DES-002-screens.html">Screens</a> <a href="../traceability.html">Traceability</a></nav>
+<main>
+<h1>ADR-005: Build the server with Gin</h1>
+<dl>
+<div><dt>Status</dt><dd>Accepted by the project owner, 2026-12-15</dd></div>
+<div><dt>Date</dt><dd>2026-12-15</dd></div>
+<div><dt>Requirements</dt><dd>All</dd></div>
+</dl>
+
+<h2 id="context">Context</h2>
+<p>The server needs routes, input checks and event streams. The project owner chose Gin.</p>
+
+<h2 id="options-considered">Options considered</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>For</th>
+<th>Against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gin</td>
+<td>Route groups, middleware and JSON checks included; widely used</td>
+<td>Adds dependencies</td>
+</tr>
+<tr>
+<td>Go standard library</td>
+<td>No dependencies</td>
+<td>More code for checks and middleware</td>
+</tr>
+</tbody>
+</table></div>
+
+<h2 id="decision">Decision</h2>
+<p>Use Gin in <code>internal/server</code> only. Other packages do not import it.</p>
+
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>The existing <code>/healthz</code> endpoint moves to Gin.</li>
+<li>Gin runs in release mode in production, and its trusted proxies are set explicitly, so limits by network address cannot be bypassed.</li>
+<li>The rules and the table can be tested without HTTP.</li>
+</ul>
+</main>
+</body>
+</html>
