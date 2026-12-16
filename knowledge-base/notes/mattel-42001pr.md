@@ -60,7 +60,9 @@ A player must call before their second-to-last card touches the discard pile. If
 - **Two players:** Reverse acts as Skip. After a Skip, Reverse, Draw 2 or Wild Draw 4, the same player goes again.
 - **Partners:** four players, partners opposite each other. The hand ends when either partner goes out, and the team scores both opponents' hands.
 
-## To settle in requirements
+## What the sheet leaves open
+
+Settled for this project in REQ-009.
 
 - **Wild turned up to start:** the setup section puts it back in the deck, but the Wild card section has the player to the dealer's left choose the color and start.
 - **Draw 2 turned up to start:** the sheet does not say whether the first player also misses the turn.

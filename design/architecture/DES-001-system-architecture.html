@@ -15,8 +15,7 @@
 <h1>DES-001: System architecture</h1>
 <dl>
 <div><dt>Status</dt><dd>Approved by the project owner, 2026-12-15</dd></div>
-<div><dt>Card rules</dt><dd>Waiting for REQ-009, which is a draft</dd></div>
-<div><dt>Requirements</dt><dd>REQ-001 to REQ-008</dd></div>
+<div><dt>Requirements</dt><dd>REQ-001 to REQ-009</dd></div>
 <div><dt>Decisions</dt><dd><a href="../decisions/ADR-001-sqlite-storage.html">ADR-001</a>, <a href="../decisions/ADR-002-server-sent-events.html">ADR-002</a>, <a href="../decisions/ADR-003-react-client.html">ADR-003</a>, <a href="../decisions/ADR-004-name-and-pin.html">ADR-004</a>, <a href="../decisions/ADR-005-gin-server.html">ADR-005</a></dd></div>
 </dl>
 
@@ -107,12 +106,12 @@ stateDiagram-v2
 <p>The server counts playing time only while the state is Playing. A player's time to UNO is saved when they first hold one card, and never replaced. The winner's finishing time is the playing time when the game ends.</p>
 
 <h3 id="rules-kept-as-settings">Rules kept as settings</h3>
-<p>REQ-009 has the rules taken from Mattel 42001pr. These are the points that sheet leaves open. The server will have no default for them until REQ-009 is approved.</p>
+<p>REQ-009 has the rules taken from Mattel 42001pr. That sheet leaves these points open, and the project owner settled them.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
 <th>Setting</th>
-<th>Suggested in REQ-009</th>
+<th>Value</th>
 </tr>
 </thead>
 <tbody>
@@ -309,6 +308,11 @@ erDiagram
 <td>You must answer a Wild Draw 4</td>
 </tr>
 <tr>
+<td><code>choose-color</code></td>
+<td><code>color</code></td>
+<td>You take the first turn and a Wild was turned up</td>
+</tr>
+<tr>
 <td><code>call-uno</code></td>
 <td></td>
 <td>Before playing your second-to-last card, or after it until someone catches you</td>
@@ -491,7 +495,7 @@ sequenceDiagram
 </tr>
 <tr>
 <td>REQ-002</td>
-<td>Server-checked actions and per-player views. Card rules wait for REQ-009.</td>
+<td>Server-checked actions and per-player views. </td>
 </tr>
 <tr>
 <td>REQ-003</td>
@@ -516,6 +520,10 @@ sequenceDiagram
 <tr>
 <td>REQ-008</td>
 <td>Complete view on reconnecting, with a 60-second wait before pausing</td>
+</tr>
+<tr>
+<td>REQ-009</td>
+<td>Rules in <code>internal/game</code>, with the settled points as settings</td>
 </tr>
 </tbody>
 </table></div>
