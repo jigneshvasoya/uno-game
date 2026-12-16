@@ -1,6 +1,6 @@
 # ADR-001: Store games in SQLite
 
-- **Status:** Accepted by the project owner, 2026-12-15. To be superseded by [ADR-006](ADR-006-postgres-storage.md) once that is accepted.
+- **Status:** Superseded by [ADR-006](ADR-006-postgres-storage.md), 2026-12-16
 - **Date:** 2026-12-15
 - **Requirements:** REQ-003, REQ-007, REQ-008
 

@@ -1,6 +1,6 @@
 # ADR-006: Store games in PostgreSQL
 
-- **Status:** Proposed
+- **Status:** Accepted by the project owner, 2026-12-16
 - **Date:** 2026-12-16
 - **Requirements:** REQ-003, REQ-007, REQ-008
 - **Supersedes:** [ADR-001](ADR-001-sqlite-storage.md)
