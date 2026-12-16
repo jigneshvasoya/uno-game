@@ -68,13 +68,8 @@ func TestOpenMigratesAndIsRepeatable(t *testing.T) {
 }
 
 func TestPlayerNamesAreUniqueIgnoringCase(t *testing.T) {
-	url := testURL(t)
+	s := openClean(t) // other tests leave players behind
 	ctx := context.Background()
-	s, err := Open(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)

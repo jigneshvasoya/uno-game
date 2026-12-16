@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,7 +10,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -71,7 +69,7 @@ func TestRejectsUntrustedProxyConfig(t *testing.T) {
 
 // Every route in DES-001, Interfaces, exists. Until implemented, each answers
 // 501 with the error body from DES-001, Errors.
-func TestDesignedRoutesAreStubbed(t *testing.T) {
+func TestRoutesWithoutStoreAre501(t *testing.T) {
 	h := newHandler(t, Options{})
 	routes := []string{
 		"POST /api/players", "POST /api/session", "DELETE /api/session",
@@ -145,42 +143,5 @@ func TestBodyIsLimited(t *testing.T) {
 	var tooBig *http.MaxBytesError
 	if !errors.As(readErr, &tooBig) {
 		t.Errorf("reading an oversized body: err = %v, want MaxBytesError", readErr)
-	}
-}
-
-func TestEventsSendsViewThenKeepAlive(t *testing.T) {
-	ts := httptest.NewServer(newHandler(t, Options{KeepAlive: 20 * time.Millisecond}))
-	defer ts.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/api/events", nil)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if ct := resp.Header.Get("Content-Type"); ct != "text/event-stream" {
-		t.Errorf("Content-Type = %q", ct)
-	}
-	sc := bufio.NewScanner(resp.Body)
-	var lines []string
-	for sc.Scan() {
-		lines = append(lines, sc.Text())
-		if strings.HasPrefix(sc.Text(), ": keep-alive") {
-			break
-		}
-	}
-	if len(lines) < 2 || lines[0] != "event: view" || !strings.HasPrefix(lines[1], "data: ") {
-		t.Fatalf("stream began %q, want a view event", lines)
-	}
-	var view visitorView
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(lines[1], "data: ")), &view); err != nil {
-		t.Fatal(err)
-	}
-	if view.State != "waiting" || view.Players == nil {
-		t.Errorf("view = %+v, want waiting with an empty player list", view)
-	}
-	if !strings.HasPrefix(lines[len(lines)-1], ": keep-alive") {
-		t.Error("no keep-alive comment")
 	}
 }

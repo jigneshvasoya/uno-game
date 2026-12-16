@@ -4,7 +4,7 @@ Dockerfiles and compose files, maintained by `build-agent`.
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | Builds the Go server into a small non-root image. The build context is `code/`. |
+| `Dockerfile` | Builds the React client with Node, then the Go server with the client embedded, into a small non-root image. The build context is `code/`. |
 | `Dockerfile.dockerignore` | Files kept out of that build context |
 | `compose.yaml` | Runs the whole game: the server and PostgreSQL |
 | `.env.example` | Settings for `compose.yaml`. Copy it to `.env`. |
@@ -38,6 +38,5 @@ docker run --rm -p 8080:8080 -e DATABASE_URL=postgres://... uno-game
 
 ## Not covered yet
 
-- **Client:** the React client is not in `code/web/` yet. Once it is, add a Node stage that runs the Vite build, and build Go with `-tags client` (DES-001, "Building the client").
 - **HTTPS:** DES-001 puts the server behind HTTPS. That proxy depends on where the game is hosted, so it is not in this stack.
 - **Backups:** back up the `pgdata` volume, for example with `pg_dump`.
