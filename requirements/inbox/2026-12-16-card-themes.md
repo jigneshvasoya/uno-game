@@ -9,3 +9,7 @@ The image is an Etsy listing photo, used only as a style reference. Themes must 
 Correction, a moment later, replacing the second message:
 
 "oh sorry, when game starts, theme will be selected not by the user/player"
+
+Then, settling who picks:
+
+"save theme and allow option to user who starts game, can change theme"
