@@ -1,0 +1,48 @@
+# Runs the complete UNO game: the Go server and its PostgreSQL database.
+#
+#   cp code/docker/.env.example code/docker/.env   # then set a password
+#   docker compose -f code/docker/compose.yaml up --build
+#
+# The game is then at http://localhost:8080 (change with PORT).
+# Put an HTTPS proxy in front of it for anything beyond local play (DES-001).
+
+name: uno-game
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: uno-game:local
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      GIN_MODE: release
+      DATABASE_URL: postgres://${POSTGRES_USER:-uno}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in code/docker/.env}@db:5432/${POSTGRES_DB:-uno}?sslmode=disable
+    ports:
+      - "${PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-uno}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in code/docker/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-uno}
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql/18/,
+      # so the volume is mounted one level up.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Only the app reaches the database, over the compose network.
+    # No port is published to the host.
+
+volumes:
+  pgdata:
