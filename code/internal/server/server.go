@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/jigneshvasoya/uno-game/code/internal/table"
 )
 
 // maxBodyBytes limits request bodies (DES-001, Security).
@@ -33,6 +35,12 @@ type Options struct {
 	// KeepAlive is the interval between keep-alive comments on the event
 	// stream. Zero means 20 seconds (ADR-002).
 	KeepAlive time.Duration
+	// Store holds players, sessions and history, and Table runs the game.
+	// Without both, the API routes answer 501.
+	Store Store
+	Table *table.Table
+	// Now is the clock for sessions and sign-in limits; nil means time.Now.
+	Now func() time.Time
 }
 
 // New returns the application's HTTP handler.
@@ -50,27 +58,38 @@ func New(opts Options) (http.Handler, error) {
 
 	r.GET("/healthz", healthz(opts.DB))
 
-	api := r.Group("/api")
-	{
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	r.Use(checkOrigin)
+	group := r.Group("/api")
+	if opts.Store == nil || opts.Table == nil {
+		for _, rt := range routes {
+			group.Handle(rt[0], rt[1], notImplemented)
+		}
+	} else {
+		a := &api{store: opts.Store, table: opts.Table, limits: newLimiter(opts.Now), now: opts.Now, keepAlive: opts.KeepAlive}
+
 		// Anyone.
-		api.POST("/players", notImplemented)
-		api.POST("/session", notImplemented)
-		api.DELETE("/session", notImplemented)
-		api.GET("/events", events(opts.KeepAlive))
-		api.GET("/games", notImplemented)
-		api.GET("/games/:id", notImplemented)
-		api.GET("/players/:id", notImplemented)
-		api.GET("/ranking", notImplemented)
+		group.POST("/players", a.createPlayer)
+		group.GET("/session", a.whoAmI)
+		group.POST("/session", a.signIn)
+		group.DELETE("/session", a.signOut)
+		group.GET("/events", a.events)
+		group.GET("/games", a.games)
+		group.GET("/games/:id", a.game)
+		group.GET("/players/:id", a.player)
+		group.GET("/ranking", a.ranking)
 
 		// Signed-in players.
-		game := api.Group("/game")
-		game.POST("/join", notImplemented)
-		game.POST("/leave", notImplemented)
-		game.POST("/start", notImplemented)
-		game.POST("/pause", notImplemented)
-		game.POST("/resume", notImplemented)
-		game.POST("/end", notImplemented)
-		game.POST("/actions", notImplemented)
+		game := group.Group("/game", a.requirePlayer)
+		game.POST("/join", a.tableCall(a.table.Join))
+		game.POST("/leave", a.tableCall(a.table.Leave))
+		game.POST("/start", a.tableCall(a.table.Start))
+		game.POST("/pause", a.tableCall(a.table.Pause))
+		game.POST("/resume", a.tableCall(a.table.Resume))
+		game.POST("/end", a.tableCall(a.table.End))
+		game.POST("/actions", a.act)
 	}
 
 	r.NoMethod(func(c *gin.Context) {
@@ -78,6 +97,14 @@ func New(opts Options) (http.Handler, error) {
 	})
 	r.NoRoute(clientHandler(opts.Client))
 	return r, nil
+}
+
+// routes lists the API routes, for the stubs served without a store.
+var routes = [][2]string{
+	{"POST", "/players"}, {"GET", "/session"}, {"POST", "/session"}, {"DELETE", "/session"},
+	{"GET", "/events"}, {"GET", "/games"}, {"GET", "/games/:id"}, {"GET", "/players/:id"},
+	{"GET", "/ranking"}, {"POST", "/game/join"}, {"POST", "/game/leave"}, {"POST", "/game/start"},
+	{"POST", "/game/pause"}, {"POST", "/game/resume"}, {"POST", "/game/end"}, {"POST", "/game/actions"},
 }
 
 // apiError is the error body from DES-001, Errors.

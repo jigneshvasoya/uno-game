@@ -26,8 +26,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jigneshvasoya/uno-game/code/internal/game"
 	"github.com/jigneshvasoya/uno-game/code/internal/server"
 	"github.com/jigneshvasoya/uno-game/code/internal/store"
+	"github.com/jigneshvasoya/uno-game/code/internal/table"
 	"github.com/jigneshvasoya/uno-game/code/web"
 )
 
@@ -79,7 +81,11 @@ func run(port string) error {
 	}
 	defer db.Close()
 
-	opts := server.Options{DB: db, Client: web.Dist(), TrustedProxies: splitList(os.Getenv("TRUSTED_PROXIES"))}
+	tb, err := table.New(ctx, db, table.RealClock{}, game.CryptoRand, game.DefaultSettings())
+	if err != nil {
+		return err
+	}
+	opts := server.Options{DB: db, Store: db, Table: tb, Client: web.Dist(), TrustedProxies: splitList(os.Getenv("TRUSTED_PROXIES"))}
 	if opts.Client == nil {
 		log.Print("web client not embedded: serving a placeholder page")
 	}
