@@ -1,12 +1,12 @@
 # DES-001: System architecture
 
-- **Status:** Approved by the project owner, 2026-12-15
+- **Status:** Draft. Approved by the project owner on 2026-12-15; the PostgreSQL and Docker Compose changes from [ADR-006](../decisions/ADR-006-postgres-storage.md) await approval.
 - **Requirements:** REQ-001 to REQ-009
-- **Decisions:** [ADR-001](../decisions/ADR-001-sqlite-storage.md), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-004](../decisions/ADR-004-name-and-pin.md), [ADR-005](../decisions/ADR-005-gin-server.md)
+- **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-004](../decisions/ADR-004-name-and-pin.md), [ADR-005](../decisions/ADR-005-gin-server.md)
 
 ## Overview
 
-One Go program serves the React client, runs the game and stores the results. The whole site has one game at a time. Players sign in with a name and PIN, join before the game starts, and can pause and resume it. Every move is saved, so neither a refresh nor a server restart loses the game.
+One Go program serves the React client, runs the game and stores the results in PostgreSQL. Docker Compose starts both together. The whole site has one game at a time. Players sign in with a name and PIN, join before the game starts, and can pause and resume it. Every move is saved, so neither a refresh nor a server restart loses the game.
 
 The card rules follow Mattel 42001pr. The points that sheet leaves open are kept apart from everything else as settings.
 
@@ -23,7 +23,7 @@ flowchart LR
     GAME[internal/game<br>rules and scoring]
     STORE[internal/store<br>reads and writes]
   end
-  DB[(SQLite file)]
+  DB[(PostgreSQL)]
   UI -- "actions: POST" --> HTTP
   HTTP -- "table view: event stream" --> UI
   HTTP --> TABLE --> GAME
@@ -36,7 +36,7 @@ flowchart LR
 |---|---|
 | `internal/game` | Deck, legal moves, card effects, scoring. No HTTP, clock or storage; takes its random source as input. |
 | `internal/table` | Who has joined, starting, pausing, resuming, connections and times. Applies one action at a time and builds each player's view. |
-| `internal/store` | The only package that uses the database. |
+| `internal/store` | The only package that uses the database. Connects with `pgx` using `DATABASE_URL`, and applies the embedded migrations at start-up. |
 | `internal/server` | Gin routes, sign-in, input checks, rate limits and event streams. |
 | `web` | React client, built with Vite and embedded in the Go program. |
 
@@ -92,41 +92,43 @@ erDiagram
   PLAYER ||--o{ RESULT : earns
   GAME ||--|{ RESULT : has
   PLAYER {
-    int id
+    bigint id
     text name "unique, ignoring case"
     text pin_hash
   }
   SESSION {
     text token_hash
-    int player_id
-    time expires_at
+    bigint player_id
+    timestamptz expires_at
   }
   GAME {
-    int id
-    time started_at
-    time ended_at
-    int played_ms
+    bigint id
+    timestamptz started_at
+    timestamptz ended_at
+    bigint played_ms
   }
   RESULT {
-    int game_id
-    int player_id
-    bool won
+    bigint game_id
+    bigint player_id
+    boolean won
     int score
     int cards_left
-    int uno_ms "empty if not reached"
-    int finish_ms "empty if not reached"
+    bigint uno_ms "null if not reached"
+    bigint finish_ms "null if not reached"
   }
   CURRENT_GAME {
     int id "always 1"
-    int version
-    json state
+    bigint version
+    jsonb state
   }
 ```
 
 - `CURRENT_GAME` holds the whole game in progress. It is saved before the players are told about a move.
 - When a game finishes, its results are added and `CURRENT_GAME` is cleared in one transaction.
 - Ranking and player summaries are calculated from `RESULT`, so they cannot drift from the history.
-- The database is one file. Back it up, and keep it on a Docker volume.
+- IDs are `bigint` identity columns. Times are `timestamptz`, stored in UTC. A unique index on `lower(name)` keeps names unique ignoring case.
+- The schema is created and changed by numbered SQL migrations embedded in the program, applied at start-up and recorded in `schema_migrations`. A released migration is never edited.
+- The database keeps its files on a Docker volume. Back it up with `pg_dump`.
 
 ## Interfaces
 
@@ -144,7 +146,7 @@ Requests and responses use JSON. A session cookie identifies the player.
 | `GET /api/games/{id}` | One finished game with every player's result |
 | `GET /api/players/{id}` | A player's summary and games |
 | `GET /api/ranking` | All players with finished games, in order |
-| `GET /healthz` | Health check (exists) |
+| `GET /healthz` | Health check (exists). 200 when the server can reach the database, otherwise 503. |
 
 ### Signed-in players
 
@@ -256,6 +258,8 @@ sequenceDiagram
 | Gone for 60 seconds | The game pauses |
 | Server restarts | The game is loaded as paused, with no moves lost |
 | Saving fails | The move is refused and the game stays as it was |
+| Database not reachable at start-up | The server retries for 30 seconds, then exits with an error so that Compose restarts it |
+| Database lost while running | Moves are refused as above, and `/healthz` reports 503 until it returns |
 | Paused for 24 hours | The game ends without a winner and is left out of the history |
 
 ## Security
@@ -263,9 +267,11 @@ sequenceDiagram
 - **Hidden cards:** views are built per player and never contain another hand or the draw pile's contents. The only exception is `revealed`, which shows one hand to a challenger. A test must check this for every action.
 - **Shuffling:** uses `crypto/rand` in production and a fixed source in tests.
 - **PINs:** 6 digits, stored as bcrypt hashes. After 5 wrong attempts, a name is locked for 15 minutes. Attempts are also limited by network address.
-- **Forgotten PINs:** the owner resets one with a command on the server.
+- **Forgotten PINs:** the owner resets one with a command on the server, run with `docker compose exec`.
 - **Sessions:** a random 128-bit token in an `HttpOnly`, `SameSite=Lax` cookie, also `Secure` over HTTPS. Only its hash is stored. It lasts 90 days.
 - **Input:** request bodies are limited to 4 KB and names to 20 characters. Names are shown only as text. Changes from other sites are refused by checking `Origin`.
+
+- **Database:** reachable only inside the Compose network, never published on a host port. The password comes from an `.env` file that Git ignores, and is never built into an image.
 
 A 6-digit PIN is light protection. It suits game results, not sensitive data.
 
@@ -273,8 +279,9 @@ A 6-digit PIN is light protection. It suits game results, not sensitive data.
 
 | Suite | Covers |
 |---|---|
-| Unit | Every rule and setting with a fixed shuffle; actions at the same moment; saving and loading a game; React components |
-| Smoke | Health, home page, signing in |
+| Unit | Every rule and setting with a fixed shuffle; actions at the same moment; React components. Packages above the store use an in-memory store. |
+| Store | Saving and loading a game, results, migrations, against a real PostgreSQL named by `TEST_DATABASE_URL` |
+| Smoke | Health, home page, signing in, against the Compose stack |
 | UAT | Each acceptance criterion in a real browser with several players |
 | Regression | Each fixed defect |
 
@@ -286,7 +293,7 @@ A 6-digit PIN is light protection. It suits game results, not sensitive data.
 |---|---|
 | REQ-001 | One current game; join, start and player limits are checked by `internal/table` |
 | REQ-002 | Server-checked actions and per-player views. |
-| REQ-003 | `GAME` and `RESULT` tables, open to anyone |
+| REQ-003 | `GAME` and `RESULT` tables in PostgreSQL, open to anyone |
 | REQ-004 | Name and PIN, with lockout |
 | REQ-005 | Ranking calculated from `RESULT` |
 | REQ-006 | Server clock that stops while paused |
@@ -296,4 +303,33 @@ A 6-digit PIN is light protection. It suits game results, not sensitive data.
 
 ## Deployment
 
-One Docker container behind HTTPS, with a volume for the database.
+A Docker Compose stack starts the whole game with `docker compose up`. The files live in `code/docker/` and are written by `build-agent`.
+
+```mermaid
+flowchart LR
+  P[Player's browser] -- "HTTPS" --> PROXY[HTTPS proxy<br>outside the stack]
+  PROXY -- "HTTP, PORT" --> APP
+  subgraph Compose[Docker Compose stack]
+    APP[app<br>Go server and client]
+    DB[(db<br>PostgreSQL)]
+    VOL[[volume: pgdata]]
+    APP -- "DATABASE_URL" --> DB
+    DB --- VOL
+  end
+```
+
+| Service | Image | Notes |
+|---|---|---|
+| `app` | Built from the project's Dockerfile, with the client embedded | Publishes `PORT` (default 8080). Starts once `db` is healthy. Restarts unless stopped. Health check: `/healthz`. |
+| `db` | Official `postgres` image, pinned to a major version | Not published to the host. Data on the named volume `pgdata`. Health check: `pg_isready`. |
+
+| Setting | Used by | Default |
+|---|---|---|
+| `PORT` | `app` | `8080` |
+| `DATABASE_URL` | `app` | Built from the settings below, pointing at host `db` |
+| `POSTGRES_DB`, `POSTGRES_USER` | `db`, `app` | `uno`, `uno` |
+| `POSTGRES_PASSWORD` | `db`, `app` | None. Set in `.env`, which Git ignores; Compose refuses to start without it. |
+
+- Stopping or rebuilding the stack keeps the data; only removing the volume loses it.
+- HTTPS is ended by a proxy in front of the stack, so the session cookie is `Secure`. Locally, the game runs over plain HTTP on `localhost`.
+- Running the server outside Compose, for development, needs only `DATABASE_URL` pointing at any PostgreSQL.

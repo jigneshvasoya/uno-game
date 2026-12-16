@@ -6,13 +6,14 @@
 
 | ID | Title | Status |
 |---|---|---|
-| [DES-001](architecture/DES-001-system-architecture.md) | System architecture | Approved |
+| [DES-001](architecture/DES-001-system-architecture.md) | System architecture | Draft (PostgreSQL and Compose changes) |
 | [DES-002](features/DES-002-screens.md) | Screens | Approved |
 | [ADR-001](decisions/ADR-001-sqlite-storage.md) | Store games in SQLite | Accepted |
 | [ADR-002](decisions/ADR-002-server-sent-events.md) | Send updates with server-sent events | Accepted |
 | [ADR-003](decisions/ADR-003-react-client.md) | Build the client with React | Accepted |
 | [ADR-004](decisions/ADR-004-name-and-pin.md) | Identify players by name and PIN | Accepted |
 | [ADR-005](decisions/ADR-005-gin-server.md) | Build the server with Gin | Accepted |
+| [ADR-006](decisions/ADR-006-postgres-storage.md) | Store games in PostgreSQL (supersedes ADR-001) | Proposed |
 
 [Traceability](traceability.md) links every requirement to its design, code and tests.
 
