@@ -16,10 +16,10 @@ requirements -> design -> code -> build -> test. Each stage reads the approved o
 |---|---|---|
 | Requirement | `REQ-001` | `requirements/features/REQ-001-short-name.md` |
 | Acceptance criterion | `REQ-001-AC1` | inside the requirement |
-| Design | `DES-001` | `design/features/DES-001-short-name.html` |
-| Decision | `ADR-001` | `design/decisions/ADR-001-short-name.html` |
+| Design | `DES-001` | `design/features/DES-001-short-name.md` |
+| Decision | `ADR-001` | `design/decisions/ADR-001-short-name.md` |
 
-IDs are never reused. `design/traceability.html` maps each requirement to its design, code and tests; update your columns whenever you change the work they describe. Name the criterion in a comment above each test that covers it.
+IDs are never reused. `design/traceability.md` maps each requirement to its design, code and tests; update your columns whenever you change the work they describe. Name the criterion in a comment above each test that covers it.
 
 ## Game rules
 

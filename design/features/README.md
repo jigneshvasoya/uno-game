@@ -1,3 +1,3 @@
 # Feature designs
 
-Named `DES-001-short-name.html`.
+Named `DES-001-short-name.md`.

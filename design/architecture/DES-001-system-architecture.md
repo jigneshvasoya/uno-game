@@ -1,0 +1,299 @@
+# DES-001: System architecture
+
+- **Status:** Approved by the project owner, 2026-12-15
+- **Requirements:** REQ-001 to REQ-009
+- **Decisions:** [ADR-001](../decisions/ADR-001-sqlite-storage.md), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-004](../decisions/ADR-004-name-and-pin.md), [ADR-005](../decisions/ADR-005-gin-server.md)
+
+## Overview
+
+One Go program serves the React client, runs the game and stores the results. The whole site has one game at a time. Players sign in with a name and PIN, join before the game starts, and can pause and resume it. Every move is saved, so neither a refresh nor a server restart loses the game.
+
+The card rules follow Mattel 42001pr. The points that sheet leaves open are kept apart from everything else as settings.
+
+## Components
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React client]
+  end
+  subgraph Server[Go program]
+    HTTP[internal/server<br>Gin routes, sessions, events]
+    TABLE[internal/table<br>the current game, pause, timers]
+    GAME[internal/game<br>rules and scoring]
+    STORE[internal/store<br>reads and writes]
+  end
+  DB[(SQLite file)]
+  UI -- "actions: POST" --> HTTP
+  HTTP -- "table view: event stream" --> UI
+  HTTP --> TABLE --> GAME
+  TABLE --> STORE
+  HTTP -- "history, ranking" --> STORE
+  STORE --> DB
+```
+
+| Component | Responsibility |
+|---|---|
+| `internal/game` | Deck, legal moves, card effects, scoring. No HTTP, clock or storage; takes its random source as input. |
+| `internal/table` | Who has joined, starting, pausing, resuming, connections and times. Applies one action at a time and builds each player's view. |
+| `internal/store` | The only package that uses the database. |
+| `internal/server` | Gin routes, sign-in, input checks, rate limits and event streams. |
+| `web` | React client, built with Vite and embedded in the Go program. |
+
+### Building the client
+
+- Vite writes to `code/web/dist/`, which Git ignores. Build the client before the Go program for a release.
+- A `client` build tag embeds that folder. Without the tag, Go builds and tests run with no client, so they do not need Node.
+- During development, Vite serves the client and passes `/api` to Go.
+- Do not name a source folder `lib/`: the root `.gitignore` would leave it out.
+- Card images are generated into `code/web/public/cards/` with the `uno-card-deck` skill.
+
+## Game states
+
+```mermaid
+stateDiagram-v2
+  [*] --> Waiting
+  Waiting --> Playing: first player starts, 2 to 10 joined
+  Playing --> Paused: a player pauses, leaves or is gone 60 s
+  Paused --> Playing: starter resumes, everyone connected
+  Playing --> Finished: a player plays their last card
+  Paused --> Abandoned: starter ends it, or 24 hours pass
+  Finished --> Waiting: result saved
+  Abandoned --> Waiting: nothing saved to history
+```
+
+- A lock means that only one action changes the game at a time. `version` goes up with every change.
+- The game engine is one function: current state and action in, new state or error out.
+- A player who is disconnected for 60 seconds while waiting is removed. If they were first, the next player to have joined can start the game.
+- Cards use the IDs from `deck.json`. Two copies of a card are interchangeable, so copies need no IDs of their own.
+
+### Time
+
+The server counts playing time only while the state is Playing. When the server loads a saved game, playing time continues from the last saved move. A player's time to UNO is saved when they first hold one card, and never replaced. The winner's finishing time is the playing time when the game ends.
+
+### Rules kept as settings
+
+REQ-009 has the rules taken from Mattel 42001pr. That sheet leaves these points open, and the project owner settled them.
+
+| Setting | Value |
+|---|---|
+| Wild turned up to start | First player chooses the color |
+| First player's turn after a starting Draw 2 | Missed |
+| Starting Reverse with two players | Treated as a Skip |
+| After a successful Wild Draw 4 challenge | The color stays, and the challenger takes a normal turn |
+| No cards left to draw | Draw what is available, then play moves on |
+| Choosing the dealer | Random |
+
+## Data
+
+```mermaid
+erDiagram
+  PLAYER ||--o{ SESSION : has
+  PLAYER ||--o{ RESULT : earns
+  GAME ||--|{ RESULT : has
+  PLAYER {
+    int id
+    text name "unique, ignoring case"
+    text pin_hash
+  }
+  SESSION {
+    text token_hash
+    int player_id
+    time expires_at
+  }
+  GAME {
+    int id
+    time started_at
+    time ended_at
+    int played_ms
+  }
+  RESULT {
+    int game_id
+    int player_id
+    bool won
+    int score
+    int cards_left
+    int uno_ms "empty if not reached"
+    int finish_ms "empty if not reached"
+  }
+  CURRENT_GAME {
+    int id "always 1"
+    int version
+    json state
+  }
+```
+
+- `CURRENT_GAME` holds the whole game in progress. It is saved before the players are told about a move.
+- When a game finishes, its results are added and `CURRENT_GAME` is cleared in one transaction.
+- Ranking and player summaries are calculated from `RESULT`, so they cannot drift from the history.
+- The database is one file. Back it up, and keep it on a Docker volume.
+
+## Interfaces
+
+Requests and responses use JSON. A session cookie identifies the player.
+
+### Anyone
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/players` | Create a player: `{name, pin}` |
+| `POST /api/session` | Sign in: `{name, pin}`. Never creates a player. |
+| `DELETE /api/session` | Sign out |
+| `GET /api/events` | Stream of table views. Visitors get only the state and the players' names. |
+| `GET /api/games` | Finished games, newest first, 20 at a time |
+| `GET /api/games/{id}` | One finished game with every player's result |
+| `GET /api/players/{id}` | A player's summary and games |
+| `GET /api/ranking` | All players with finished games, in order |
+| `GET /healthz` | Health check (exists) |
+
+### Signed-in players
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/game/join` | Join while waiting |
+| `POST /api/game/leave` | Leave. During a game, this pauses it and keeps the seat. |
+| `POST /api/game/start` | Start (first player only) |
+| `POST /api/game/pause` | Pause (any player) |
+| `POST /api/game/resume` | Resume (the player who started, with everyone connected) |
+| `POST /api/game/end` | End a paused game without a winner (the player who started) |
+| `POST /api/game/actions` | Take a game action |
+
+### Actions
+
+| `type` | Extra fields | When |
+|---|---|---|
+| `play` | `card`, and `color` for wild cards | Your turn |
+| `draw` |  | Your turn |
+| `pass` |  | After drawing a playable card |
+| `challenge`, `accept` |  | You must answer a Wild Draw 4 |
+| `choose-color` | `color` | You take the first turn and a Wild was turned up |
+| `call-uno` |  | Before playing your second-to-last card, or after it until someone catches you |
+| `catch` | `player` | That player missed the call |
+
+All but `call-uno` and `catch` also send the `version` the player saw, so a double click cannot act twice. Other players may act at the same moment as those two, so the server judges them in the order they arrive.
+
+### Table view
+
+Every change sends each player a complete view. After a refresh, one message is enough to restore the table.
+
+```json
+{
+  "version": 42,
+  "state": "playing",
+  "you": { "id": 1, "hand": ["red-2", "wild"], "playable": ["red-2", "wild"],
+           "canCallUno": true, "risksChallenge": true },
+  "players": [
+    { "id": 1, "name": "Maya", "cards": 2, "connected": true },
+    { "id": 2, "name": "Arjun", "cards": 5, "connected": true }
+  ],
+  "starter": 1,
+  "turn": 1,
+  "direction": 1,
+  "discard": "red-7",
+  "color": "red",
+  "drawPile": 61,
+  "waitingFor": "play",
+  "catchable": null,
+  "revealed": null,
+  "pausedBy": null,
+  "lastGame": 118,
+  "playedMs": 480000
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `waitingFor` | `play`, `drawn` (play or keep the drawn card), `challenge` (answer a Wild Draw 4) or `color` (choose for a starting Wild) |
+| `risksChallenge` | You hold a card of the color in play, so a Wild Draw 4 could be challenged successfully. Sent only to you. |
+| `catchable` | The player who has one card and has not called UNO, if any |
+| `revealed` | After a challenge, the other player and their cards. Sent only to the challenger, until the next action. |
+| `pausedBy` | Who paused the game, or whose connection was lost |
+| `lastGame` | The newest finished game. When a game ends, the client opens its results. If the game ended and this did not change, there was no winner. |
+
+### Errors
+
+The body is `{"error": "code", "message": "text for the player"}`.
+
+| Status | Codes |
+|---|---|
+| 400 | `invalid_request`, `invalid_name`, `invalid_pin` |
+| 401 | `no_session`, `wrong_pin` |
+| 403 | `not_starter`, `not_in_game` |
+| 404 | `not_found`, `unknown_name` (the client then offers to create the player) |
+| 409 | `name_taken`, `game_started`, `game_full`, `not_enough_players`, `not_your_turn`, `illegal_move`, `stale_version`, `game_paused`, `players_missing` |
+| 429 | `too_many_attempts` |
+
+## Flow
+
+```mermaid
+sequenceDiagram
+  participant M as Maya
+  participant S as Server
+  participant D as Database
+  participant A as Arjun
+  M->>S: play red-7, version 5
+  S->>S: check the move
+  S->>D: save the game, version 6
+  S-->>M: 204, then Maya's view
+  S-->>A: Arjun's view
+  A->>S: pause
+  S->>D: save as paused
+  S-->>M: view: paused by Arjun
+  Note over M,A: browsers close, or the server restarts
+  M->>S: open events
+  S-->>M: view: paused, waiting for Arjun
+  A->>S: open events
+  S-->>M: view: everyone is here
+  M->>S: resume
+  S-->>A: view: playing, same turn and cards
+```
+
+## Failure handling
+
+| Situation | Handling |
+|---|---|
+| Refresh or brief loss of connection | The browser reconnects and gets the current view. Others keep playing. |
+| Gone for 60 seconds | The game pauses |
+| Server restarts | The game is loaded as paused, with no moves lost |
+| Saving fails | The move is refused and the game stays as it was |
+| Paused for 24 hours | The game ends without a winner and is left out of the history |
+
+## Security
+
+- **Hidden cards:** views are built per player and never contain another hand or the draw pile's contents. The only exception is `revealed`, which shows one hand to a challenger. A test must check this for every action.
+- **Shuffling:** uses `crypto/rand` in production and a fixed source in tests.
+- **PINs:** 6 digits, stored as bcrypt hashes. After 5 wrong attempts, a name is locked for 15 minutes. Attempts are also limited by network address.
+- **Forgotten PINs:** the owner resets one with a command on the server.
+- **Sessions:** a random 128-bit token in an `HttpOnly`, `SameSite=Lax` cookie, also `Secure` over HTTPS. Only its hash is stored. It lasts 90 days.
+- **Input:** request bodies are limited to 4 KB and names to 20 characters. Names are shown only as text. Changes from other sites are refused by checking `Origin`.
+
+A 6-digit PIN is light protection. It suits game results, not sensitive data.
+
+## Testing
+
+| Suite | Covers |
+|---|---|
+| Unit | Every rule and setting with a fixed shuffle; actions at the same moment; saving and loading a game; React components |
+| Smoke | Health, home page, signing in |
+| UAT | Each acceptance criterion in a real browser with several players |
+| Regression | Each fixed defect |
+
+## Requirements coverage
+
+[Traceability](../traceability.md) lists every criterion.
+
+| Requirement | How this design meets it |
+|---|---|
+| REQ-001 | One current game; join, start and player limits are checked by `internal/table` |
+| REQ-002 | Server-checked actions and per-player views. |
+| REQ-003 | `GAME` and `RESULT` tables, open to anyone |
+| REQ-004 | Name and PIN, with lockout |
+| REQ-005 | Ranking calculated from `RESULT` |
+| REQ-006 | Server clock that stops while paused |
+| REQ-007 | Paused state saved in `CURRENT_GAME` |
+| REQ-008 | Complete view on reconnecting, with a 60-second wait before pausing |
+| REQ-009 | Rules in `internal/game`, with the settled points as settings |
+
+## Deployment
+
+One Docker container behind HTTPS, with a volume for the database.

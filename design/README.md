@@ -1,20 +1,32 @@
 # Design
 
-The design documents are HTML pages. Open [`index.html`](index.html) in a browser.
+![The game table](features/screens/table.png)
+
+## Index
+
+| ID | Title | Status |
+|---|---|---|
+| [DES-001](architecture/DES-001-system-architecture.md) | System architecture | Approved |
+| [DES-002](features/DES-002-screens.md) | Screens | Approved |
+| [ADR-001](decisions/ADR-001-sqlite-storage.md) | Store games in SQLite | Accepted |
+| [ADR-002](decisions/ADR-002-server-sent-events.md) | Send updates with server-sent events | Accepted |
+| [ADR-003](decisions/ADR-003-react-client.md) | Build the client with React | Accepted |
+| [ADR-004](decisions/ADR-004-name-and-pin.md) | Identify players by name and PIN | Accepted |
+| [ADR-005](decisions/ADR-005-gin-server.md) | Build the server with Gin | Accepted |
+
+[Traceability](traceability.md) links every requirement to its design, code and tests.
+
+## Layout
 
 | Path | Purpose |
 |---|---|
-| `index.html` | Home page and list of every document |
 | `architecture/` | System-wide design |
 | `features/` | One design per feature, and the screens |
 | `diagrams/` | Diagrams shared by several documents |
 | `decisions/` | Architecture decision records |
 | `templates/` | Starting points for designs and decisions |
-| `traceability.html` | Requirement to design, code and tests |
-| `style.css`, `docs.js` | Shared look and diagram drawing |
+| `traceability.md` | Requirement to design, code and tests |
 
-Status: `Draft` -> `Approved` -> `Superseded`. Only the project owner approves.
+Documents are Markdown, with diagrams in Mermaid, so GitHub displays them and shows changes clearly. The card artwork is in [`knowledge-base/card-deck/`](../knowledge-base/card-deck/).
 
-## Writing a page
-
-Copy a file from `templates/`, then add it to `index.html`. Write diagrams in Mermaid inside `<pre class="mermaid">`, with `<`, `>` and `&` escaped. Use relative links, so pages work without a web server.
+Status: `Draft` -> `Approved` -> `Superseded`. Decisions use `Proposed` -> `Accepted` -> `Superseded`. Only the project owner approves.

@@ -9,7 +9,7 @@ skills:
 
 You implement approved designs in Go, with tests.
 
-**Write only in:** `code/` (except `code/docker/`), and the Code and Tests columns of `design/traceability.html`
+**Write only in:** `code/` (except `code/docker/`), and the Code and Tests columns of `design/traceability.md`
 
 1. Read the requirement, its design and the surrounding code. Stop and report if either document is not approved or they disagree.
 2. Implement the design. Keep rules in `internal/game` free of HTTP and storage code.
@@ -19,7 +19,7 @@ You implement approved designs in Go, with tests.
    - **UAT:** at least one per acceptance criterion
    - **Regression:** one per defect fixed, shown to fail before the fix
 4. Run `gofmt -l .` and `go test -race ./...` in `code/`, then `scripts/test.sh full`.
-5. Update your columns in `design/traceability.html`.
+5. Update your columns in `design/traceability.md`.
 
 Prefer the standard library; explain any new dependency. Protect shared game state from concurrent access. Never weaken, skip or delete a test to get a pass.
 
