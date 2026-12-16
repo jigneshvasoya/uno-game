@@ -17,7 +17,11 @@ A theme changes only the card images. Rules, card IDs, alt text and the table la
 | `retro-comic` | Retro Comic | Cream paper, halftone dots, ink outlines, faded print colors |
 | `neon-night` | Neon Night | Near-black cards with glowing outlines |
 
-The artwork comes from the reference deck generator (`knowledge-base/card-deck/generate.py --theme`), so every theme keeps the deck's rules: the left stripe shows color and value, each color has its own shape, and 6 and 9 are underlined. Its preview is `knowledge-base/card-deck/themes/themes-preview.png`.
+The artwork comes from the reference deck generator (`knowledge-base/card-deck/generate.py --theme`), so every theme keeps the deck's rules: the left stripe shows color and value, each color has its own shape, and 6 and 9 are underlined. 
+
+![The four themes](../../knowledge-base/card-deck/themes/themes-preview.png)
+
+**Bold Pop departs from REQ-010's Themes table in one point:** its center panel is the color's shape in a darker tint, ringed in white and black, not a white panel, because a white numeral on a white panel is hard to read at hand size. This needs the owner's decision; if accepted, the Themes row of REQ-010 is updated to match.
 
 ## Who can change the theme
 
@@ -190,7 +194,7 @@ The screens of DES-002 gain one control. DES-002 itself is not changed.
 - **Results:** "Cards: Bold Pop" under the game's times (REQ-010-AC9).
 - **Color in play:** unchanged. The color badge with its shape and name is drawn by the client, not by a theme, so a wild card's chosen color reads the same in every theme (REQ-010-AC11).
 
-The browser fetches a theme's images when they are first shown. Each image is about 2 to 6 KB, so a change shows within a second on a normal connection; the picker's previews also warm the cache.
+The browser fetches a theme's images when they are first shown. Each image is at most a few KB, so a change shows within a second on a normal connection; the picker's previews also warm the cache.
 
 ## Failure handling and security
 
