@@ -1,6 +1,6 @@
 # DES-003: Web client
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, 2026-12-16
 - **Requirements:** REQ-001 to REQ-008, and REQ-009 where a rule shows on screen
 - **Decisions:** [ADR-003](../decisions/ADR-003-react-client.md), [ADR-002](../decisions/ADR-002-server-sent-events.md)
 
@@ -96,12 +96,13 @@ The client uses the routes of DES-001 as they are. It needs these additions, whi
 
 `POST /api/players` and `POST /api/session` answer with the same body and set the session cookie, so creating a player also signs them in.
 
-### Three fields in the table view
+### Four fields in the table view
 
 | Field | Meaning |
 |---|---|
 | `pauseReason` | With `pausedBy`: `paused` (they pressed Pause), `left` (they left) or `disconnected` (gone 60 seconds). Lets the client say "Ben left, so the game is paused." |
 | `lastCard` | While `waitingFor` is `challenge`: `true` when the Wild Draw 4 was its player's last card, so it cannot be challenged and the client hides **Challenge** (DES-002, Table). |
+| `lastAction` | The change that made this view, so the client can announce it and show a challenge's outcome to everyone: `{"at": 42, "player": 2, "type": "play", "card": "red-7", "color": "red"}`. `type` is an action type from DES-001, or `start`, `pause`, `resume`. A `challenge` adds `"target"` (who played the Wild Draw 4) and `"guilty"`; a `catch` adds `"target"`. It stays until the next action, and `at` is the version that action made, so the client announces each action once. |
 | `ended` | While `waiting`, how the previous game ended, until the next one starts: `{"reason": "won" \| "ended" \| "expired", "by": 1}`. `by` is the winner or the player who ended it. Gives "Maya ended the game. There is no winner." and the 24-hour message. |
 
 `you` is present only for a seated player. While waiting it has `id` alone; during a game it has the hand fields shown in DES-001.
@@ -214,7 +215,7 @@ The rules in DES-002, Accessibility, are met like this:
 
 - The hand is a toolbar: one card is in the tab order, arrow keys move between cards, Enter or Space plays the selected card.
 - An unplayable card can still be selected, and says why it cannot be played (DES-002, Table).
-- A polite live region announces turn changes, each play ("Arjun played Red 7"), draws (as counts), UNO calls, catches, pauses and the result.
+- A polite live region announces turn changes, and each `lastAction`: plays ("Arjun played Red 7"), draws (as counts), UNO calls, catches, pauses and the result.
 - Dialogs trap focus, close with Escape where Cancel exists, and return focus to the card.
 - Card images have alt text from `cards.ts`. The color in play shows its shape and name.
 - Animations are only short transitions on hover and selection, removed under `prefers-reduced-motion`.
