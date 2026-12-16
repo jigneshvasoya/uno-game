@@ -1,6 +1,6 @@
 # REQ-009: Card rules
 
-- **Status:** Approved by the project owner, 2026-12-15
+- **Status:** Draft. Approved on 2026-12-15, then changed; REQ-009-AC28 need approval.
 - **Priority:** Must
 - **Source:** [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md), chosen as the baseline in [approvals](../inbox/2026-12-15-approvals.md); open points settled in [this reply](../inbox/2026-12-15-card-rules-approval.md)
 - **Depends on:** REQ-002
@@ -44,6 +44,7 @@ As a player, I want the game to follow the official rules, so that everyone know
 - **REQ-009-AC25:** Given a challenge to a Wild Draw 4 succeeds, then the chosen color stays and the challenger takes a normal turn.
 - **REQ-009-AC26:** Given there are too few cards left to draw, when a player must draw, then they draw what is available and play moves on.
 - **REQ-009-AC27:** Given a new game, when it starts, then the server picks the dealer at random.
+- **REQ-009-AC28:** Given a player holds a card of the color in play, when they play a Wild Draw 4, then it is accepted, and the next player can challenge it.
 
 ## Non-functional needs
 

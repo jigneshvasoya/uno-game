@@ -1,6 +1,6 @@
 # REQ-001: Join a game
 
-- **Status:** Approved by the project owner, 2026-12-15
+- **Status:** Draft. Approved on 2026-12-15, then changed; REQ-001-AC10, REQ-001-AC11 need approval.
 - **Priority:** Must
 - **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md)
 - **Depends on:** none
@@ -26,6 +26,8 @@ As a player, I want to join a game from my web browser, so that I can play with 
 - **REQ-001-AC7:** Given fewer than 2 players are waiting, when the first player tries to start, then it is refused with a reason.
 - **REQ-001-AC8:** Given 10 players are waiting, when another person tries to join, then they are refused and told that the game is full.
 - **REQ-001-AC9:** Given a game has ended, when anyone opens the site, then they can join the next one.
+- **REQ-001-AC10:** Given a player is waiting, when they have been disconnected for 60 seconds, then they are removed and can join again.
+- **REQ-001-AC11:** Given the player who joined first leaves or is removed before the start, then the next player to have joined can start the game.
 
 ## Non-functional needs
 
@@ -37,6 +39,7 @@ Works in a web browser, with nothing to install.
 - The player who joined first starts the game. If they leave before it starts, the next player to have joined takes over.
 - 2 to 10 players, as in [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md).
 - The next game can begin as soon as the current one ends.
+- A 60-second wait, the same as during a game, keeps a refresh from losing a place.
 
 ## Open questions
 

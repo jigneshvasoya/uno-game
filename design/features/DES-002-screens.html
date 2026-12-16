@@ -12,7 +12,7 @@
 <main>
 <h1>DES-002: Screens</h1>
 <dl>
-<div><dt>Status</dt><dd>Approved by the project owner, 2026-12-15</dd></div>
+<div><dt>Status</dt><dd>Draft. Approved on 2026-12-15, then changed to close gaps; the changes need approval.</dd></div>
 <div><dt>Requirements</dt><dd>REQ-001 to REQ-009</dd></div>
 <div><dt>Decisions</dt><dd><a href="../decisions/ADR-003-react-client.html">ADR-003</a></dd></div>
 </dl>
@@ -71,13 +71,15 @@
 <li>A <strong>Catch</strong> button appears beside an opponent who missed their call.</li>
 <li>After a drawn card that can be played, the buttons become <strong>Play it</strong> and <strong>Keep it</strong>.</li>
 <li>After a Wild Draw 4, the player who must draw sees <strong>Draw 4 cards</strong> and <strong>Challenge</strong>.</li>
+<li>If you challenge, you see the other player's cards and the outcome, such as "Maya had a red card, so Maya drew 4." Others see only the outcome. The cards stay until the next move.</li>
+<li>If a Wild is turned up to start, the first player sees <strong>Choosing a color</strong> before their turn, without <strong>Cancel</strong>.</li>
 <li>The border marks whose turn is next, or whose turn it is when it is not yours.</li>
 </ul>
 <p>On a phone, 44 pixels of each card stay visible, enough to tap. Larger hands scroll sideways.</p>
 <p><img src="screens/table-phone.png" alt="Table on a phone" width="300"></p>
 
 <h2 id="choosing-a-color">Choosing a color</h2>
-<p>Opens after a player selects a wild card. <strong>Cancel</strong> returns the card to the hand.</p>
+<p>Opens after a player selects a wild card. <strong>Cancel</strong> returns the card to the hand. For a Wild Draw 4, if you hold a card of the color in play, it also says "You have a red card, so this can be challenged."</p>
 <p><img alt="Choosing a color" src="screens/choose-color.png" /></p>
 
 <h2 id="paused">Paused</h2>
@@ -124,6 +126,30 @@
 <tr>
 <td>Connection lost</td>
 <td>Reconnecting... Your seat is saved.</td>
+</tr>
+<tr>
+<td>Creating a player</td>
+<td>Create a new player called Maya? Remember your PIN. Only the site owner can reset it.</td>
+</tr>
+<tr>
+<td>Forgot PIN</td>
+<td>Ask the site owner to reset your PIN.</td>
+</tr>
+<tr>
+<td>Removed while waiting</td>
+<td>You were disconnected, so you lost your place. Join again.</td>
+</tr>
+<tr>
+<td>Move out of date</td>
+<td>The table changed. Check it and try again.</td>
+</tr>
+<tr>
+<td>Player left during a game</td>
+<td>Ben left, so the game is paused.</td>
+</tr>
+<tr>
+<td>Ended early</td>
+<td>Maya ended the game. There is no winner.</td>
 </tr>
 <tr>
 <td>Paused for 24 hours</td>
