@@ -90,3 +90,18 @@
 | REQ-009-AC30 | [DES-001](architecture/DES-001-system-architecture.md#rules-kept-as-settings); [DES-002](features/DES-002-screens.md): Table | [`game/actions.go`](../code/internal/game/actions.go), [`game/state.go`](../code/internal/game/state.go) | Unit: TestOnlyWildCancelsDrawFour |  |
 | REQ-009-AC31 | [DES-001](architecture/DES-001-system-architecture.md#rules-kept-as-settings); [DES-002](features/DES-002-screens.md): Table | [`game/actions.go`](../code/internal/game/actions.go) | Unit: TestLastCardDrawFourCancel |  |
 | REQ-009-AC32 | [DES-001](architecture/DES-001-system-architecture.md#rules-kept-as-settings); [DES-002](features/DES-002-screens.md): Table | [`game/actions.go`](../code/internal/game/actions.go) | Unit: TestCatchMissedUno |  |
+| REQ-010-AC1 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC2 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC3 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC4 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC5 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC6 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC7 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC8 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC13 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC15 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC14 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC9 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC10 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC11 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
+| REQ-010-AC12 | [DES-004](features/DES-004-card-themes.md) |  |  |  |
