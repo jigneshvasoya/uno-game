@@ -8,6 +8,7 @@ import { Home } from "./screens/Home";
 import { PastGames, PlayerPage, Results } from "./screens/History";
 import { Lobby } from "./screens/Lobby";
 import { Table } from "./screens/Table";
+import { ThemeContext, themeOf } from "./themes";
 import type { View } from "./types";
 import { useSession } from "./useSession";
 import { useTableView } from "./useTableView";
@@ -49,6 +50,9 @@ function Shell() {
       if (isMyTurn(view) && !isMyTurn(before)) say += " It's your turn.";
       setAnnouncement(say);
     }
+    if (view.you && before.you && view.theme !== before.theme) {
+      setAnnouncement(text.themeChanged(themeOf(view.theme).name)); // DES-004, Screens
+    }
     const next = afterSeat(before, view, leaving.current);
     if (next) {
       leaving.current = false;
@@ -89,7 +93,7 @@ function Shell() {
           {view.you ? text.reconnecting : "Reconnecting..."}
         </div>
       )}
-      {screen}
+      <ThemeContext.Provider value={themeOf(view?.theme).id}>{screen}</ThemeContext.Provider>
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>

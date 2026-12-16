@@ -7,6 +7,7 @@ import { ColorDialog } from "../components/ColorDialog";
 import { ColorShape } from "../components/ColorShape";
 import { Dialog } from "../components/Dialog";
 import { Hand } from "../components/Hand";
+import { ThemeControl } from "../components/ThemePicker";
 import { minutes, names } from "../format";
 import { messageFor, text } from "../messages";
 import { controls, describe, heading, marked, nameOf, nextPlayer, opponents, whyNot } from "../play";
@@ -79,6 +80,7 @@ export function Table({ view, receivedAt, connected }: { view: View; receivedAt:
         <span>
           Playing for <b>{minutes(played)}</b>
         </span>
+        <ThemeControl view={view} />
         <button onClick={() => run(api.pause)} disabled={disabled}>
           Pause
         </button>

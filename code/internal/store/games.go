@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/jigneshvasoya/uno-game/code/internal/theme"
 )
 
 // SaveCurrent stores the game in progress (DES-001, Data). It is saved
@@ -49,6 +51,7 @@ type FinishedGame struct {
 	StartedAt time.Time
 	EndedAt   time.Time
 	PlayedMs  int64
+	Theme     string // the card theme at the end (REQ-010-AC14)
 	Results   []Result
 }
 
@@ -61,8 +64,8 @@ func (s *Store) FinishGame(ctx context.Context, g FinishedGame) (int64, error) {
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 	var id int64
-	if err := tx.QueryRow(ctx, `INSERT INTO games (started_at, ended_at, played_ms) VALUES ($1, $2, $3) RETURNING id`,
-		g.StartedAt, g.EndedAt, g.PlayedMs).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO games (started_at, ended_at, played_ms, theme) VALUES ($1, $2, $3, $4) RETURNING id`,
+		g.StartedAt, g.EndedAt, g.PlayedMs, theme.OrDefault(g.Theme)).Scan(&id); err != nil {
 		return 0, err
 	}
 	for _, r := range g.Results {
@@ -98,6 +101,7 @@ type GameSummary struct {
 	Winner   PlayerRef `json:"winner"`
 	Score    int       `json:"score"`
 	Players  int       `json:"players"`
+	Theme    string    `json:"theme"`
 }
 
 // Games lists finished games, newest first, older than before (0 for the
@@ -107,7 +111,7 @@ func (s *Store) Games(ctx context.Context, before int64, limit int) (games []Gam
 		before = 1<<63 - 1
 	}
 	rows, err := s.pool.Query(ctx, `SELECT g.id, g.ended_at, g.played_ms, p.id, p.name, w.score,
-			(SELECT COUNT(*) FROM results r WHERE r.game_id = g.id)
+			(SELECT COUNT(*) FROM results r WHERE r.game_id = g.id), g.theme
 		FROM games g
 		JOIN results w ON w.game_id = g.id AND w.won
 		JOIN players p ON p.id = w.player_id
@@ -119,9 +123,10 @@ func (s *Store) Games(ctx context.Context, before int64, limit int) (games []Gam
 	games = []GameSummary{}
 	for rows.Next() {
 		var g GameSummary
-		if err := rows.Scan(&g.ID, &g.EndedAt, &g.PlayedMs, &g.Winner.ID, &g.Winner.Name, &g.Score, &g.Players); err != nil {
+		if err := rows.Scan(&g.ID, &g.EndedAt, &g.PlayedMs, &g.Winner.ID, &g.Winner.Name, &g.Score, &g.Players, &g.Theme); err != nil {
 			return nil, false, err
 		}
+		g.Theme = theme.OrDefault(g.Theme) // REQ-010-AC12
 		games = append(games, g)
 	}
 	if err := rows.Err(); err != nil {
@@ -149,14 +154,16 @@ type GameDetail struct {
 	StartedAt time.Time    `json:"startedAt"`
 	EndedAt   time.Time    `json:"endedAt"`
 	PlayedMs  int64        `json:"playedMs"`
+	Theme     string       `json:"theme"`
 	Results   []GameResult `json:"results"`
 }
 
 // Game returns one finished game, winner first, then by cards left.
 func (s *Store) Game(ctx context.Context, id int64) (GameDetail, error) {
 	g := GameDetail{ID: id, Results: []GameResult{}}
-	err := s.pool.QueryRow(ctx, `SELECT started_at, ended_at, played_ms FROM games WHERE id = $1`, id).
-		Scan(&g.StartedAt, &g.EndedAt, &g.PlayedMs)
+	err := s.pool.QueryRow(ctx, `SELECT started_at, ended_at, played_ms, theme FROM games WHERE id = $1`, id).
+		Scan(&g.StartedAt, &g.EndedAt, &g.PlayedMs, &g.Theme)
+	g.Theme = theme.OrDefault(g.Theme) // REQ-010-AC12
 	if errors.Is(err, pgx.ErrNoRows) {
 		return GameDetail{}, ErrNotFound
 	}

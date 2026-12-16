@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/jigneshvasoya/uno-game/code/internal/theme"
 )
 
 // Errors to match with errors.Is.
@@ -79,5 +81,26 @@ func (s *Store) SessionPlayer(ctx context.Context, tokenHash string, now time.Ti
 // DeleteSession removes a session, and any expired ones.
 func (s *Store) DeleteSession(ctx context.Context, tokenHash string, now time.Time) error {
 	_, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE token_hash = $1 OR expires_at <= $2`, tokenHash, now)
+	return err
+}
+
+// PlayerTheme returns the card theme a player last picked, or theme.Default
+// when they never picked one or it is no longer offered (REQ-010-AC4, AC5,
+// AC12).
+func (s *Store) PlayerTheme(ctx context.Context, id int64) (string, error) {
+	var t *string
+	err := s.pool.QueryRow(ctx, `SELECT theme FROM players WHERE id = $1`, id).Scan(&t)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return theme.Default, nil
+	}
+	if err != nil || t == nil {
+		return theme.Default, err
+	}
+	return theme.OrDefault(*t), nil
+}
+
+// SetPlayerTheme remembers a player's pick (REQ-010-AC5).
+func (s *Store) SetPlayerTheme(ctx context.Context, id int64, t string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE players SET theme = $2 WHERE id = $1`, id, t)
 	return err
 }

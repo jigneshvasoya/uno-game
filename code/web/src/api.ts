@@ -48,6 +48,7 @@ export const api = {
   resume: () => request<void>("POST", "/api/game/resume"),
   end: () => request<void>("POST", "/api/game/end"),
   act: (a: ActionRequest) => request<void>("POST", "/api/game/actions", a),
+  setTheme: (theme: string) => request<void>("POST", "/api/game/theme", { theme }),
   games: (before?: number) =>
     request<{ games: GameSummary[]; more: boolean }>("GET", "/api/games" + (before ? `?before=${before}` : "")),
   game: (id: number) => request<GameDetail>("GET", `/api/games/${id}`),

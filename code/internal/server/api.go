@@ -59,6 +59,22 @@ func (a *api) act(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// setTheme: POST /api/game/theme (DES-004, Interfaces).
+func (a *api) setTheme(c *gin.Context) {
+	var req struct {
+		Theme string `json:"theme"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		writeError(c, http.StatusBadRequest, "invalid_request", "The request could not be read.")
+		return
+	}
+	if err := a.table.SetTheme(c.Request.Context(), playerOf(c), req.Theme); err != nil {
+		writeTableError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // events streams the viewer's table views as server-sent events (ADR-002).
 // The first view is sent at once, so one message restores the table after a
 // refresh (REQ-008). A seated player counts as connected while it is open.

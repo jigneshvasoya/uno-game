@@ -29,9 +29,12 @@ type fakeStore struct {
 	current  []byte
 	version  int64
 	finished int64
+	themes   map[int64]string
 }
 
-func newFakeStore() *fakeStore { return &fakeStore{sessions: map[string]int64{}} }
+func newFakeStore() *fakeStore {
+	return &fakeStore{sessions: map[string]int64{}, themes: map[int64]string{}}
+}
 
 func (f *fakeStore) Ping(context.Context) error { return nil }
 
@@ -131,6 +134,22 @@ func (f *fakeStore) FinishGame(context.Context, store.FinishedGame) (int64, erro
 }
 
 func (f *fakeStore) LastGameID(context.Context) (int64, error) { return f.finished, nil }
+
+func (f *fakeStore) PlayerTheme(_ context.Context, id int64) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if t, ok := f.themes[id]; ok {
+		return t, nil
+	}
+	return "classic", nil
+}
+
+func (f *fakeStore) SetPlayerTheme(_ context.Context, id int64, t string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.themes[id] = t
+	return nil
+}
 
 // newGameServer starts a server with a fake store and a real table.
 func newGameServer(t *testing.T) *httptest.Server {
@@ -391,4 +410,39 @@ func TestTwoPlayersOverHTTP(t *testing.T) {
 	}
 	arjun.want(403, "POST", "/api/game/resume", nil) // REQ-007-AC7
 	maya.want(204, "POST", "/api/game/resume", nil)
+}
+
+// REQ-010-AC2, AC3, AC13: POST /api/game/theme.
+func TestThemeOverHTTP(t *testing.T) {
+	ts := newGameServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	maya, arjun, visitor := newBrowser(t, ts), newBrowser(t, ts), newBrowser(t, ts)
+	maya.want(201, "POST", "/api/players", pin("Maya"))
+	arjun.want(201, "POST", "/api/players", pin("Arjun"))
+	nextMaya := maya.stream(ctx)
+	nextMaya()
+	nextArjun := arjun.stream(ctx)
+	nextArjun()
+	maya.want(204, "POST", "/api/game/join", nil)
+	arjun.want(204, "POST", "/api/game/join", nil)
+
+	if out := visitor.want(401, "POST", "/api/game/theme", map[string]any{"theme": "neon-night"}); out["error"] != "no_session" {
+		t.Fatalf("visitor: %v", out)
+	}
+	if out := arjun.want(403, "POST", "/api/game/theme", map[string]any{"theme": "neon-night"}); out["error"] != "not_starter" ||
+		!strings.Contains(out["message"].(string), "Maya") {
+		t.Fatalf("Arjun: %v", out)
+	}
+	if out := maya.want(400, "POST", "/api/game/theme", map[string]any{"theme": "nope"}); out["error"] != "invalid_request" {
+		t.Fatalf("unknown theme: %v", out)
+	}
+	maya.want(400, "POST", "/api/game/theme", "not json")
+	maya.want(204, "POST", "/api/game/theme", map[string]any{"theme": "neon-night"})
+	var v map[string]any
+	for v = nextArjun(); v["theme"] != "neon-night"; v = nextArjun() {
+	}
+	if v["themeHolder"] != v["players"].([]any)[0].(map[string]any)["id"] {
+		t.Fatalf("themeHolder %v, want Maya", v["themeHolder"])
+	}
 }

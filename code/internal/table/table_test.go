@@ -22,6 +22,26 @@ type memStore struct {
 	state    []byte
 	finished []store.FinishedGame
 	failSave bool
+	themes   map[int64]string
+}
+
+func (m *memStore) PlayerTheme(_ context.Context, id int64) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if t, ok := m.themes[id]; ok {
+		return t, nil
+	}
+	return "classic", nil
+}
+
+func (m *memStore) SetPlayerTheme(_ context.Context, id int64, t string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.themes == nil {
+		m.themes = map[int64]string{}
+	}
+	m.themes[id] = t
+	return nil
 }
 
 func (m *memStore) SaveCurrent(_ context.Context, v int64, s []byte) error {

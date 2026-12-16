@@ -1,6 +1,6 @@
 # REQ-010: Card themes
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, [2026-12-16](../inbox/2026-12-16-card-themes-approval.md); Bold Pop panel approved [2026-12-16](../inbox/2026-12-16-card-themes-design-approval.md)
 - **Priority:** Should
 - **Source:** [Card themes ask](../inbox/2026-12-16-card-themes.md); card readability rules from the [reference deck](../../knowledge-base/card-deck/README.md); style from the owner's [reference image](../../knowledge-base/notes/card-style-reference-errorstar.md)
 - **Depends on:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-007, REQ-008
@@ -22,7 +22,7 @@ As the player who starts a game, I want to choose the card theme for that game, 
 **Out:**
 
 - Other players choosing or changing the theme, except the player who takes over when the starter leaves (AC15).
-- Themes for the table, page background or anything other than cards (open question 3).
+- Themes for the table, page background or anything other than cards (open question 2).
 - Any change to the deck, card IDs or rules. A theme changes only how a card looks.
 - Artwork copied from another product or seller, the UNO logo or Mattel card art.
 
@@ -51,16 +51,16 @@ As the player who starts a game, I want to choose the card theme for that game, 
 
 ## Themes
 
-The first set, proposed. Each is original artwork and keeps AC10 and AC11.
+The first set, approved with this requirement. Each is original artwork and keeps AC10 and AC11.
 
 | Theme | Look |
 |---|---|
 | Classic (default) | The current reference deck. |
-| Bold Pop | Inspired by the reference image: full-bleed flat color, a thick white border, and big white numerals and symbols with a heavy black outline and offset shadow. The center holds a large white panel in the color's own shape (diamond, circle, hexagon, square) instead of an oval. Wilds are black with the four shapes in their colors. |
+| Bold Pop | Inspired by the reference image: full-bleed flat color, a thick white border, and big white numerals and symbols with a heavy black outline and offset shadow. The center holds a large panel in the color's own shape (diamond, circle, hexagon, square), in a darker tint ringed in white and black, instead of an oval. Wilds are black with the four shapes in their colors. |
 | Retro Comic | Cream paper with a halftone dot texture, ink-black outlines, and slightly faded print colors. |
 | Neon Night | Near-black cards with glowing color outlines and symbols, for a dark table. |
 
 ## Open questions
 
-1. **Which themes ship first?** Proposed: the four in **Themes** below.
-2. **Cards only, or the table too?** Proposed: cards only for now; a table theme can be a later requirement.
+1. ~~Which themes ship first?~~ Settled: the four in **Themes** above, approved 2026-12-16.
+2. ~~Cards only, or the table too?~~ Settled: cards only, as approved; a table theme can be a later requirement.

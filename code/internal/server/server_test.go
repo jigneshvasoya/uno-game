@@ -76,7 +76,7 @@ func TestRoutesWithoutStoreAre501(t *testing.T) {
 		"GET /api/games", "GET /api/games/1", "GET /api/players/1", "GET /api/ranking",
 		"POST /api/game/join", "POST /api/game/leave", "POST /api/game/start",
 		"POST /api/game/pause", "POST /api/game/resume", "POST /api/game/end",
-		"POST /api/game/actions",
+		"POST /api/game/actions", "POST /api/game/theme",
 	}
 	for _, r := range routes {
 		method, path, _ := strings.Cut(r, " ")

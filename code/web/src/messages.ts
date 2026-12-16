@@ -18,6 +18,7 @@ export const text = {
   playerLeft: (name: string) => `${name} left, so the game is paused.`,
   endedEarly: (name: string) => `${name} ended the game. There is no winner.`,
   expired: "This game was paused for 24 hours, so it ended without a winner.",
+  themeChanged: (name: string) => `The cards changed to ${name}.`,
 };
 
 export function messageFor(err: unknown): string {

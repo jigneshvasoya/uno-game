@@ -4,6 +4,7 @@ import { api } from "../api";
 import { duration, longDate, maybeDuration, ordinal, shortDate } from "../format";
 import { messageFor } from "../messages";
 import { Link, useRouter } from "../router";
+import { themeOf } from "../themes";
 import type { GameDetail, GameSummary, PlayerSummary } from "../types";
 
 function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null } {
@@ -43,6 +44,9 @@ export function Results({ id, me }: { id: number; me?: number }) {
       <h1>{winner ? `${winner.player.name} wins` : "Game over"}</h1>
       <p>
         {longDate(g.endedAt)}. Played for {duration(g.playedMs)}.
+      </p>
+      <p>
+        <small>Cards: {themeOf(g.theme).name}</small>
       </p>
       <table>
         <thead>
