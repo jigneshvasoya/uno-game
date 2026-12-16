@@ -256,8 +256,8 @@ func TestCatchMissedUno(t *testing.T) {
 	}
 	mustFail(t, late, Action{Type: ActionCatch, Player: 2, Target: 0}, ErrIllegalMove)
 
-	// After a Draw 2, the skipped player's draw does not close the window;
-	// the following player's turn does.
+	// REQ-009-AC32: after a Draw 2, the skipped player's draw does not close
+	// the window; the following player's turn does.
 	s = table("red-7", Red, many("green-5", 8), cards("red-draw-2", "blue-1"), many("red-2", 3), many("red-3", 3))
 	s = mustApply(t, s, play(0, "red-draw-2"))
 	if s.Catchable != 0 {
@@ -456,6 +456,12 @@ func randomAction(s State, intn func(int) int) Action {
 	case PhaseColor:
 		return Action{Type: ActionChooseColor, Player: p, Color: Colors[intn(4)]}
 	case PhaseChallenge:
+		if w := s.Playable(p); len(w) > 0 && intn(3) == 0 {
+			return playWild(p, w[0], Colors[intn(4)])
+		}
+		if s.Pending.LastCard || intn(2) == 0 {
+			return act(ActionAccept, p)
+		}
 		if intn(2) == 0 {
 			return act(ActionChallenge, p)
 		}
@@ -474,4 +480,76 @@ func randomAction(s State, intn func(int) int) Action {
 		a.Color = Colors[intn(4)]
 	}
 	return a
+}
+
+// REQ-009-AC29: a Wild cancels a Wild Draw 4; nobody draws, the canceller
+// chooses the color and play moves on from them.
+func TestWildCancelsDrawFour(t *testing.T) {
+	s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "red-1", "blue-1"), cards(Wild, "red-2", "red-3"), many("red-3", 3))
+	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
+	if !slices.Equal(s.Playable(1), cards(Wild)) {
+		t.Fatalf("playable %v, want only the Wild", s.Playable(1))
+	}
+	mustFail(t, s, playWild(2, Wild, Green), ErrNotYourTurn)
+	s = mustApply(t, s, playWild(1, Wild, Yellow))
+	wantHand(t, s, 0, 2)
+	wantHand(t, s, 1, 2)
+	wantTurn(t, s, 2, PhasePlay)
+	if s.Color != Yellow || s.Top() != Wild || s.Pending != nil || len(s.DrawPile) != 8 {
+		t.Fatalf("color %q top %s pending %v draw pile %d", s.Color, s.Top(), s.Pending, len(s.DrawPile))
+	}
+
+	// The canceller may keep the color, and going out with the Wild wins.
+	s = table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "blue-1"), cards(Wild), many("red-3", 3))
+	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
+	s = mustApply(t, s, playWild(1, Wild, Blue))
+	if s.Phase != PhaseFinished || s.Winner != 1 || s.Scores[1] != 1+9 {
+		t.Fatalf("phase %s winner %d scores %v", s.Phase, s.Winner, s.Scores)
+	}
+
+	// With two players, play comes back to the player of the Wild Draw 4.
+	s = table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "blue-1"), cards(Wild, "red-2"))
+	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
+	s = mustApply(t, s, playWild(1, Wild, Green))
+	wantTurn(t, s, 0, PhasePlay)
+}
+
+// REQ-009-AC30: only a plain Wild can answer a Wild Draw 4.
+func TestOnlyWildCancelsDrawFour(t *testing.T) {
+	s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "red-1", "blue-1"), cards(WildDrawFour, "blue-2", "blue-3"), many("red-3", 3))
+	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
+	if s.Playable(1) != nil {
+		t.Fatalf("playable %v, want none", s.Playable(1))
+	}
+	mustFail(t, s, playWild(1, WildDrawFour, Red), ErrIllegalMove)
+	mustFail(t, s, play(1, "blue-2"), ErrIllegalMove)
+	mustFail(t, s, playWild(1, Wild, Red), ErrIllegalMove) // not held
+	_, err := Apply(s, play(1, "blue-2"), seeded(1))
+	if err == nil || err.Error() == ErrIllegalMove.Error() {
+		t.Fatalf("refusal should carry a reason: %v", err)
+	}
+}
+
+// REQ-009-AC31: a Wild Draw 4 played as a last card can be cancelled with a
+// Wild, or drawn, but not challenged.
+func TestLastCardDrawFourCancel(t *testing.T) {
+	start := table("red-7", Red, many("green-5", 8), cards(WildDrawFour), cards(Wild, "red-2"), cards("blue-3"))
+	s := mustApply(t, start, playWild(0, WildDrawFour, Red))
+	wantTurn(t, s, 1, PhaseChallenge)
+	if s.Winner != NoPlayer || !s.Pending.LastCard {
+		t.Fatalf("winner %d pending %+v", s.Winner, s.Pending)
+	}
+	mustFail(t, s, act(ActionChallenge, 1), ErrIllegalMove)
+
+	cancelled := mustApply(t, s, playWild(1, Wild, Green))
+	wantHand(t, cancelled, 1, 1)
+	if cancelled.Phase != PhaseFinished || cancelled.Winner != 0 || !slices.Equal(cancelled.Scores, []int{2 + 3, 0, 0}) {
+		t.Fatalf("phase %s winner %d scores %v", cancelled.Phase, cancelled.Winner, cancelled.Scores)
+	}
+
+	drawn := mustApply(t, s, act(ActionAccept, 1))
+	wantHand(t, drawn, 1, 6)
+	if drawn.Phase != PhaseFinished || drawn.Winner != 0 || !slices.Equal(drawn.Scores, []int{50 + 2 + 4*5 + 3, 0, 0}) {
+		t.Fatalf("phase %s winner %d scores %v", drawn.Phase, drawn.Winner, drawn.Scores)
+	}
 }

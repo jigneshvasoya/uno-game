@@ -1,6 +1,6 @@
 # REQ-009: Card rules
 
-- **Status:** Draft (AC29 to AC32 added 2026-12-16; AC1 to AC28 were approved 2026-12-15)
+- **Status:** Approved by the project owner, 2026-12-15; AC29 to AC32 approved [2026-12-16](../inbox/2026-12-16-wild-cancel-approval.md)
 - **Priority:** Must
 - **Source:** [Mattel 42001pr](../../knowledge-base/notes/mattel-42001pr.md), chosen as the baseline in [approvals](../inbox/2026-12-15-approvals.md); open points settled in [this reply](../inbox/2026-12-15-card-rules-approval.md); cancelling a Wild Draw 4 from [this ask](../inbox/2026-12-16-wild-cancels-draw-four.md)
 - **Depends on:** REQ-002

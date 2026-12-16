@@ -1,6 +1,9 @@
 package game
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // ActionType names an action. The names match the type field of
 // POST /api/game/actions in DES-001.
@@ -86,7 +89,7 @@ func (s *State) startTurn(p int, phases ...Phase) error {
 	case PhaseDrawn:
 		return illegal("play the card you drew, or pass")
 	case PhaseChallenge:
-		return illegal("challenge or accept the Wild Draw 4 first")
+		return illegal("challenge, accept or cancel the Wild Draw 4 first")
 	case PhaseColor:
 		return illegal("choose the color first")
 	default:
@@ -102,12 +105,15 @@ func (s *State) endTurn(from, steps int) {
 }
 
 func (s *State) play(a Action, rnd Rand) error {
-	if err := s.startTurn(a.Player, PhasePlay, PhaseDrawn); err != nil {
+	if err := s.startTurn(a.Player, PhasePlay, PhaseDrawn, PhaseChallenge); err != nil {
 		return err
 	}
 	c := a.Card
 	if !c.Valid() {
 		return fmt.Errorf("%w: unknown card %q", ErrInvalidAction, c)
+	}
+	if s.Phase == PhaseChallenge && c != Wild {
+		return illegal("only a Wild can cancel a Wild Draw 4; otherwise challenge or accept it")
 	}
 	if s.Phase == PhaseDrawn && c != s.Drawn {
 		return illegal("you may play only the card you drew")
@@ -135,6 +141,8 @@ func (s *State) play(a Action, rnd Rand) error {
 	}
 
 	previous := s.Color
+	cancelled := s.Pending
+	s.Pending = nil
 	pl := &s.Players[a.Player]
 	pl.Hand = append(hand[:at:at], hand[at+1:]...)
 	s.Discard = append(s.Discard, c)
@@ -146,14 +154,29 @@ func (s *State) play(a Action, rnd Rand) error {
 		s.Color = c.Color()
 	}
 
+	if cancelled != nil && cancelled.LastCard {
+		// REQ-009-AC31: the Wild cancels a last-card Wild Draw 4 and leaves
+		// the canceller's hand before scoring.
+		s.finish(cancelled.Player)
+		return nil
+	}
 	if len(pl.Hand) == 0 {
 		// REQ-009-AC20: the next player still draws for a Draw 2 or Wild
 		// Draw 4, and those cards count.
+		nxt := s.next(a.Player, 1)
 		switch c.Value() {
 		case ValueDrawTwo:
-			s.drawCards(s.next(a.Player, 1), 2, rnd)
+			s.drawCards(nxt, 2, rnd)
 		case ValueWildDrawFour:
-			s.drawCards(s.next(a.Player, 1), 4, rnd)
+			// REQ-009-AC31: a next player holding a Wild may cancel it.
+			if slices.Contains(s.Players[nxt].Hand, Wild) {
+				s.Pending = &PendingDrawFour{Player: a.Player, PreviousColor: previous, LastCard: true}
+				s.Catchable = NoPlayer
+				s.endTurn(a.Player, 1)
+				s.Phase = PhaseChallenge
+				return nil
+			}
+			s.drawCards(nxt, 4, rnd)
 		}
 		s.finish(a.Player)
 		return nil
@@ -214,8 +237,14 @@ func (s *State) accept(a Action, rnd Rand) error {
 	if err := s.startTurn(a.Player, PhaseChallenge); err != nil {
 		return err
 	}
+	last := s.Pending.LastCard
+	by := s.Pending.Player
 	s.Pending = nil
 	s.drawCards(a.Player, 4, rnd)
+	if last {
+		s.finish(by) // REQ-009-AC20, AC31
+		return nil
+	}
 	s.endTurn(a.Player, 1)
 	return nil
 }
@@ -224,6 +253,9 @@ func (s *State) accept(a Action, rnd Rand) error {
 func (s *State) challenge(a Action, rnd Rand) error {
 	if err := s.startTurn(a.Player, PhaseChallenge); err != nil {
 		return err
+	}
+	if s.Pending.LastCard {
+		return illegal("a Wild Draw 4 played as a last card cannot be challenged")
 	}
 	by := s.Pending.Player
 	s.Revealed = &Reveal{To: a.Player, Of: by, Hand: cloneCards(s.Players[by].Hand)}

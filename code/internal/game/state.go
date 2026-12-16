@@ -76,6 +76,10 @@ type Player struct {
 type PendingDrawFour struct {
 	Player        int   `json:"player"`
 	PreviousColor Color `json:"previousColor"`
+	// LastCard is set when the Wild Draw 4 was the player's last card. It
+	// cannot be challenged, and the game ends once it is answered
+	// (REQ-009-AC31).
+	LastCard bool `json:"lastCard,omitempty"`
 }
 
 // Reveal is a hand shown to one player only (REQ-009-AC11).
@@ -226,6 +230,13 @@ func (s State) Playable(p int) []Card {
 		}
 	case PhaseDrawn:
 		out = []Card{s.Drawn}
+	case PhaseChallenge:
+		// Only a plain Wild can answer a Wild Draw 4 (REQ-009-AC29, AC30).
+		for _, c := range s.Players[p].Hand {
+			if c == Wild {
+				return []Card{Wild}
+			}
+		}
 	}
 	return out
 }
