@@ -13,3 +13,7 @@ Correction, a moment later, replacing the second message:
 Then, settling who picks:
 
 "save theme and allow option to user who starts game, can change theme"
+
+Asked whether the theme can change after the start:
+
+"theme can also be change in the middle of the game, when it happens, all players view should be refreshed with selected style"

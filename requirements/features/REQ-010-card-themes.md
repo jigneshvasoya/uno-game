@@ -14,7 +14,7 @@ As the player who starts a game, I want to choose the card theme for that game, 
 **In:**
 
 - A set of card themes, each with its own visual style for every card face and the card back.
-- The player who can start the game (REQ-001-AC6 and AC11) choosing and changing the game's theme before it starts.
+- The player who can start the game (REQ-001-AC6 and AC11) choosing the game's theme before it starts, and that same player changing it at any time, including during the game.
 - One theme for the whole table: every player sees the same one.
 - Saving the theme with the game, so it holds through refresh, pause and resume, and shows in the game's history.
 - Remembering the starter's last choice and offering it first the next time they start a game.
@@ -22,7 +22,6 @@ As the player who starts a game, I want to choose the card theme for that game, 
 **Out:**
 
 - Other players choosing or changing the theme.
-- Changing the theme after the game has started (open question 1).
 - Themes for the table, page background or anything other than cards (open question 3).
 - Any change to the deck, card IDs or rules. A theme changes only how a card looks.
 - Artwork copied from another product or seller, the UNO logo or Mattel card art.
@@ -36,7 +35,9 @@ As the player who starts a game, I want to choose the card theme for that game, 
 - **REQ-010-AC5:** Given a player chose a theme for a game they started, when they are next the player who can start a game, then that theme is selected at first, and they can change it.
 - **REQ-010-AC6:** Given a started game, when any player looks at the cards, then every card they see (their hand, the discard pile, the draw pile and other players' face-down cards) shows in the game's theme, and every player sees the same theme.
 - **REQ-010-AC7:** Given a started game, when a player refreshes the browser, returns after leaving, or the game is paused and resumed, then the cards still show in the same theme.
-- **REQ-010-AC8:** Given a game in progress, when anyone, including the starter, tries to change its theme, then there is no way to do so.
+- **REQ-010-AC8:** Given a game in progress, when the player who started it picks another theme, then every player's cards switch to the new theme without refreshing, and the game state, turn, hands and timers are unchanged.
+- **REQ-010-AC13:** Given a game in progress, when any player other than the one who started it tries to change the theme, then they have no way to do so.
+- **REQ-010-AC14:** Given the theme changed during a game, when a player refreshes or the game is resumed, then the cards show in the latest theme, and the game history shows that latest theme.
 - **REQ-010-AC9:** Given a finished game, when someone views it in the game history, then the name of the theme it was played with is shown.
 - **REQ-010-AC10:** Given any theme, when a card is shown, then its color and value can be read from the visible left stripe in an overlapping hand, each color keeps its own shape (red diamond, yellow circle, green hexagon, blue square), 6 and 9 are underlined, and its alt text is the same as in the default theme.
 - **REQ-010-AC11:** Given any theme, when a wild card's chosen color is shown, then the color can be told apart as easily as in the default theme.
@@ -49,6 +50,6 @@ As the player who starts a game, I want to choose the card theme for that game, 
 
 ## Open questions
 
-1. **Can the starter change the theme during the game?** Proposed: no, it is fixed once the game starts (AC8). If yes, every player's cards would switch mid-game.
+1. **Who changes the theme if the player who started the game leaves it?** Proposed: nobody; the theme stays as it is.
 2. **Which themes ship first?** The reference image could not be opened from here, so its style is not yet described. Proposed: the default theme plus two new ones in the spirit of the reference image, named once the owner confirms the style.
 3. **Cards only, or the table too?** Proposed: cards only for now; a table theme can be a later requirement.
