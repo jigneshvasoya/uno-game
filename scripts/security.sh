@@ -8,12 +8,16 @@
 #   scripts/security.sh deps     govulncheck and Trivy over Go modules and npm packages
 #   scripts/security.sh image    hadolint, then Trivy over the app, database and proxy images
 #   scripts/security.sh lint     shellcheck and actionlint
+#   scripts/security.sh owasp    OWASP Top 10: attacks on the running stack with our own checks
+#                                and ZAP, and Semgrep and Trivy. Makes var/security/owasp/index.html.
+#                                Only for a stack that can be thrown away: see OWASP_THROWAWAY.
 #   scripts/security.sh full     everything except staged (default)
 #
 # Exits 1 when a scan finds something, 2 when a scan could not run. Detailed
 # output goes to var/security/, which git ignores.
 #
 # IMAGE              app image to scan (default uno-game:local)
+# OWASP_THROWAWAY    set to yes to confirm that the running stack's data can be thrown away
 # SECURITY_RUN_ARGS  extra "docker run" options, for example for a proxy
 # Suites are called by name, which shellcheck cannot see.
 # shellcheck disable=SC2329
@@ -28,6 +32,7 @@ TRIVY=aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6
 HADOLINT=hadolint/hadolint:v2.18.0@sha256:e4093683fae651e75680fc691340cc9c1b800f207c9f7a87e60d25658bd8ae57
 SHELLCHECK=koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
 ACTIONLINT=rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+ZAP=zaproxy/zap-stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c # 2.17.1
 GOVULNCHECK=golang.org/x/vuln/cmd/govulncheck@v1.11.0
 # The same tag as the Go stage of code/docker/Dockerfile, so that the standard
 # library checked is the one shipped.
@@ -147,10 +152,40 @@ lint() {
   result "actionlint: workflows" $? 1
 }
 
+# The code scanners run while ZAP attacks, because they do not depend on it.
+# scripts/owasp.py judges all the results together, so a scanner's own exit code
+# only matters when it left no result.
+owasp() {
+  local dir="$out/owasp" status
+  if [[ ${OWASP_THROWAWAY:-} != yes ]]; then
+    echo "The OWASP scan attacks the running stack. Never run it on the game people play on." >&2
+    echo "Set OWASP_THROWAWAY=yes for a stack whose data can be thrown away." >&2
+    result "owasp: Top 10 scan" 125 1; return
+  fi
+  python3 scripts/owasp_test.py
+  result "owasp: the scan's own tests" $? 1
+  rm -rf "$dir"; mkdir -p "$dir"
+  run "${repo[@]}" "$SEMGREP" semgrep scan --metrics=off --quiet --json --config p/owasp-top-ten \
+    --exclude '*.svg' . >"$dir/semgrep.json" &
+  run "${repo[@]}" -v uno-security-trivy:/root/.cache/trivy "$TRIVY" fs --quiet --disable-telemetry --skip-version-check \
+    --scanners vuln --include-dev-deps --skip-dirs code/web/node_modules --format json code >"$dir/trivy.json" &
+  if python3 scripts/owasp.py probe "$dir"; then
+    docker run --rm --network host -v "$root/$dir/zap:/zap/wrk" "$ZAP" \
+      zap.sh -cmd -silent -port 8099 -autorun /zap/wrk/plan.yaml >"$dir/zap.log" 2>&1 || tail -5 "$dir/zap.log"
+    python3 scripts/owasp.py after "$dir"
+  fi
+  wait
+  python3 scripts/owasp.py clean "$dir"
+  python3 scripts/owasp.py report "$dir"
+  status=$?
+  echo "report: $dir/index.html"
+  result "owasp: Top 10 scan" "$status" 1
+}
+
 command -v docker >/dev/null || { echo "docker is needed to run the scanners" >&2; exit 2; }
 case "${1:-full}" in
-  secrets|staged|code|deps|image|lint) "$1" ;;
-  full) for s in secrets code deps image lint; do echo "== $s"; "$s"; done ;;
-  *) echo "usage: $0 [secrets|staged|code|deps|image|lint|full]" >&2; exit 2 ;;
+  secrets|staged|code|deps|image|lint|owasp) "$1" ;;
+  full) for s in secrets code deps image lint owasp; do echo "== $s"; "$s"; done ;;
+  *) echo "usage: $0 [secrets|staged|code|deps|image|lint|owasp|full]" >&2; exit 2 ;;
 esac
 exit "$worst"

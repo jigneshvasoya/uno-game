@@ -1,0 +1,46 @@
+# Findings of scripts/security.sh owasp that were looked at.
+#
+#   KEY  SEC-NNN         reason   tracked in security/risk-register.md. The scan fails again
+#                                 when it is overdue, was marked fixed, or is High or Critical.
+#   KEY  false-positive  reason   not a flaw
+#   risk:A07  SEC-NNN  reason     a risk in that category that no check can find, so that the
+#                                 report does not call the category clean
+#
+# The scan prints the key of each new finding: check:ID, zap:RULE,
+# semgrep:RULE:FILE or trivy:CVE. Remove a line as soon as its fix lands.
+
+# Security headers. SEC-016 is rated Low: no way to inject a script was found.
+check:header-csp         SEC-016  No security headers
+check:header-frame       SEC-016  No security headers
+check:header-nosniff     SEC-016  No security headers
+check:header-hsts        SEC-016  No security headers
+check:header-referrer    SEC-016  No security headers
+zap:10038                SEC-016  Content-Security-Policy
+zap:10020                SEC-016  X-Frame-Options
+zap:10021                SEC-016  X-Content-Type-Options
+zap:10035                SEC-016  Strict-Transport-Security
+
+check:directory-lists    SEC-032  Folders of the client list their files
+check:pinned-images      SEC-018  Base images are pinned by tag
+check:sign-up-limit      SEC-005  Unlimited account creation, with SEC-022
+check:log-events         SEC-008  No security log
+
+semgrep:cookie-missing-secure:code/internal/server/auth.go  false-positive  Secure is set whenever the request came over HTTPS, which check:cookie tests
+
+# Found by the threat model and other reviews. The report leaves out fixed and accepted ones.
+risk:A02  SEC-014  Database superuser, and containers without limits
+risk:A02  SEC-029  Admin password in the container's settings
+risk:A06  SEC-006  Unlimited event streams
+risk:A06  SEC-010  One person can play several seats
+risk:A06  SEC-021  Test players in the game's own database
+risk:A06  SEC-022  A flood of sign-ups slows sign-in
+risk:A06  SEC-031  Names like a sample user
+risk:A07  SEC-007  A copied cookie still works after a password change
+risk:A07  SEC-012  Unused PINs can be guessed from a database copy
+risk:A07  SEC-015  Look-alike names
+risk:A07  SEC-024  Old accounts can be taken over with an unused PIN
+risk:A07  SEC-025  Temporary passwords never expire
+risk:A07  SEC-026  No overall time limit on the admin area
+risk:A04  SEC-012  Unused PINs are weakly protected in a database copy
+risk:A08  SEC-009  No database copies between releases
+risk:A09  SEC-020  No incident response policy

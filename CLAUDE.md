@@ -60,7 +60,7 @@ Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one need
 
 ## Releases
 
-`release-agent` runs releases with `.claude/skills/release/SKILL.md`. Every stage and record must be up to date before the candidate is built. A release is cut only from a release candidate that passed every test and security scan, and only when the user asks for it. Tags are pushed and releases published from `jignesh-pc`, because cloud sessions cannot do either. Each release has the test report of its commit attached, from the Tests workflow. Every final release ends with the owner's game on `jignesh-pc` updated to it, after the backup.
+`release-agent` runs releases with `.claude/skills/release/SKILL.md`. Every stage and record must be up to date before the candidate is built. A release is cut only from a release candidate that passed every test and security scan, and only when the user asks for it. Tags are pushed and releases published from `jignesh-pc`, because cloud sessions cannot do either. Each release has the test report and the OWASP report of its commit attached, from the Tests and Security workflows. Every final release ends with the owner's game on `jignesh-pc` updated to it, after the backup.
 
 ## Commands
 
@@ -70,6 +70,6 @@ Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one need
 - `scripts/version.sh [base|next|rc]`: the version number, which goes up on each build. `VERSION` holds the release being worked towards.
 - `scripts/release-check.sh`: check that approvals, test results, the risk register and the reports are ready for a release
 - `scripts/test.sh [unit|smoke|uat|regression|full]`: run tests (default `full`). With `TEST_REPORTS=DIR` it also saves the results, and `scripts/test-report.py DIR` makes a readable report of them.
-- `scripts/security.sh [secrets|staged|code|deps|image|lint|full]`: run the security scans in Docker (default `full`)
+- `scripts/security.sh [secrets|staged|code|deps|image|lint|owasp|full]`: run the security scans in Docker (default `full`). `owasp`, also part of `full`, attacks the running stack: only on a throwaway one, with `OWASP_THROWAWAY=yes`, never on the owner's game.
 
 The root `.gitignore` ignores directories named `build/`, `dist/`, `lib/` and `var/`. Do not use those names for files that must be committed.

@@ -134,7 +134,7 @@ The [scripts guide](scripts/README.md) lists every script and option, the [code 
 
 ## Security
 
-The [Security workflow](.github/workflows/security.yml) scans every pull request for secrets, code flaws, and known flaws in packages and Docker images. Open findings are in the [risk register](security/risk-register.md), and the [security guide](security/README.md) explains the scans, the threat model and the SOC 2 records.
+The [Security workflow](.github/workflows/security.yml) scans every pull request for secrets, code flaws, known flaws in packages and Docker images, and the [OWASP Top 10](security/README.md#scan-for-the-owasp-top-10). Open findings are in the [risk register](security/risk-register.md), and the [security guide](security/README.md) explains the scans, the threat model and the SOC 2 records.
 
 Before your first commit, turn on the hook that stops secrets from being committed:
 

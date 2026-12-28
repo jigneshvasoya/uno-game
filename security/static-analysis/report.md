@@ -1,6 +1,6 @@
 # Static analysis report
 
-- **Scanned:** 2026-12-28, at commit [`225c249`](https://github.com/jigneshvasoya/uno-game/commit/225c249), with the full git history
+- **Scanned:** 2026-12-28, at commit [`e8edad6`](https://github.com/jigneshvasoya/uno-game/commit/e8edad6), with the full git history
 - **Kept by:** `static-analysis-agent`, with `scripts/security.sh secrets`, `code` and `deps`
 
 ## Result
@@ -25,6 +25,8 @@ Checked by reading, for what the tools cannot see:
 - The Tests workflow can only read the repository. It uses no repository secret, its actions are pinned by commit, and the passwords of its throwaway stack are random and not printed.
 - The Tests workflow downloads `gotestsum` 1.13.0 to save the results. It is pinned by version, checked by the Go checksum database, and not part of the game.
 
+The [OWASP report](../owasp/report.md) covers the running game.
+
 ## Go modules updated (SEC-013)
 
 [PR 23](https://github.com/jigneshvasoya/uno-game/pull/23) moved these modules to versions without known High or Critical flaws. Ten of the flaws were in code the server could reach.
@@ -45,6 +47,7 @@ Checked by reading, for what the tools cannot see:
 |---|---|---|
 | gosec G704, noctx | `cmd/server/main.go`, health check | It only calls `localhost`, with a 3-second timeout |
 | gosec G124, Semgrep `cookie-missing-secure` | `internal/server/auth.go`, session cookie | `Secure` is set whenever the request came over HTTPS, so that local play over HTTP works. Plain HTTP itself is SEC-004. |
+| Semgrep `use-defused-xml` | `scripts/test-report.py` | It reads only the results of our own tests |
 | gosec, noctx, bodyclose | Go tests | Tests use fixed shuffles, local URLs and fixture files on purpose |
 
 The Go settings are in [`golangci.yaml`](golangci.yaml).
