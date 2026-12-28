@@ -484,6 +484,10 @@ func (a *api) waitingListFull(c *gin.Context) bool {
 	return true
 }
 
+// inDatabase returns a name as the database compares it, in small letters.
+// strings.EqualFold also takes ς for σ, which the database does not.
+func inDatabase(name string) string { return strings.ToLower(name) }
+
 // nameTooSimilar refuses a sign-up whose name looks like another player's
 // (REQ-004-AC16), or when that cannot be checked. It also finds names that the
 // database takes for different ones, because it knows fewer capital letters.
@@ -497,7 +501,7 @@ func (a *api) nameTooSimilar(c *gin.Context, name string) bool {
 		if !looksAlike(n, name) {
 			continue
 		}
-		if strings.ToLower(n) == strings.ToLower(name) { // by a sign-up at the same moment
+		if inDatabase(n) == inDatabase(name) { // by a sign-up at the same moment
 			nameTaken(c)
 		} else {
 			writeError(c, http.StatusConflict, "name_too_similar", "That name looks too much like one that is taken. Choose another.")
