@@ -55,7 +55,7 @@ The project owner runs the stack on `jignesh-pc` (Ubuntu, arm64, Docker) from `~
 
 ## Pull requests
 
-Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one needs an assignee and a label, plus `SECURITY` when it is security-related. Never merge without the user's explicit ask, and ask again if a commit lands after they asked.
+Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one needs an assignee and a label, plus `SECURITY` when it is security-related. Commit as the owner, without a Claude signature. Never merge without the user's explicit ask, and ask again if a commit lands after they asked.
 
 ## Commands
 

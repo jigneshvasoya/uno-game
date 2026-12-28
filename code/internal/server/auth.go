@@ -127,30 +127,65 @@ func (l *limiter) get(m map[string]*attempts, key string) *attempts {
 	return a
 }
 
-// blocked reports whether a sign-in for name from addr must be refused.
-func (l *limiter) blocked(name, addr string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.get(l.names, strings.ToLower(name)).fails >= lockAfter || l.get(l.addrs, addr).fails >= addressLimit
+// try is one sign-in that has been counted but not judged yet.
+type try struct {
+	l          *limiter
+	name, addr string
+	byName     *attempts
+	byAddr     *attempts
 }
 
-func (l *limiter) fail(name, addr string) {
+// begin counts a sign-in for name from addr as a wrong PIN before the PIN is
+// checked, so that sign-ins sent at the same moment cannot pass the limits
+// together. It returns nil when the sign-in must be refused. Otherwise the
+// caller ends the try with wrong, right or cancel. Right PINs also count while
+// they are being checked, so a sixth sign-in for one name at the same moment
+// can be refused; trying again works.
+func (l *limiter) begin(name, addr string) *try {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	count := func(a *attempts, limit int) {
-		a.fails++
-		if a.fails == limit {
-			a.since = l.now() // the lock lasts 15 minutes from here
-		}
+	name = strings.ToLower(name)
+	t := &try{l: l, name: name, addr: addr, byName: l.get(l.names, name), byAddr: l.get(l.addrs, addr)}
+	if t.byName.fails >= lockAfter || t.byAddr.fails >= addressLimit {
+		return nil
 	}
-	count(l.get(l.names, strings.ToLower(name)), lockAfter)
-	count(l.get(l.addrs, addr), addressLimit)
+	t.byName.fails++
+	t.byAddr.fails++
+	return t
 }
 
-func (l *limiter) succeed(name string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	delete(l.names, strings.ToLower(name))
+// wrong keeps the try counted. A lock lasts 15 minutes from here.
+func (t *try) wrong() {
+	t.l.mu.Lock()
+	defer t.l.mu.Unlock()
+	if t.byName.fails >= lockAfter {
+		t.byName.since = t.l.now()
+	}
+	if t.byAddr.fails >= addressLimit {
+		t.byAddr.since = t.l.now()
+	}
+}
+
+// right takes the try back and forgets the name's earlier wrong PINs.
+func (t *try) right() {
+	t.cancel()
+	t.l.mu.Lock()
+	defer t.l.mu.Unlock()
+	delete(t.l.names, t.name)
+}
+
+// cancel takes back a try whose PIN was not wrong.
+func (t *try) cancel() {
+	t.l.mu.Lock()
+	defer t.l.mu.Unlock()
+	t.byName.fails--
+	t.byAddr.fails--
+	if t.byName.fails == 0 && t.l.names[t.name] == t.byName {
+		delete(t.l.names, t.name)
+	}
+	if t.byAddr.fails == 0 && t.l.addrs[t.addr] == t.byAddr {
+		delete(t.l.addrs, t.addr)
+	}
 }
 
 func hashToken(token string) string {
@@ -271,26 +306,28 @@ func (a *api) signIn(c *gin.Context) {
 	if !ok {
 		return
 	}
-	addr := c.ClientIP()
-	if a.limits.blocked(cr.Name, addr) {
+	try := a.limits.begin(cr.Name, c.ClientIP())
+	if try == nil {
 		writeError(c, http.StatusTooManyRequests, "too_many_attempts", "Too many tries. Wait 15 minutes, then try again.")
 		return
 	}
 	p, err := a.store.PlayerByName(c.Request.Context(), cr.Name)
 	if errors.Is(err, store.ErrNotFound) {
+		try.cancel()
 		writeError(c, http.StatusNotFound, "unknown_name", "Nobody uses that name yet.")
 		return
 	}
 	if err != nil {
+		try.cancel()
 		unavailable(c)
 		return
 	}
 	if bcrypt.CompareHashAndPassword([]byte(p.PinHash), []byte(cr.Pin)) != nil {
-		a.limits.fail(cr.Name, addr)
+		try.wrong()
 		writeError(c, http.StatusUnauthorized, "wrong_pin", "That name and PIN don't match. Try again.")
 		return
 	}
-	a.limits.succeed(cr.Name)
+	try.right()
 	if a.startSession(c, p) {
 		c.JSON(http.StatusOK, table.Player{ID: p.ID, Name: p.Name})
 	}

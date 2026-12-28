@@ -306,14 +306,35 @@ func TestLimiterExpires(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	l := newLimiter(func() time.Time { return now })
 	for i := 0; i < lockAfter; i++ {
-		l.fail("Maya", "1.2.3.4")
+		l.begin("Maya", "1.2.3.4").wrong()
 	}
-	if !l.blocked("maya", "5.6.7.8") {
+	if l.begin("maya", "5.6.7.8") != nil {
 		t.Fatal("name not locked after 5 wrong PINs")
 	}
 	now = now.Add(lockFor)
-	if l.blocked("Maya", "1.2.3.4") {
+	if l.begin("Maya", "1.2.3.4") == nil {
 		t.Fatal("still locked after 15 minutes")
+	}
+}
+
+// Sign-ins that were not wrong PINs must not use up tries or memory.
+func TestLimiterTakesBackTries(t *testing.T) {
+	l := newLimiter(time.Now)
+	for range addressLimit + 1 {
+		l.begin("Nobody", "1.2.3.4").cancel()
+		l.begin("Maya", "1.2.3.4").right()
+	}
+	if len(l.names) != 0 || len(l.addrs) != 0 {
+		t.Fatalf("kept %d names and %d addresses, want none", len(l.names), len(l.addrs))
+	}
+	for range lockAfter - 1 {
+		l.begin("Maya", "1.2.3.4").wrong()
+	}
+	l.begin("Maya", "1.2.3.4").right()
+	for range lockAfter {
+		if l.begin("Maya", "1.2.3.4") == nil {
+			t.Fatal("a right PIN did not reset the name's wrong tries")
+		}
 	}
 }
 

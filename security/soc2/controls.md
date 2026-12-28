@@ -23,10 +23,10 @@
 | CC3.3 | Fraud considered | Cheating covered by T3, T10 and T15 | Partial |
 | CC3.4 | Changes that affect risk | `threat-model-agent` runs on such changes; no run on record yet | Partial |
 | CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly; [first full run passed](https://github.com/jigneshvasoya/uno-game/actions/runs/52218289088) on 2026-12-28 | Partial |
-| CC4.2 | Weaknesses reported and followed up | Risk register, with owners and due dates; none closed yet | Partial |
+| CC4.2 | Weaknesses reported and followed up | Risk register, with owners and due dates; four findings fixed so far | Partial |
 | CC5.1, CC5.2 | Controls chosen, including technical ones | Scans, agents and stages chosen against the threat model | Partial |
 | CC5.3 | Policies put into practice | One policy, with deadlines set by the owner and the rest in draft (SEC-020) | Gap |
-| CC6.1 | Logical access to data and systems | Name and PIN, hashed sessions, database not published. The PIN lock can be bypassed (SEC-001), and the app uses the superuser account (SEC-014). | Partial |
+| CC6.1 | Logical access to data and systems | Name and PIN, hashed sessions, database not published. Wrong PINs lock a name. The app uses the superuser account (SEC-014). | Partial |
 | CC6.2 | Users registered and removed | Open sign-up, no removal (SEC-005) | Gap |
 | CC6.3 | Access by role, least privilege | No owner role in the game; PIN reset not built (SEC-007) | Gap |
 | CC6.4 | Physical access | The owner's computer | Outside the repository |
@@ -39,7 +39,7 @@
 | CC7.3 | Events evaluated | No log to evaluate (SEC-008) | Gap |
 | CC7.4 | Incident response | No plan (SEC-020) | Gap |
 | CC7.5 | Recovery from incidents | No tested recovery (SEC-009, SEC-020) | Gap |
-| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (21), with staged approvals. GitHub does not enforce it (SEC-019), and test players share the game's database (SEC-021). | Partial |
+| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (21), with staged approvals. Since 2026-12-28 the `protect-main` rule requires the checks and an approval. There is one maintainer, so merges use the admin bypass for the approval and no second person reviews. Test players share the game's database (SEC-021). | Partial |
 | CC9.1 | Business disruption | [Compose restarts](../../code/docker/compose.yaml) the services | Partial |
 | CC9.2 | Vendors | GitHub, Docker Hub, Google's image registry and npm are used; no review on record | Outside the repository |
 

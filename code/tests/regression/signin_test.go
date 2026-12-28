@@ -1,0 +1,132 @@
+// Package regression has one test per fixed defect, each shown to fail
+// without its fix.
+package regression
+
+import (
+	"context"
+	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/jigneshvasoya/uno-game/code/internal/game"
+	"github.com/jigneshvasoya/uno-game/code/internal/server"
+	"github.com/jigneshvasoya/uno-game/code/internal/store"
+	"github.com/jigneshvasoya/uno-game/code/internal/table"
+)
+
+const rightPin = "135790"
+
+// signInStore has only what signing in needs. Calling anything else panics.
+type signInStore struct {
+	server.Store
+	pinHash string
+}
+
+// PlayerByName takes a moment, as a database does, so that sign-ins overlap.
+func (s signInStore) PlayerByName(_ context.Context, name string) (store.Player, error) {
+	time.Sleep(5 * time.Millisecond)
+	return store.Player{ID: 1, Name: name, PinHash: s.pinHash}, nil
+}
+
+func (signInStore) CreateSession(context.Context, string, int64, time.Time) error { return nil }
+
+// emptyTable has no saved game.
+type emptyTable struct{ table.Store }
+
+func (emptyTable) LoadCurrent(context.Context) (int64, []byte, bool, error) {
+	return 0, nil, false, nil
+}
+
+func (emptyTable) LastGameID(context.Context) (int64, error) { return 0, nil }
+
+// newServer returns a server on which every name has the PIN rightPin.
+func newServer(t *testing.T, trustedProxies ...string) http.Handler {
+	t.Helper()
+	hash, err := bcrypt.GenerateFromPassword([]byte(rightPin), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb, err := table.New(context.Background(), emptyTable{}, table.RealClock{}, rand.New(rand.NewPCG(1, 2)), game.DefaultSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := server.New(server.Options{Store: signInStore{pinHash: string(hash)}, Table: tb, TrustedProxies: trustedProxies})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+// signIn sends one sign-in through the proxy at 10.0.0.1 for client.
+func signIn(h http.Handler, client, name, pin string) int {
+	req := httptest.NewRequest(http.MethodPost, "/api/session", strings.NewReader(`{"name":"`+name+`","pin":"`+pin+`"}`))
+	req.RemoteAddr = "10.0.0.1:50000"
+	req.Header.Set("X-Forwarded-For", client)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec.Code
+}
+
+// SEC-001 (REQ-004-AC3): sign-ins sent at the same moment were all checked,
+// because the lock was read before the PIN check and counted after it.
+func TestParallelSignInsCannotPassThePinLock(t *testing.T) {
+	h := newServer(t)
+	const tries = 200
+	codes := make([]int, tries)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range tries {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			codes[i] = signIn(h, "203.0.113.1", "Maya", "000000")
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	checked := 0
+	for _, c := range codes {
+		if c == http.StatusUnauthorized {
+			checked++
+		}
+	}
+	if checked != 5 {
+		t.Errorf("%d of %d wrong PINs were checked, want 5", checked, tries)
+	}
+	if c := signIn(h, "203.0.113.1", "Maya", rightPin); c != http.StatusTooManyRequests {
+		t.Errorf("right PIN on a locked name = %d, want 429", c)
+	}
+}
+
+// SEC-002: the Compose stack did not pass on which proxy to trust, so 20 wrong
+// PINs from one player stopped everyone behind the proxy from signing in.
+func TestWrongPinsBehindProxyBlockOnlyTheirAddress(t *testing.T) {
+	compose, err := os.ReadFile("../../docker/compose.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(compose), "TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}") {
+		t.Error("compose.yaml does not pass TRUSTED_PROXIES to the app")
+	}
+	h := newServer(t, "10.0.0.1")
+	for i := range 20 {
+		if c := signIn(h, "203.0.113.1", "Guess"+string(rune('a'+i)), "000000"); c != http.StatusUnauthorized {
+			t.Fatalf("wrong PIN %d = %d, want 401", i+1, c)
+		}
+	}
+	if c := signIn(h, "203.0.113.1", "Maya", rightPin); c != http.StatusTooManyRequests {
+		t.Errorf("address with 20 wrong PINs = %d, want 429", c)
+	}
+	if c := signIn(h, "203.0.113.2", "Maya", rightPin); c != http.StatusOK {
+		t.Errorf("another address = %d, want 200", c)
+	}
+}
