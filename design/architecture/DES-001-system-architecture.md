@@ -141,7 +141,7 @@ Requests and responses use JSON. A session cookie identifies the player.
 | `POST /api/players` | Sign up: `{name, password}`. The player waits for an admin (DES-005). |
 | `POST /api/session` | Sign in: `{name, password}`. Never creates a player. |
 | `DELETE /api/session` | Sign out |
-| `GET /api/events` | Stream of table views. Visitors get only the state and the players' names. |
+| `GET /api/events` | Stream of table views. Anyone without a seat gets only the state, the number of players and their names. While public history is off, only accepted players get the names (DES-006). |
 | `GET /api/games` | Finished games, newest first, 20 at a time |
 | `GET /api/games/{id}` | One finished game with every player's result |
 | `GET /api/players/{id}` | A player's summary and games |
@@ -209,6 +209,7 @@ Every change sends each player a complete view. After a refresh, one message is 
 
 | Field | Meaning |
 |---|---|
+| `playerCount` | How many players are at the table. Sent only to people without a seat, whose `players` list may be empty. |
 | `waitingFor` | `play`, `drawn` (play or keep the drawn card), `challenge` (answer a Wild Draw 4: challenge, accept, or cancel it with a Wild) or `color` (choose for a starting Wild) |
 | `risksChallenge` | You hold a card of the color in play, so a Wild Draw 4 could be challenged successfully. Sent only to you. |
 | `catchable` | The player who has one card and has not called UNO, if any |
@@ -278,7 +279,7 @@ sequenceDiagram
 
 - **Hidden cards:** views are built per player and never contain another hand or the draw pile's contents. The only exception is `revealed`, which shows one hand to a challenger. A test must check this for every action.
 - **Shuffling:** uses `crypto/rand` in production and a fixed source in tests.
-- **Passwords:** at least 8 characters, or 12 for an admin, stored as Argon2id hashes. After 5 wrong attempts, a name is locked for 15 minutes. Attempts are also limited by network address. Details, and the move from PINs, are in [DES-005](../features/DES-005-accounts-and-approval.md).
+- **Passwords:** at least 8 characters, or 12 for an admin, stored as Argon2id hashes. After 5 wrong attempts, a name is locked for 15 minutes; for an admin's name, only for the address the attempts came from ([ADR-011](../decisions/ADR-011-admin-sign-in-lock.md)). Attempts are also limited by network address. Details, and the move from PINs, are in [DES-005](../features/DES-005-accounts-and-approval.md).
 - **Forgotten passwords:** an admin resets one in the admin area ([DES-006](../features/DES-006-admin-area-and-features.md)). An admin's own is changed with a command on the server.
 - **Admins:** made only by a command on the server computer. The admin area asks for the password again and closes after 30 minutes without use.
 - **Sessions:** a random 128-bit token in an `HttpOnly`, `SameSite=Lax` cookie, also `Secure` over HTTPS, which the proxy reports in `X-Forwarded-Proto`. Only its hash is stored. It lasts 90 days.

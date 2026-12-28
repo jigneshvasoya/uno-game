@@ -1,6 +1,6 @@
 # REQ-013: Feature flags
 
-- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md). **AC11 and the Off text of Public history are a draft**
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); AC11 and the Off text of Public history approved [2026-12-28](../inbox/2026-12-28-pin-end-approval.md)
 - **Priority:** Must
 - **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md), [threat model answers](../inbox/2026-12-28-threat-model-answers.md)
 - **Depends on:** REQ-003, REQ-009, REQ-010, REQ-011, REQ-012
