@@ -5,7 +5,7 @@ Every open security finding, whatever found it. Reports explain a finding; this 
 - **Status:** `Open`, `In progress`, `Fixed` (with the commit or pull request) or `Accepted` (by the owner, with the date). Only the project owner accepts a risk.
 - **Source:** `Threat model`, `Static analysis`, `Image scan` or `SOC 2`. The agent for that source keeps the row current.
 - **Due:** set by the [vulnerability management policy](soc2/policies/vulnerability-management.md), counted from the day the finding was recorded. All findings below were recorded on 2026-12-28.
-- IDs are never reused. `SEC-001` to `SEC-016` are threats T1 to T16 in [TM-001](threat-model/TM-001-uno-game.md), and `SEC-022` to `SEC-028` are T17 to T23.
+- IDs are never reused. `SEC-001` to `SEC-016` are threats T1 to T16 in [TM-001](threat-model/TM-001-uno-game.md), `SEC-022` to `SEC-028` are T17 to T23, and `SEC-029` to `SEC-031` are T24 to T26.
 
 | ID | Finding | Severity | Source | Fix belongs to | Due | Status |
 |---|---|---|---|---|---|---|
@@ -37,3 +37,6 @@ Every open security finding, whatever found it. Reports explain a finding; this 
 | SEC-026 | An open admin area has no overall time limit, so a stolen admin session can keep it open (T21) | Medium | Threat model | `requirements-agent` | 2027-03-28 | Open |
 | SEC-027 | An admin can reset a player's password and see their cards (T22) | Low | Threat model | project owner | 2027-06-26 | Open |
 | SEC-028 | Visitors still see names at the table while the public history is off (T23) | Low | Threat model | `requirements-agent` | 2027-06-26 | Fixed in [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), 2026-12-28 |
+| SEC-029 | The admin password is plain text in `.env`, in the container's settings and in copies of the folder (T24) | Medium | Threat model | `build-agent` | 2027-03-28 | In progress. In [PR 36](https://github.com/jigneshvasoya/uno-game/pull/36), `scripts/stack.sh` makes the file readable by its owner only. Left: backups and copies of the folder, the container's settings, and starting with `docker compose up` instead of the script. |
+| SEC-030 | An admin password changed on the site, or a removed admin, is undone from `.env` at the next start (T25) | Low | Threat model | `requirements-agent` | 2027-06-26 | Open; the owner is asked whether to accept it |
+| SEC-031 | A stranger can sign up with a name like a sample user, and the users page does not show the difference (T26) | Low | Threat model | `requirements-agent` | 2027-06-26 | Open |

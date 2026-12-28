@@ -1,7 +1,7 @@
 # TM-001: UNO game threat model
 
 - **Status:** Draft, for the project owner to review
-- **Checked:** 2026-12-28, at commit [`52784a1`](https://github.com/jigneshvasoya/uno-game/commit/52784a15380baa2e96214b3bac4117d078ba0f79). It covers passwords, sign-up approval and the admin area from [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31), and the end of unused PINs, the admin sign-in lock and hidden names from [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32).
+- **Checked:** 2026-12-28, at commit [`e873342`](https://github.com/jigneshvasoya/uno-game/commit/e8733425c7d54be3b5fc1c3ef8be266f8a1b3a29). It covers the accounts and admin area from [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31) and [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), and the admin created from `.env` and the sample users from [PR 36](https://github.com/jigneshvasoya/uno-game/pull/36).
 - **Maintained by:** `threat-model-agent`
 - **Design:** [DES-001](../../design/architecture/DES-001-system-architecture.md), [DES-005](../../design/features/DES-005-accounts-and-approval.md), [DES-006](../../design/features/DES-006-admin-area-and-features.md)
 
@@ -17,15 +17,21 @@ The admin area brought new threats, all Medium or Low. [PR 32](https://github.co
 
 The one that matters most now is a flood of sign-ups, which slows or refuses everyone's sign-in, also an admin's (T17). Sign-ups and sign-ins share four places for checking passwords.
 
+[PR 36](https://github.com/jigneshvasoya/uno-game/pull/36) creates the admin from the settings file `.env`, which adds three threats:
+
+- **Whoever gets a copy of `.env` can sign in as the admin (T24, Medium).** Before, the file held only the database password, which is of no use over the internet. The start script now keeps other accounts on the computer out of the file, but copies and backups stay readable.
+- **An admin password changed on the site, or an admin removed with the command, comes back at the next start (T25, Low).** After a leak, the password in `.env` must be changed too.
+- **A stranger can sign up with a name like the sample users (T26, Low).** The users page does not mark the real ones.
+
 ## Scope and assumptions
 
 The model covers the Go server, React client, PostgreSQL store and Docker Compose stack. Threats are sorted with STRIDE: spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege.
 
 - **Exposure:** ratings assume the game will be reachable from the internet through an HTTPS proxy, as DES-001 describes.
 - **Stakes:** the site holds names, password hashes, PIN hashes not yet replaced, game results and a list of what admins did. It has no email addresses or payments.
-- **Not covered:** the owner's computer, the GitHub account and Docker itself. The running stack on the owner's computer was not inspected.
+- **Not covered:** the owner's computer, the GitHub account and Docker itself, except the `.env` file and the settings the containers get. The running stack on the owner's computer was not inspected.
 
-Threats marked **Tested** were tried on a throwaway copy of the server. The tests for T3, T7, T11, T15, T17, T18, T19 and T23 used one with its own PostgreSQL, on 4 processor cores. The others come from reading the code and settings.
+Threats marked **Tested** were tried on a throwaway copy of the server. The tests for T3, T7, T11, T15, T17, T18, T19, T23, T25 and T26 used one with its own PostgreSQL, on 4 processor cores. The others come from reading the code and settings.
 
 ## System and trust boundaries
 
@@ -34,6 +40,7 @@ Data crosses three trust boundaries, drawn as dashed boxes. The app is the only 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
 flowchart TB
+  ENV[.env on the server computer<br>database password, admin name and<br>password, sample users on or off]
   subgraph B1[B1 Browsers: untrusted, can send anything.<br>On the owner's computer now, the internet later]
     BR[Visitor, player<br>or admin browser]
   end
@@ -52,16 +59,19 @@ flowchart TB
   SRV --> TBL --> STO
   SRV --> STO
   CLI --> STO
+  ENV -- "read at each start" --> SRV
   STO <-- "SQL with a password, no TLS" --> DB
 
   classDef client fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
   classDef proxy fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#334155
   classDef app fill:#E6F8FC,stroke:#00ADD8,stroke-width:1.5px,color:#0B4F5C
+  classDef file fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
   classDef db fill:#EAF0F7,stroke:#336791,stroke-width:1.5px,color:#1E3A5F
   class BR client
   class PX proxy
   class SRV,TBL,STO,CLI app
   class DB db
+  class ENV file
   style B1 fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,stroke-dasharray:6 4,color:#7F1D1D
   style B2 fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,stroke-dasharray:6 4,color:#78350F
   style B3 fill:#F8FAFC,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:6 4,color:#334155
@@ -69,7 +79,7 @@ flowchart TB
 
 Visitors can open the live event stream, which names the players at the table but never sends cards. They can also read the ranking and finished games. When an admin turns off the public history, they get neither, only how many players are at the table. Waiting and blocked players get no more than a visitor.
 
-The admin command needs the database password, so it works only for someone who already controls the server computer.
+The admin command needs the database password, so it works only for someone who already controls the server computer. The server also creates an admin at each start, from `.env`, before it answers any request.
 
 ## How a stranger could keep admins away
 
@@ -108,7 +118,8 @@ An admin whose admin area is already open can still close sign-ups, which stops 
 | The single table | One game runs at a time, so blocking it stops everyone |
 | Admin activity list | The only record of what admins did |
 | Results and ranking | Kept for good, and cannot be rebuilt if lost |
-| Database password | Gives full control of all stored data |
+| Database password, in `.env` | Gives full control of all stored data, but only from the server computer |
+| Admin password, in `.env` | Opens the admin area from anywhere the site can be reached |
 
 | Attacker | What they can do |
 |---|---|
@@ -118,11 +129,12 @@ An admin whose admin area is already open can still close sign-ups, which stops 
 | Admin, or someone with an admin's session | Everything in the admin area, but not make another admin |
 | Someone on the same network | Nothing today: no port is published to the network |
 | Someone with a stolen backup or volume | Guess passwords and unused PINs offline |
+| Someone with a copy of `.env`, or who can run Docker on the server computer | Read the admin password and sign in as the admin |
 | Compromised package or base image | Run code inside the app |
 
 ## Threats, highest risk first
 
-A rating combines how easy the attack is with how much it harms play or accounts. T1 to T16 are `SEC-001` to `SEC-016` in the [risk register](../risk-register.md), and T17 to T23 are `SEC-022` to `SEC-028`.
+A rating combines how easy the attack is with how much it harms play or accounts. T1 to T16 are `SEC-001` to `SEC-016` in the [risk register](../risk-register.md), T17 to T23 are `SEC-022` to `SEC-028`, and T24 to T26 are `SEC-029` to `SEC-031`.
 
 **Fix by** follows the [vulnerability management policy](../soc2/policies/vulnerability-management.md): 30 days for High, 90 for Medium and 180 for Low, counted from 2026-12-28. Threats have no CVSS score, so the rating sets the deadline. For packages, the published score sets it.
 
@@ -151,13 +163,16 @@ A rating combines how easy the attack is with how much it harms play or accounts
 | T21 | Run the site with a stolen admin session or password | Elevation of privilege | Medium | 2027-03-28 | A copied cookie does not open the admin area without the password. While the area is open it does, and [each request adds 30 minutes](../../code/internal/server/admin.go) with no overall limit. There is no second sign-in step, which REQ-004 leaves out. Admins cannot be blocked or reset, or made, from the website. |
 | T22 | See cards or take over players as a dishonest admin | Elevation of privilege | Low | 2027-06-26 | The admin area never shows cards. But an admin can reset a player's password, sign in as them and see their hand. The reset is in the activity list and signs the player out. Only the owner makes admins. |
 | T23 | Learn player names while the public history is off | Information disclosure | Low | fixed | Since [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), [only accepted players get the names](../../code/internal/table/view.go) at the table. Others get the number of players, also on a stream that was already open. **Tested** as a visitor and as a waiting player. Sign-in and sign-up still show whether a name is in use. After a game, they learn how it ended, but not who won or ended it. The project's own test checks this for a game that a player ended. |
+| T24 | Read the admin password from `.env`, the container or a copy | Information disclosure | Medium | 2027-03-28 | Partly fixed in [PR 36](https://github.com/jigneshvasoya/uno-game/pull/36): [`stack.sh`](../../scripts/stack.sh) makes `.env` readable by its owner only, each time it runs. **Tested.** Left: a file copied from `.env.example` can usually be read by every account on the computer until the script runs, and `docker compose up` without the script does not change that. A backup or copy of the folder holds the password too. It is plain text in the file and in the [settings of the app container](../../code/docker/compose.yaml), where anyone who can run Docker, and any code running in the app, can read it. Git and the image leave the file out. The server never logs it: **Tested**, also with a refused password. Docker Compose can: with a `$` in a password without single quotes, it cuts the password short and prints the part after the `$` as a warning. **Tested** with made-up values. |
+| T25 | Return to a leaked admin password, or to a removed admin | Elevation of privilege | Low | 2027-06-26 | At each start, the [password in `.env` replaces any other](../../code/cmd/server/setup.go), and the account is made an admin again. An admin who changes a leaked password on the site is not told that the old one returns at the next start, which can be a crash or a reboot. **Tested** for both. The activity list shows it as a change by "Server computer". An `ADMIN_PASSWORD` set in the shell that starts the stack wins over the file, so the acceptance tests use other names for theirs. [ADR-012](../../design/decisions/ADR-012-admin-from-env.md) chose this so that a forgotten password is easy to fix. |
+| T26 | Get accepted by posing as a sample user | Spoofing | Low | 2027-06-26 | Anyone can sign up as, say, "Sample Gita", and the [users page](../../code/internal/store/admin.go) lists it next to the real sample users without a difference. **Tested.** An admin who is trying things out may accept it, and a stranger can then play. The names of the real ones are public, but their passwords are random and thrown away. After an admin resets one, whoever gets the temporary password has an accepted account (T20), and turning the samples off does not delete it once a password is chosen. **Tested.** |
 
 ### What the fixes leave
 
 - **Unused PINs (T19)** work until 30 days after the update is installed, so the threat stays open until then. Installing it soon starts the 30 days sooner.
 - **The admin's own network (T18):** someone who shares the admin's address can still lock them out there. If the game is later put behind another proxy or tunnel, all visitors may appear to share one address, and the old problem returns. Check this before the game goes on the internet.
 - **Guessing from many addresses (T18):** each address now gets its own 5 tries at an admin's password. ADR-011 counts about 480,000 tries a day from 1,000 addresses. One IPv6 customer can have more than that, because some providers give out 65,536 of the 64-bit ranges that count as one address. The 12-character minimum and the list of common passwords must hold, so an admin should not reuse a password from another site.
-- **Finding out who is an admin (T18):** a name that is locked from one address but not from another belongs to an admin.
+- **Finding out who is an admin (T18):** a name that is locked from one address but not from another belongs to an admin. With the default name "Admin" there is nothing to find out, so another `ADMIN_NAME` makes guessing a little harder.
 
 ## Defenses that hold
 
@@ -165,14 +180,14 @@ A rating combines how easy the attack is with how much it harms play or accounts
 - **Moves:** the server checks the turn, the card and the table version for each move. Shuffling uses `crypto/rand`.
 - **Database access:** every query uses parameters, and the database port is not published.
 - **Accounts:** the server checks approval, the block and the must-choose-password step on every game route. Blocking or resetting a player ends their sessions and closes their streams at once.
-- **Admin area:** each request checks the session, the admin mark and the 30 minutes in the database. The website cannot make an admin. Each change is saved together with its activity entry.
+- **Admin area:** each request checks the session, the admin mark and the 30 minutes in the database. The website cannot make an admin. Signing up with the name in `ADMIN_NAME` before the admin exists gains nothing: at the next start the password is replaced and the sign-ins end. **Tested.** Each change is saved together with its activity entry.
 - **Passwords:** Argon2id, with a list of common passwords refused. A temporary password is shown once and never logged.
 - **Sessions:** tokens are 128-bit random values, stored only as hashes, in an `HttpOnly`, `SameSite=Lax` cookie. Requests from other sites are refused.
 - **Input and image:** request bodies stop at 4 KB, names are shown only as text, and the container runs without a shell or root.
 
 ## Recommended fixes, in order
 
-Fix 6 should be done before the site is public, and what is left of fix 12 when this update is installed. New rules go into a requirement or design and are approved before they are coded.
+Fix 6 and what is left of fix 16 should be done before the site is public, and what is left of fix 12 when this update is installed. New rules go into a requirement or design and are approved before they are coded.
 
 | Order | Fix | Covers | Approval needed first |
 |---|---|---|---|
@@ -192,6 +207,10 @@ Fix 6 should be done before the site is public, and what is left of fix 12 when 
 | 14 | Refuse invisible letters and names that mix alphabets | T15 | REQ-004 change |
 | 15 | Hide names at the table from visitors while the public history is off (done in [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32)) | T23 | Approved in REQ-013-AC11 |
 
+| 16 | Make `.env` readable by its owner only (done in `stack.sh`, [PR 36](https://github.com/jigneshvasoya/uno-game/pull/36)). Left: keep the folder out of unencrypted backups. Later, pass the password as a Compose secret instead of a setting | T24 | None for backups; ADR-012 change for the secret |
+| 17 | Tell an admin who changes their password on the site to change `.env` too, or use the file only when its password has changed | T25 | REQ-012 and ADR-012 change |
+| 18 | Mark the real sample users on the users page | T26 | REQ-014 and DES-006 change |
+
 ## Accepted risks and open questions
 
 The owner accepted one risk with [ADR-009](../../design/decisions/ADR-009-name-and-password.md): anyone can lock a named player out for 15 minutes (T11). It also says that a PIN stays weak in a stolen database copy until it ends (T12).
@@ -206,6 +225,9 @@ The owner answered these questions on 2026-12-28:
 
 The last three are recorded in the [answers](../../requirements/inbox/2026-12-28-threat-model-answers.md).
 
-Open for the owner: T22 needs no fix if you trust every admin. Do you accept that risk?
+Open for the owner:
+
+- **Dishonest admin (T22):** needs no fix if you trust every admin. Do you accept that risk?
+- **Password in `.env` returns (T25):** ADR-012, which you approved, says that this happens. Do you accept the risk, or should fix 17 be done?
 
 Review this model when the site gets a public address, when the sign-in method changes, or when more than one table is allowed.
