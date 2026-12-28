@@ -15,20 +15,54 @@ import (
 var (
 	ErrNotFound  = errors.New("store: not found")
 	ErrNameTaken = errors.New("store: name taken")
+	// ErrChanged means that the row is no longer in the state the change
+	// was made for.
+	ErrChanged = errors.New("store: already changed")
+	// ErrIsAdmin means that the change is not allowed on an admin.
+	ErrIsAdmin = errors.New("store: player is an admin")
 )
 
-// Player is a stored player. PinHash is a bcrypt hash.
+// States of an account (DES-005, Account states).
+const (
+	StateWaiting  = "waiting"
+	StateAccepted = "accepted"
+	StateBlocked  = "blocked"
+)
+
+// Kinds of secret a player signs in with (DES-005, Account states).
+const (
+	SecretPin       = "pin"       // from before passwords
+	SecretTemporary = "temporary" // made by an admin's reset
+	SecretPassword  = "password"
+)
+
+// Player is a stored account.
 type Player struct {
-	ID      int64
-	Name    string
-	PinHash string
+	ID           int64
+	Name         string
+	PasswordHash string
+	SecretKind   string
+	State        string
+	Admin        bool
+	CreatedAt    time.Time
 }
 
-// CreatePlayer adds a player. Names are unique ignoring case (REQ-004).
-func (s *Store) CreatePlayer(ctx context.Context, name, pinHash string) (Player, error) {
-	p := Player{Name: name, PinHash: pinHash}
-	err := s.pool.QueryRow(ctx,
-		`INSERT INTO players (name, pin_hash) VALUES ($1, $2) RETURNING id`, name, pinHash).Scan(&p.ID)
+// MustChoosePassword reports whether the player signed in with a PIN or a
+// temporary password (REQ-004-AC6, AC10).
+func (p Player) MustChoosePassword() bool { return p.SecretKind != SecretPassword }
+
+const playerColumns = `p.id, p.name, p.password_hash, p.secret_kind, p.state, p.is_admin, p.created_at`
+
+func (p *Player) fields() []any {
+	return []any{&p.ID, &p.Name, &p.PasswordHash, &p.SecretKind, &p.State, &p.Admin, &p.CreatedAt}
+}
+
+// CreatePlayer adds a player who waits for an admin (REQ-011-AC1). Names are
+// unique ignoring case (REQ-004).
+func (s *Store) CreatePlayer(ctx context.Context, name, passwordHash string) (Player, error) {
+	var p Player
+	err := s.pool.QueryRow(ctx, `INSERT INTO players AS p (name, password_hash, secret_kind, state)
+		VALUES ($1, $2, 'password', 'waiting') RETURNING `+playerColumns, name, passwordHash).Scan(p.fields()...)
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" {
 		return Player{}, ErrNameTaken
@@ -40,42 +74,108 @@ func (s *Store) CreatePlayer(ctx context.Context, name, pinHash string) (Player,
 func (s *Store) PlayerByName(ctx context.Context, name string) (Player, error) {
 	var p Player
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, name, pin_hash FROM players WHERE lower(name) = lower($1)`, name).Scan(&p.ID, &p.Name, &p.PinHash)
+		`SELECT `+playerColumns+` FROM players p WHERE lower(p.name) = lower($1)`, name).Scan(p.fields()...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Player{}, ErrNotFound
 	}
 	return p, err
 }
 
-// SetPinHash replaces a player's PIN hash, for the owner's reset.
-func (s *Store) SetPinHash(ctx context.Context, name, pinHash string) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE players SET pin_hash = $2 WHERE lower(name) = lower($1)`, name, pinHash)
-	if err != nil {
+// SetPassword replaces a player's secret with a password they chose, and
+// ends their sessions except keep (REQ-004-AC8, AC10). It fails with
+// ErrChanged when the secret is no longer oldHash, such as after an admin's
+// reset at the same moment.
+func (s *Store) SetPassword(ctx context.Context, id int64, oldHash, newHash, keep string) error {
+	return s.inTx(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE players SET password_hash = $3, secret_kind = 'password'
+			WHERE id = $1 AND password_hash = $2`, id, oldHash, newHash)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrChanged
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE player_id = $1 AND token_hash <> $2`, id, keep)
 		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	})
 }
 
-// CreateSession stores the hash of a session token.
-func (s *Store) CreateSession(ctx context.Context, tokenHash string, playerID int64, expires time.Time) error {
-	_, err := s.pool.Exec(ctx,
-		`INSERT INTO sessions (token_hash, player_id, expires_at) VALUES ($1, $2, $3)`, tokenHash, playerID, expires)
+// RehashPassword stores the same password under newer settings (ADR-009).
+func (s *Store) RehashPassword(ctx context.Context, id int64, oldHash, newHash string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE players SET password_hash = $3 WHERE id = $1 AND password_hash = $2`,
+		id, oldHash, newHash)
 	return err
 }
 
-// SessionPlayer returns the player of an unexpired session.
-func (s *Store) SessionPlayer(ctx context.Context, tokenHash string, now time.Time) (Player, error) {
-	var p Player
-	err := s.pool.QueryRow(ctx, `SELECT p.id, p.name, p.pin_hash FROM sessions s
-		JOIN players p ON p.id = s.player_id
-		WHERE s.token_hash = $1 AND s.expires_at > $2`, tokenHash, now).Scan(&p.ID, &p.Name, &p.PinHash)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Player{}, ErrNotFound
+// inTx runs f in a transaction, and undoes it when f fails.
+func (s *Store) inTx(ctx context.Context, f func(tx pgx.Tx) error) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
 	}
-	return p, err
+	defer tx.Rollback(ctx) //nolint:errcheck
+	if err := f(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// CreateSession stores the hash of a session token for p, whose password was
+// checked. It fails with ErrChanged when p was blocked or declined, or got
+// another password, since p was read. The lock makes it wait for such a
+// change, which ends only the sessions that exist by then.
+func (s *Store) CreateSession(ctx context.Context, tokenHash string, p Player, expires time.Time) error {
+	return s.inTx(ctx, func(tx pgx.Tx) error {
+		var hash, state string
+		err := tx.QueryRow(ctx, `SELECT password_hash, state FROM players WHERE id = $1 FOR SHARE`, p.ID).Scan(&hash, &state)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrChanged
+		}
+		if err != nil {
+			return err
+		}
+		if hash != p.PasswordHash || state == StateBlocked {
+			return ErrChanged
+		}
+		_, err = tx.Exec(ctx,
+			`INSERT INTO sessions (token_hash, player_id, expires_at) VALUES ($1, $2, $3)`, tokenHash, p.ID, expires)
+		return err
+	})
+}
+
+// Session is a signed-in browser.
+type Session struct {
+	Player Player
+	// AdminUntil is when the admin area closes for this session, or zero
+	// (REQ-012-AC5).
+	AdminUntil time.Time
+}
+
+// SessionByToken returns an unexpired session and its player.
+func (s *Store) SessionByToken(ctx context.Context, tokenHash string, now time.Time) (Session, error) {
+	var out Session
+	var until *time.Time
+	err := s.pool.QueryRow(ctx, `SELECT `+playerColumns+`, s.admin_until FROM sessions s
+		JOIN players p ON p.id = s.player_id
+		WHERE s.token_hash = $1 AND s.expires_at > $2`, tokenHash, now).Scan(append(out.Player.fields(), &until)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Session{}, ErrNotFound
+	}
+	if until != nil {
+		out.AdminUntil = *until
+	}
+	return out, err
+}
+
+// SetAdminUntil keeps the admin area open for a session until a time, or
+// closes it when until is zero.
+func (s *Store) SetAdminUntil(ctx context.Context, tokenHash string, until time.Time) error {
+	var v *time.Time
+	if !until.IsZero() {
+		v = &until
+	}
+	_, err := s.pool.Exec(ctx, `UPDATE sessions SET admin_until = $2 WHERE token_hash = $1`, tokenHash, v)
+	return err
 }
 
 // DeleteSession removes a session, and any expired ones.

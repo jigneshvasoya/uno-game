@@ -231,7 +231,11 @@ func (s State) Playable(p int) []Card {
 	case PhaseDrawn:
 		out = []Card{s.Drawn}
 	case PhaseChallenge:
-		// Only a plain Wild can answer a Wild Draw 4 (REQ-009-AC29, AC30).
+		// Only a plain Wild can answer a Wild Draw 4 (REQ-009-AC29, AC30),
+		// unless that house rule is off (REQ-013-AC8).
+		if s.Settings.NoWildCancel {
+			return nil
+		}
 		for _, c := range s.Players[p].Hand {
 			if c == Wild {
 				return []Card{Wild}

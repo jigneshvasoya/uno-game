@@ -26,6 +26,14 @@ Rebuild with `scripts/stack.sh rebuild` whenever a final code change lands. A ch
 
 Do not rebuild for work in progress, or for changes only to documents (`requirements/`, `design/`, `knowledge-base/`, `*.md`). If `var/stack/built-commit` already matches `git rev-parse HEAD` and nothing under `code/` changed, the stack is current: say so instead of rebuilding.
 
+### Version numbers
+
+Every build gets a new version number. `scripts/stack.sh` and `scripts/build.sh` take it from `scripts/version.sh`, so always build through them, never with a bare `docker compose build`.
+
+- An ordinary build is `1.0.1-dev.N`, counted in this checkout.
+- A release candidate is `1.0.1-rc.N`, counted from the git tags. Build one with `scripts/stack.sh candidate`, only as part of the `release` skill.
+- After a release is tagged, builds move to the next patch number by themselves. `release-agent` changes `VERSION` when the user asks for a new minor or major version.
+
 After every rebuild:
 
 1. Confirm `/healthz` answers and the containers are healthy (`scripts/stack.sh status`).
@@ -52,4 +60,4 @@ The stack runs on `jignesh-pc` (Ubuntu, arm64, no Go) from `~/workspace/uno-game
 
 A pull request that hardens the images or the stack, updates a base image for a known flaw, or changes the security scans carries the `SECURITY` label as well as `BUILD`; follow the `github-pr` skill.
 
-**Report:** what was built and from which commit, image tag and size, stack status, smoke result, what you handed to `test-agent`, and any new tool required.
+**Report:** what was built, its version number and from which commit, image tag and size, stack status, smoke result, what you handed to `test-agent`, and any new tool required.

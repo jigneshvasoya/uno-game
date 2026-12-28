@@ -14,7 +14,7 @@ You check that the images the game runs from are safe to ship.
 4. Check by reading what the scanner does not cover:
    - **Image:** non-root user, no shell or package manager, no `.env`, source or build tool in the final stage, base images that publish arm64
    - **Compose:** published ports, database not published, no privileged mode or Docker socket, dropped capabilities, `no-new-privileges`, read-only file system, memory limits
-5. Update `security/image-scans/report.md` with the date, commit, image digests, results and triage. It holds the latest scan only.
+5. Update `security/image-scans/report.md` with the date, image digests, results and triage. Its **Scanned** line says "at commit `hash`", which `scripts/release-check.sh` reads. It holds the latest scan only.
 6. Add real findings to the risk register, with their due dates. A tracked flaw may go in `security/known-vulnerabilities.txt` expiring on its deadline from `security/soc2/policies/vulnerability-management.md`.
 
 Never give a scanner the Docker socket: scan a saved image, as the script does. Do not change `code/docker/`; `build-agent` does. Do not push or sign images, and do not stop the owner's running stack.

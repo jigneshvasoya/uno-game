@@ -5,12 +5,17 @@
 #   scripts/stack.sh up       start the stack, building the images only if one is missing
 #   scripts/stack.sh rebuild  rebuild the images from the current checkout and restart the app
 #                             (both also make or renew the HTTPS certificate)
-#   scripts/stack.sh status   show the containers, the built commit and /healthz
+#   scripts/stack.sh candidate  rebuild as the next release candidate, such as 1.0.1-rc.1, and
+#                             tag the commit and the images with it. Needs a clean checkout of
+#                             a commit that is on main. Pushes nothing.
+#   scripts/stack.sh status   show the containers, the built version and commit, and /healthz
 #   scripts/stack.sh logs     follow the app's logs
 #   scripts/stack.sh down     stop the stack; the database volume is kept
 #
-# `up` and `rebuild` wait until /healthz answers, then record the commit they
-# built in var/stack/built-commit, which test-agent reads to choose its tests.
+# Every build gets a new version number from scripts/version.sh, which is put on
+# the app image as a label. Builds wait until /healthz answers, then record the
+# version in var/stack/built-version and the commit in var/stack/built-commit,
+# which test-agent reads to choose its tests.
 # Extra compose files can be added with COMPOSE_FILE (colon-separated).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -91,10 +96,49 @@ start_proxy() {
   echo "play at https://localhost:$(published proxy 8443)"
 }
 
+# Builds the images as version $1. compose.yaml puts APP_VERSION on the app image.
+build_images() {
+  export APP_VERSION="$1"
+  echo "building version $APP_VERSION"
+  docker compose build
+}
+
+restart_app() {
+  docker compose up -d --wait db
+  docker compose up -d --no-deps --force-recreate app
+  wait_healthy
+  record_build
+  start_proxy
+}
+
+# A candidate must be exactly a commit on main, so that the release cut from it
+# holds only reviewed work.
+check_candidate() {
+  git fetch --quiet --tags origin main
+  if [[ -n "$(git status --porcelain)" ]]; then
+    echo "a release candidate needs a checkout without changes" >&2; return 1
+  fi
+  if ! git merge-base --is-ancestor HEAD origin/main; then
+    echo "a release candidate needs a commit that is on main" >&2; return 1
+  fi
+}
+
+tag_candidate() {
+  local image
+  for image in uno-game uno-game-db uno-game-proxy; do
+    docker tag "$image:local" "$image:$APP_VERSION"
+  done
+  git tag -a "v$APP_VERSION" -m "Release candidate $APP_VERSION"
+  echo "tagged v$APP_VERSION in this clone; the release skill says when to push it"
+}
+
 record_build() {
   mkdir -p "$state"
-  commit="$(git rev-parse HEAD)"
-  if [[ -n "$(git status --porcelain -- code)" ]]; then commit="$commit-dirty"; fi
+  echo "$APP_VERSION" > "$state/built-version"
+  echo "built version: $APP_VERSION"
+  # A downloaded source archive has no git history.
+  if ! commit="$(git rev-parse HEAD 2>/dev/null)"; then commit=unknown
+  elif [[ -n "$(git status --porcelain -- code)" ]]; then commit="$commit-dirty"; fi
   echo "$commit" > "$state/built-commit"
   echo "built commit: $commit"
 }
@@ -105,7 +149,8 @@ case "${1:-status}" in
     if docker image inspect uno-game:local uno-game-db:local uno-game-proxy:local >/dev/null 2>&1; then
       docker compose up -d app
     else
-      docker compose build
+      version="$(scripts/version.sh next)"
+      build_images "$version"
       docker compose up -d app
       record_build
     fi
@@ -113,19 +158,24 @@ case "${1:-status}" in
     start_proxy ;;
   rebuild)
     ensure_cert
-    docker compose build
-    docker compose up -d --wait db
-    docker compose up -d --no-deps --force-recreate app
-    wait_healthy
-    record_build
-    start_proxy ;;
+    version="$(scripts/version.sh next)"
+    build_images "$version"
+    restart_app ;;
+  candidate)
+    check_candidate
+    ensure_cert
+    version="$(scripts/version.sh rc)"
+    build_images "$version"
+    restart_app
+    tag_candidate ;;
   status)
     docker compose ps
+    echo "built version: $(cat "$state/built-version" 2>/dev/null || echo unknown)"
     echo "built commit: $(cat "$state/built-commit" 2>/dev/null || echo unknown)"
     echo "tested commit: $(cat "$state/tested-commit" 2>/dev/null || echo none)"
     http_health && echo " (healthz)" || echo "healthz: not answering"
     https_health && echo " (healthz over HTTPS)" || echo "healthz over HTTPS: not answering" ;;
   logs) docker compose logs -f app ;;
   down) docker compose down ;;
-  *) echo "usage: $0 [up|rebuild|status|logs|down]" >&2; exit 2 ;;
+  *) echo "usage: $0 [up|rebuild|candidate|status|logs|down]" >&2; exit 2 ;;
 esac

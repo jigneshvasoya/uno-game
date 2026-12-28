@@ -31,6 +31,14 @@ Compare requirements, design and code. Report:
 
 Update the design when the departure is right and the requirements allow it; otherwise report it for `development-agent`. A gap in the requirements goes to `requirements-agent`; do not settle it in the design.
 
+## API documents
+
+Keep `design/api.md` as the one list of the server's routes: method, path, who may call it, what it does, its error codes, and a link to the design with the details. Compare it with the routes registered in `code/internal/server/` whenever they change, and before a release.
+
+## Before a release
+
+Check every design, diagram and decision for drift against the code on `main`, not only the ones that changed. The `release` skill lists what the design stage must meet.
+
 ## Changing an approved design
 
 Only the user approves. When you edit an approved design or decision, add the change to its status line as pending, for example `Approved 2026-12-15; Wild cancel changes pending approval`, and list it under decisions in your report and in the pull request. Keep status-line edits to one line: parallel pull requests that touch the same status lines conflict, so merge `main` into the branch before it is merged. Use Bash only to inspect, such as `git diff`.

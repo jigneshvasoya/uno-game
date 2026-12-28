@@ -115,7 +115,10 @@ export function whyNot(view: View, card: Card): string {
     case "drawn":
       return "You can play only the card you drew, or keep it.";
     case "challenge":
-      return "Draw 4 cards or challenge. Only a Wild can cancel a Wild Draw 4.";
+      // The house rule can be off for this game (REQ-013-AC8).
+      return view.you?.playable?.includes("wild")
+        ? "Draw 4 cards or challenge. Only a Wild can cancel a Wild Draw 4."
+        : "Answer the Wild Draw 4 first.";
     case "color":
       return "Choose the color first.";
   }

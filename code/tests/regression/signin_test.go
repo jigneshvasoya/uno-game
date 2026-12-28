@@ -14,29 +14,32 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
-
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
 	"github.com/jigneshvasoya/uno-game/code/internal/game"
+	"github.com/jigneshvasoya/uno-game/code/internal/password"
 	"github.com/jigneshvasoya/uno-game/code/internal/server"
 	"github.com/jigneshvasoya/uno-game/code/internal/store"
 	"github.com/jigneshvasoya/uno-game/code/internal/table"
 )
 
-const rightPin = "135790"
+const (
+	rightPassword = "harbor mint 42"
+	wrongPassword = "harbor mint 43"
+)
 
 // signInStore has only what signing in needs. Calling anything else panics.
 type signInStore struct {
 	server.Store
-	pinHash string
+	hash string
 }
 
 // PlayerByName takes a moment, as a database does, so that sign-ins overlap.
 func (s signInStore) PlayerByName(_ context.Context, name string) (store.Player, error) {
 	time.Sleep(5 * time.Millisecond)
-	return store.Player{ID: 1, Name: name, PinHash: s.pinHash}, nil
+	return store.Player{ID: 1, Name: name, PasswordHash: s.hash, SecretKind: store.SecretPassword, State: store.StateAccepted}, nil
 }
 
-func (signInStore) CreateSession(context.Context, string, int64, time.Time) error { return nil }
+func (signInStore) CreateSession(context.Context, string, store.Player, time.Time) error { return nil }
 
 // emptyTable has no saved game.
 type emptyTable struct{ table.Store }
@@ -47,10 +50,15 @@ func (emptyTable) LoadCurrent(context.Context) (int64, []byte, bool, error) {
 
 func (emptyTable) LastGameID(context.Context) (int64, error) { return 0, nil }
 
-// newServer returns a server on which every name has the PIN rightPin.
+// noFlags has no changed feature flags.
+type noFlags struct{ feature.Store }
+
+func (noFlags) FeatureFlags(context.Context) (map[string]feature.Change, error) { return nil, nil }
+
+// newServer returns a server on which every name has rightPassword.
 func newServer(t *testing.T, trustedProxies ...string) http.Handler {
 	t.Helper()
-	hash, err := bcrypt.GenerateFromPassword([]byte(rightPin), bcrypt.MinCost)
+	hash, err := password.Hash(context.Background(), rightPassword)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +66,11 @@ func newServer(t *testing.T, trustedProxies ...string) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := server.New(server.Options{Store: signInStore{pinHash: string(hash)}, Table: tb, TrustedProxies: trustedProxies})
+	flags, err := feature.Load(context.Background(), noFlags{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := server.New(server.Options{Store: signInStore{hash: hash}, Table: tb, Features: flags, TrustedProxies: trustedProxies})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,8 +78,8 @@ func newServer(t *testing.T, trustedProxies ...string) http.Handler {
 }
 
 // signIn sends one sign-in through the proxy at 10.0.0.1 for client.
-func signIn(h http.Handler, client, name, pin string) int {
-	req := httptest.NewRequest(http.MethodPost, "/api/session", strings.NewReader(`{"name":"`+name+`","pin":"`+pin+`"}`))
+func signIn(h http.Handler, client, name, pw string) int {
+	req := httptest.NewRequest(http.MethodPost, "/api/session", strings.NewReader(`{"name":"`+name+`","password":"`+pw+`"}`))
 	req.RemoteAddr = "10.0.0.1:50000"
 	req.Header.Set("X-Forwarded-For", client)
 	rec := httptest.NewRecorder()
@@ -76,8 +88,8 @@ func signIn(h http.Handler, client, name, pin string) int {
 }
 
 // SEC-001 (REQ-004-AC3): sign-ins sent at the same moment were all checked,
-// because the lock was read before the PIN check and counted after it.
-func TestParallelSignInsCannotPassThePinLock(t *testing.T) {
+// because the lock was read before the password check and counted after it.
+func TestParallelSignInsCannotPassTheLock(t *testing.T) {
 	h := newServer(t)
 	const tries = 200
 	codes := make([]int, tries)
@@ -88,7 +100,7 @@ func TestParallelSignInsCannotPassThePinLock(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			codes[i] = signIn(h, "203.0.113.1", "Maya", "000000")
+			codes[i] = signIn(h, "203.0.113.1", "Maya", wrongPassword)
 		}()
 	}
 	close(start)
@@ -101,16 +113,16 @@ func TestParallelSignInsCannotPassThePinLock(t *testing.T) {
 		}
 	}
 	if checked != 5 {
-		t.Errorf("%d of %d wrong PINs were checked, want 5", checked, tries)
+		t.Errorf("%d of %d wrong passwords were checked, want 5", checked, tries)
 	}
-	if c := signIn(h, "203.0.113.1", "Maya", rightPin); c != http.StatusTooManyRequests {
-		t.Errorf("right PIN on a locked name = %d, want 429", c)
+	if c := signIn(h, "203.0.113.1", "Maya", rightPassword); c != http.StatusTooManyRequests {
+		t.Errorf("right password on a locked name = %d, want 429", c)
 	}
 }
 
 // SEC-002: the Compose stack did not pass on which proxy to trust, so 20 wrong
-// PINs from one player stopped everyone behind the proxy from signing in.
-func TestWrongPinsBehindProxyBlockOnlyTheirAddress(t *testing.T) {
+// passwords from one player stopped everyone behind the proxy from signing in.
+func TestWrongPasswordsBehindProxyBlockOnlyTheirAddress(t *testing.T) {
 	compose := readCompose(t)
 	trusted := regexp.MustCompile(`TRUSTED_PROXIES: ([\d.]+)\n`).FindStringSubmatch(compose)
 	proxy := regexp.MustCompile(`(?s)\n  proxy:\n.*?ipv4_address: ([\d.]+)\n`).FindStringSubmatch(compose)
@@ -119,19 +131,19 @@ func TestWrongPinsBehindProxyBlockOnlyTheirAddress(t *testing.T) {
 	}
 	h := newServer(t, "10.0.0.1")
 	for i := range 20 {
-		if c := signIn(h, "203.0.113.1", "Guess"+string(rune('a'+i)), "000000"); c != http.StatusUnauthorized {
-			t.Fatalf("wrong PIN %d = %d, want 401", i+1, c)
+		if c := signIn(h, "203.0.113.1", "Guess"+string(rune('a'+i)), wrongPassword); c != http.StatusUnauthorized {
+			t.Fatalf("wrong password %d = %d, want 401", i+1, c)
 		}
 	}
-	if c := signIn(h, "203.0.113.1", "Maya", rightPin); c != http.StatusTooManyRequests {
-		t.Errorf("address with 20 wrong PINs = %d, want 429", c)
+	if c := signIn(h, "203.0.113.1", "Maya", rightPassword); c != http.StatusTooManyRequests {
+		t.Errorf("address with 20 wrong passwords = %d, want 429", c)
 	}
-	if c := signIn(h, "203.0.113.2", "Maya", rightPin); c != http.StatusOK {
+	if c := signIn(h, "203.0.113.2", "Maya", rightPassword); c != http.StatusOK {
 		t.Errorf("another address = %d, want 200", c)
 	}
 }
 
-// SEC-004: the stack published plain HTTP on every network interface, so PINs
+// SEC-004: the stack published plain HTTP on every network interface, so passwords
 // and session cookies could be read on the network.
 func TestStackIsPublishedOnThisComputerOnly(t *testing.T) {
 	compose := readCompose(t)

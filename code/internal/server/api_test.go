@@ -14,77 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
 	"github.com/jigneshvasoya/uno-game/code/internal/game"
 	"github.com/jigneshvasoya/uno-game/code/internal/store"
 	"github.com/jigneshvasoya/uno-game/code/internal/table"
 )
-
-// fakeStore keeps players, sessions and the current game in memory. History
-// queries return what FinishGame recorded, without ranking logic, which
-// internal/store tests against PostgreSQL.
-type fakeStore struct {
-	mu       sync.Mutex
-	players  []store.Player
-	sessions map[string]int64
-	current  []byte
-	version  int64
-	finished int64
-	themes   map[int64]string
-}
-
-func newFakeStore() *fakeStore {
-	return &fakeStore{sessions: map[string]int64{}, themes: map[int64]string{}}
-}
-
-func (f *fakeStore) Ping(context.Context) error { return nil }
-
-func (f *fakeStore) CreatePlayer(_ context.Context, name, hash string) (store.Player, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, p := range f.players {
-		if strings.EqualFold(p.Name, name) {
-			return store.Player{}, store.ErrNameTaken
-		}
-	}
-	p := store.Player{ID: int64(len(f.players) + 1), Name: name, PinHash: hash}
-	f.players = append(f.players, p)
-	return p, nil
-}
-
-func (f *fakeStore) PlayerByName(_ context.Context, name string) (store.Player, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, p := range f.players {
-		if strings.EqualFold(p.Name, name) {
-			return p, nil
-		}
-	}
-	return store.Player{}, store.ErrNotFound
-}
-
-func (f *fakeStore) CreateSession(_ context.Context, hash string, id int64, _ time.Time) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.sessions[hash] = id
-	return nil
-}
-
-func (f *fakeStore) SessionPlayer(_ context.Context, hash string, _ time.Time) (store.Player, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	id, ok := f.sessions[hash]
-	if !ok {
-		return store.Player{}, store.ErrNotFound
-	}
-	return f.players[id-1], nil
-}
-
-func (f *fakeStore) DeleteSession(_ context.Context, hash string, _ time.Time) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	delete(f.sessions, hash)
-	return nil
-}
 
 func (f *fakeStore) Games(context.Context, int64, int) ([]store.GameSummary, bool, error) {
 	return []store.GameSummary{}, false, nil
@@ -136,6 +70,9 @@ func (f *fakeStore) FinishGame(context.Context, store.FinishedGame) (int64, erro
 func (f *fakeStore) LastGameID(context.Context) (int64, error) { return f.finished, nil }
 
 func (f *fakeStore) PlayerTheme(_ context.Context, id int64) (string, error) {
+	if f.onTheme != nil {
+		f.onTheme()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if t, ok := f.themes[id]; ok {
@@ -151,29 +88,59 @@ func (f *fakeStore) SetPlayerTheme(_ context.Context, id int64, t string) error 
 	return nil
 }
 
-// newGameServer starts a server with a fake store and a real table.
-func newGameServer(t *testing.T) *httptest.Server {
+// testServer is a server with a fake store and a real table.
+type testServer struct {
+	*httptest.Server
+	store    *fakeStore
+	table    *table.Table
+	features *feature.Flags
+	clock    *testClock // the server's, not the table's
+}
+
+type testClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *testClock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.now }
+
+func (c *testClock) advance(d time.Duration) { c.mu.Lock(); defer c.mu.Unlock(); c.now = c.now.Add(d) }
+
+func newGameServer(t *testing.T) *testServer { return newTestServer(t, 20*time.Millisecond) }
+
+func newTestServer(t *testing.T, keepAlive time.Duration) *testServer {
 	t.Helper()
-	st := newFakeStore()
-	tb, err := table.New(context.Background(), st, table.RealClock{}, rand.New(rand.NewPCG(5, 6)), game.DefaultSettings())
-	if err != nil {
+	s := &testServer{store: newFakeStore(), clock: &testClock{now: time.Now()}}
+	var err error
+	if s.table, err = table.New(context.Background(), s.store, table.RealClock{}, rand.New(rand.NewPCG(5, 6)), game.DefaultSettings()); err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(newHandler(t, Options{Store: st, Table: tb, KeepAlive: 20 * time.Millisecond}))
-	t.Cleanup(ts.Close)
-	return ts
+	if s.features, err = feature.Load(context.Background(), s.store); err != nil {
+		t.Fatal(err)
+	}
+	s.Server = httptest.NewServer(newHandler(t, Options{Store: s.store, Table: s.table, Features: s.features,
+		KeepAlive: keepAlive, Now: s.clock.Now}))
+	t.Cleanup(s.Close)
+	return s
 }
 
 // browser is one player's browser, with its own cookies.
 type browser struct {
-	t    *testing.T
-	base string
-	c    *http.Client
+	t  *testing.T
+	ts *testServer
+	c  *http.Client
 }
 
-func newBrowser(t *testing.T, ts *httptest.Server) *browser {
+func newBrowser(t *testing.T, ts *testServer) *browser {
 	jar, _ := cookiejar.New(nil)
-	return &browser{t: t, base: ts.URL, c: &http.Client{Jar: jar}}
+	return &browser{t: t, ts: ts, c: &http.Client{Jar: jar}}
+}
+
+// play signs up a player and has an admin accept them.
+func (b *browser) play(name string) {
+	b.t.Helper()
+	b.want(201, "POST", "/api/players", login(name))
+	b.ts.store.set(name, func(p *store.Player) { p.State = store.StateAccepted })
 }
 
 // call sends a request and returns the status and the decoded body.
@@ -184,7 +151,7 @@ func (b *browser) call(method, path string, body any) (int, map[string]any) {
 		data, _ := json.Marshal(body)
 		r = strings.NewReader(string(data))
 	}
-	req, _ := http.NewRequest(method, b.base+path, r)
+	req, _ := http.NewRequest(method, b.ts.URL+path, r)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := b.c.Do(req)
 	if err != nil {
@@ -205,11 +172,36 @@ func (b *browser) want(status int, method, path string, body any) map[string]any
 	return out
 }
 
+// event is one server-sent event.
+type event struct {
+	name string
+	data map[string]any // nil for null
+}
+
 // stream opens the event stream and returns a function that waits for the
 // next view.
 func (b *browser) stream(ctx context.Context) func() map[string]any {
 	b.t.Helper()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, b.base+"/api/events", nil)
+	next := b.events(ctx)
+	return func() map[string]any {
+		b.t.Helper()
+		for {
+			e, ok := next()
+			if !ok {
+				b.t.Fatal("the stream ended")
+			}
+			if e.name == "view" {
+				return e.data
+			}
+		}
+	}
+}
+
+// events opens the event stream and returns a function that waits for the
+// next event, with ok false when the server ended the stream.
+func (b *browser) events(ctx context.Context) func() (event, bool) {
+	b.t.Helper()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, b.ts.URL+"/api/events", nil)
 	resp, err := b.c.Do(req)
 	if err != nil {
 		b.t.Fatal(err)
@@ -217,53 +209,62 @@ func (b *browser) stream(ctx context.Context) func() map[string]any {
 	if ct := resp.Header.Get("Content-Type"); ct != "text/event-stream" {
 		b.t.Fatalf("Content-Type = %q", ct)
 	}
-	views := make(chan map[string]any, 100)
+	events := make(chan event, 100)
 	go func() {
 		defer resp.Body.Close()
+		defer close(events)
 		sc := bufio.NewScanner(resp.Body)
 		sc.Buffer(make([]byte, 64<<10), 1<<20)
+		var e event
 		for sc.Scan() {
+			if name, ok := strings.CutPrefix(sc.Text(), "event: "); ok {
+				e.name = name
+			}
 			if data, ok := strings.CutPrefix(sc.Text(), "data: "); ok {
-				var v map[string]any
-				if json.Unmarshal([]byte(data), &v) == nil {
-					views <- v
+				e.data = nil
+				if json.Unmarshal([]byte(data), &e.data) == nil {
+					events <- e
 				}
 			}
 		}
-		close(views)
 	}()
-	return func() map[string]any {
+	return func() (event, bool) {
+		b.t.Helper()
 		select {
-		case v := <-views:
-			return v
+		case e, ok := <-events:
+			return e, ok
 		case <-time.After(3 * time.Second):
-			b.t.Fatal("no view within 3 seconds")
-			return nil
+			b.t.Fatal("no event within 3 seconds")
+			return event{}, false
 		}
 	}
 }
 
-func pin(n string) map[string]string { return map[string]string{"name": n, "pin": "123456"} }
+const testPassword = "harbor mint 42"
+
+func login(n string) map[string]string {
+	return map[string]string{"name": n, "password": testPassword}
+}
 
 // REQ-004-AC5: a new name is never created by signing in.
 func TestSignInAndCreate(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	b.want(401, "GET", "/api/session", nil)
-	if out := b.want(404, "POST", "/api/session", pin("Maya")); out["error"] != "unknown_name" {
+	if out := b.want(404, "POST", "/api/session", login("Maya")); out["error"] != "unknown_name" {
 		t.Fatalf("body %v", out)
 	}
-	b.want(201, "POST", "/api/players", pin("Maya"))
+	b.play("Maya")
 	if out := b.want(200, "GET", "/api/session", nil); out["name"] != "Maya" {
 		t.Fatalf("session %v", out)
 	}
 	// REQ-004 decisions: names ignore case.
-	b.want(409, "POST", "/api/players", pin("maya"))
+	b.want(409, "POST", "/api/players", login("maya"))
 	b.want(204, "DELETE", "/api/session", nil)
 	b.want(401, "GET", "/api/session", nil)
-	// REQ-004-AC4: another device signs in with the same name and PIN.
+	// REQ-004-AC4: another device signs in with the same name and password.
 	other := newBrowser(t, ts)
-	if out := other.want(200, "POST", "/api/session", pin("MAYA")); out["name"] != "Maya" {
+	if out := other.want(200, "POST", "/api/session", login("MAYA")); out["name"] != "Maya" {
 		t.Fatalf("sign in %v", out)
 	}
 }
@@ -272,33 +273,35 @@ func TestInputChecks(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	for _, tc := range []struct {
-		name, pin, code string
+		name, password, code string
 	}{
-		{"", "123456", "invalid_name"},
-		{strings.Repeat("a", 21), "123456", "invalid_name"},
-		{"<b>x</b>", "123456", "invalid_name"},
-		{"Maya", "12345", "invalid_pin"},
-		{"Maya", "12345a", "invalid_pin"},
+		{"", testPassword, "invalid_name"},
+		{strings.Repeat("a", 21), testPassword, "invalid_name"},
+		{"<b>x</b>", testPassword, "invalid_name"},
+		// REQ-004-AC7, AC11: the password rules apply at sign-up.
+		{"Maya", "7 chars", "weak_password"},
+		{"Maya Long", "mAYA lONG", "weak_password"},
+		{"Maya", "Password123", "weak_password"},
 	} {
-		if out := b.want(400, "POST", "/api/players", map[string]string{"name": tc.name, "pin": tc.pin}); out["error"] != tc.code {
-			t.Errorf("%q/%q: %v, want %s", tc.name, tc.pin, out, tc.code)
+		if out := b.want(400, "POST", "/api/players", map[string]string{"name": tc.name, "password": tc.password}); out["error"] != tc.code {
+			t.Errorf("%q/%q: %v, want %s", tc.name, tc.password, out, tc.code)
 		}
 	}
 }
 
 // REQ-004-AC2, AC3
-func TestWrongPinLocksName(t *testing.T) {
+func TestWrongPasswordLocksName(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
-	b.want(201, "POST", "/api/players", pin("Maya"))
-	wrong := map[string]string{"name": "Maya", "pin": "000000"}
+	b.play("Maya")
+	wrong := map[string]string{"name": "Maya", "password": "wrong one"}
 	for i := 0; i < lockAfter; i++ {
-		if out := b.want(401, "POST", "/api/session", wrong); out["error"] != "wrong_pin" {
+		if out := b.want(401, "POST", "/api/session", wrong); out["error"] != "wrong_password" {
 			t.Fatalf("attempt %d: %v", i+1, out)
 		}
 	}
-	if out := b.want(429, "POST", "/api/session", pin("Maya")); out["error"] != "too_many_attempts" {
-		t.Fatalf("right PIN while locked: %v", out)
+	if out := b.want(429, "POST", "/api/session", login("Maya")); out["error"] != "too_many_attempts" {
+		t.Fatalf("right password while locked: %v", out)
 	}
 }
 
@@ -309,7 +312,7 @@ func TestLimiterExpires(t *testing.T) {
 		l.begin("Maya", "1.2.3.4").wrong()
 	}
 	if l.begin("maya", "5.6.7.8") != nil {
-		t.Fatal("name not locked after 5 wrong PINs")
+		t.Fatal("name not locked after 5 wrong passwords")
 	}
 	now = now.Add(lockFor)
 	if l.begin("Maya", "1.2.3.4") == nil {
@@ -317,7 +320,7 @@ func TestLimiterExpires(t *testing.T) {
 	}
 }
 
-// Sign-ins that were not wrong PINs must not use up tries or memory.
+// Sign-ins that were not wrong passwords must not use up tries or memory.
 func TestLimiterTakesBackTries(t *testing.T) {
 	l := newLimiter(time.Now)
 	for range addressLimit + 1 {
@@ -333,14 +336,14 @@ func TestLimiterTakesBackTries(t *testing.T) {
 	l.begin("Maya", "1.2.3.4").right()
 	for range lockAfter {
 		if l.begin("Maya", "1.2.3.4") == nil {
-			t.Fatal("a right PIN did not reset the name's wrong tries")
+			t.Fatal("a right password did not reset the name's wrong tries")
 		}
 	}
 }
 
 func TestOriginChecked(t *testing.T) {
 	ts := newGameServer(t)
-	req, _ := http.NewRequest("POST", ts.URL+"/api/players", strings.NewReader(`{"name":"Maya","pin":"123456"}`))
+	req, _ := http.NewRequest("POST", ts.URL+"/api/players", strings.NewReader(`{"name":"Maya","password":"harbor mint 42"}`))
 	req.Header.Set("Origin", "https://evil.example")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -367,8 +370,8 @@ func TestTwoPlayersOverHTTP(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	maya, arjun, visitor := newBrowser(t, ts), newBrowser(t, ts), newBrowser(t, ts)
-	maya.want(201, "POST", "/api/players", pin("Maya"))
-	arjun.want(201, "POST", "/api/players", pin("Arjun"))
+	maya.play("Maya")
+	arjun.play("Arjun")
 	nextMaya := maya.stream(ctx)
 	nextVisitor := visitor.stream(ctx)
 	nextMaya()
@@ -439,8 +442,8 @@ func TestThemeOverHTTP(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	maya, arjun, visitor := newBrowser(t, ts), newBrowser(t, ts), newBrowser(t, ts)
-	maya.want(201, "POST", "/api/players", pin("Maya"))
-	arjun.want(201, "POST", "/api/players", pin("Arjun"))
+	maya.play("Maya")
+	arjun.play("Arjun")
 	nextMaya := maya.stream(ctx)
 	nextMaya()
 	nextArjun := arjun.stream(ctx)

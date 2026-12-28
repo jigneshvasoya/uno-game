@@ -89,6 +89,9 @@ func (s *State) startTurn(p int, phases ...Phase) error {
 	case PhaseDrawn:
 		return illegal("play the card you drew, or pass")
 	case PhaseChallenge:
+		if s.Settings.NoWildCancel {
+			return illegal("challenge or accept the Wild Draw 4 first")
+		}
 		return illegal("challenge, accept or cancel the Wild Draw 4 first")
 	case PhaseColor:
 		return illegal("choose the color first")
@@ -111,6 +114,9 @@ func (s *State) play(a Action, rnd Rand) error {
 	c := a.Card
 	if !c.Valid() {
 		return fmt.Errorf("%w: unknown card %q", ErrInvalidAction, c)
+	}
+	if s.Phase == PhaseChallenge && s.Settings.NoWildCancel {
+		return illegal("challenge or accept the Wild Draw 4 first") // REQ-013-AC8
 	}
 	if s.Phase == PhaseChallenge && c != Wild {
 		return illegal("only a Wild can cancel a Wild Draw 4; otherwise challenge or accept it")
@@ -169,7 +175,7 @@ func (s *State) play(a Action, rnd Rand) error {
 			s.drawCards(nxt, 2, rnd)
 		case ValueWildDrawFour:
 			// REQ-009-AC31: a next player holding a Wild may cancel it.
-			if slices.Contains(s.Players[nxt].Hand, Wild) {
+			if !s.Settings.NoWildCancel && slices.Contains(s.Players[nxt].Hand, Wild) {
 				s.Pending = &PendingDrawFour{Player: a.Player, PreviousColor: previous, LastCard: true}
 				s.Catchable = NoPlayer
 				s.endTurn(a.Player, 1)

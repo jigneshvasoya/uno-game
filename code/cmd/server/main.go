@@ -11,6 +11,9 @@
 // With -healthcheck, the program does not serve: it requests /healthz from
 // the server on localhost:PORT and exits 0 on 200, 1 otherwise. Container
 // images without curl use it as their health check.
+//
+// "admin set NAME", "admin remove NAME" and "admin list" manage the admins
+// in the database and exit (DES-006, Making an admin).
 package main
 
 import (
@@ -26,6 +29,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
 	"github.com/jigneshvasoya/uno-game/code/internal/game"
 	"github.com/jigneshvasoya/uno-game/code/internal/server"
 	"github.com/jigneshvasoya/uno-game/code/internal/store"
@@ -36,6 +40,17 @@ import (
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "check the running server's /healthz and exit")
 	flag.Parse()
+
+	if args := flag.Args(); len(args) > 0 {
+		if args[0] != "admin" {
+			log.Fatalf("unknown command %q\n%s", args[0], adminUsage)
+		}
+		if err := runAdmin(context.Background(), args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -85,7 +100,11 @@ func run(port string) error {
 	if err != nil {
 		return err
 	}
-	opts := server.Options{DB: db, Store: db, Table: tb, Client: web.Dist(), TrustedProxies: splitList(os.Getenv("TRUSTED_PROXIES"))}
+	flags, err := feature.Load(ctx, db)
+	if err != nil {
+		return err
+	}
+	opts := server.Options{DB: db, Store: db, Table: tb, Features: flags, Client: web.Dist(), TrustedProxies: splitList(os.Getenv("TRUSTED_PROXIES"))}
 	if opts.Client == nil {
 		log.Print("web client not embedded: serving a placeholder page")
 	}

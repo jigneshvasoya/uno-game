@@ -1,7 +1,11 @@
 // Package uat checks acceptance criteria through the HTTP API with several
 // players, against a running server named by BASE_URL (DES-003, Testing).
 // The tests play on the site's one table, so they skip unless it is empty,
-// and end their game before finishing.
+// and end their game before finishing. They sign up new players, whom an
+// admin accepts, so they also need ADMIN_NAME and ADMIN_PASSWORD.
+//
+// Run them against a throwaway stack only: they leave accounts behind and
+// switch features off and on.
 package uat
 
 import (
@@ -24,7 +28,18 @@ type player struct {
 	name  string
 	c     *http.Client
 	views chan map[string]any
+	// accounts and features hold the stream's other events. The stream is
+	// closed when done is.
+	accounts, features chan map[string]any
+	done               chan struct{}
 }
+
+const (
+	password      = "harbor mint 42"
+	wrongPassword = "harbor mint 43"
+)
+
+func login(name, pw string) map[string]string { return map[string]string{"name": name, "password": pw} }
 
 func baseURL(t *testing.T) string {
 	t.Helper()
@@ -87,15 +102,24 @@ func (p *player) open(ctx context.Context) {
 		p.t.Fatal(err)
 	}
 	p.views = make(chan map[string]any, 200)
+	p.accounts, p.features = make(chan map[string]any, 10), make(chan map[string]any, 10)
+	p.done = make(chan struct{})
+	byName := map[string]chan map[string]any{"view": p.views, "account": p.accounts, "features": p.features}
+	done := p.done
 	go func() {
 		defer resp.Body.Close()
+		defer close(done)
+		event := ""
 		sc := bufio.NewScanner(resp.Body)
 		sc.Buffer(make([]byte, 64<<10), 1<<20)
 		for sc.Scan() {
+			if name, ok := strings.CutPrefix(sc.Text(), "event: "); ok {
+				event = name
+			}
 			if data, ok := strings.CutPrefix(sc.Text(), "data: "); ok {
 				var v map[string]any
 				if json.Unmarshal([]byte(data), &v) == nil {
-					p.views <- v
+					byName[event] <- v
 				}
 			}
 		}
@@ -121,18 +145,65 @@ func (p *player) until(what string, ok func(v map[string]any) bool) map[string]a
 
 func count(v map[string]any) int { return len(v["players"].([]any)) }
 
-// signUp creates a player with a unique name and opens their stream.
-func signUp(t *testing.T, ctx context.Context, base, name string) *player {
+// next waits for the next value on one of the stream's channels.
+func (p *player) next(what string, c chan map[string]any) map[string]any {
+	p.t.Helper()
+	select {
+	case v := <-c:
+		return v
+	case <-time.After(5 * time.Second):
+		p.t.Fatalf("%s never got %s", p.name, what)
+		return nil
+	}
+}
+
+// ended waits for the server to end the stream.
+func (p *player) ended() {
+	p.t.Helper()
+	select {
+	case <-p.done:
+	case <-time.After(5 * time.Second):
+		p.t.Fatalf("%s: the stream was not ended", p.name)
+	}
+}
+
+// newAdmin signs in the admin that the environment names, and opens the
+// admin area. It skips the test without one.
+func newAdmin(t *testing.T, base string) *player {
 	t.Helper()
-	p := newPlayer(t, base, fmt.Sprintf("%s%d", name, time.Now().UnixNano()%1_000_000))
-	p.wantCode(404, "unknown_name", "POST", "/api/session", map[string]string{"name": p.name, "pin": "246810"}) // REQ-004-AC5
-	p.want(201, "POST", "/api/players", map[string]string{"name": p.name, "pin": "246810"})
+	name, pw := os.Getenv("ADMIN_NAME"), os.Getenv("ADMIN_PASSWORD")
+	if name == "" || pw == "" {
+		t.Skip("ADMIN_NAME and ADMIN_PASSWORD not set")
+	}
+	p := newPlayer(t, base, name)
+	p.want(200, "POST", "/api/session", login(name, pw))
+	p.want(204, "POST", "/api/admin/session", map[string]string{"password": pw})
+	return p
+}
+
+// user returns the path of an admin's action on another player.
+func (p *player) user(action string) string {
+	p.t.Helper()
+	return fmt.Sprintf("/api/admin/users/%.0f/%s", p.want(200, "GET", "/api/session", nil)["id"], action)
+}
+
+func unique(name string) string { return fmt.Sprintf("%s%d", name, time.Now().UnixNano()%1_000_000) }
+
+// signUp creates a player with a unique name, whom admin accepts, and opens
+// their stream.
+func signUp(t *testing.T, ctx context.Context, admin *player, name string) *player {
+	t.Helper()
+	p := newPlayer(t, admin.base, unique(name))
+	p.wantCode(404, "unknown_name", "POST", "/api/session", login(p.name, password)) // REQ-004-AC5
+	p.want(201, "POST", "/api/players", login(p.name, password))
+	admin.want(204, "POST", p.user("accept"), nil)
 	p.open(ctx)
 	return p
 }
 
 func TestGameAcceptance(t *testing.T) {
 	base := baseURL(t)
+	admin := newAdmin(t, base)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -143,14 +214,14 @@ func TestGameAcceptance(t *testing.T) {
 		t.Skip("the table is in use; UAT needs an empty table")
 	}
 
-	maya := signUp(t, ctx, base, "Maya")
-	arjun := signUp(t, ctx, base, "Arjun")
-	sofia := signUp(t, ctx, base, "Sofia")
-	late := signUp(t, ctx, base, "Late")
+	maya := signUp(t, ctx, admin, "Maya")
+	arjun := signUp(t, ctx, admin, "Arjun")
+	sofia := signUp(t, ctx, admin, "Sofia")
+	late := signUp(t, ctx, admin, "Late")
 
-	// REQ-004-AC2: a wrong PIN is refused.
+	// REQ-004-AC2: a wrong password is refused.
 	other := newPlayer(t, base, maya.name)
-	other.wantCode(401, "wrong_pin", "POST", "/api/session", map[string]string{"name": maya.name, "pin": "999999"})
+	other.wantCode(401, "wrong_password", "POST", "/api/session", login(maya.name, wrongPassword))
 
 	// REQ-001-AC1, AC2: players join and see each other without refreshing.
 	maya.want(204, "POST", "/api/game/join", nil)

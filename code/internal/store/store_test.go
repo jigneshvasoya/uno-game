@@ -57,7 +57,7 @@ func TestOpenMigratesAndIsRepeatable(t *testing.T) {
 		if want, _ := loadMigrations(); n != len(want) {
 			t.Errorf("open %d: %d migrations recorded, want %d", i+1, n, len(want))
 		}
-		for _, table := range []string{"players", "sessions", "games", "results", "current_game"} {
+		for _, table := range []string{"players", "sessions", "games", "results", "current_game", "feature_flags", "admin_activity"} {
 			var ok bool
 			if err := s.pool.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&ok); err != nil || !ok {
 				t.Errorf("table %s missing (err %v)", table, err)
@@ -75,10 +75,10 @@ func TestPlayerNamesAreUniqueIgnoringCase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
-	if _, err := tx.Exec(ctx, `INSERT INTO players (name, pin_hash) VALUES ('Maya', 'x')`); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO players (name, password_hash) VALUES ('Maya', 'x')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO players (name, pin_hash) VALUES ('maya', 'x')`); err == nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO players (name, password_hash) VALUES ('maya', 'x')`); err == nil {
 		t.Error("second player named maya was accepted, want unique violation")
 	}
 }

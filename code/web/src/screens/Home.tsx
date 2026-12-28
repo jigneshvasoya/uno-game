@@ -4,8 +4,8 @@ import { api, ApiError } from "../api";
 import { Dialog } from "../components/Dialog";
 import { messageFor, text } from "../messages";
 import { Link, useRouter } from "../router";
-import type { Player, RankedPlayer, View } from "../types";
-import type { Session } from "../useSession";
+import type { Account, Features, RankedPlayer, View } from "../types";
+import { canPlay, type Session } from "../useSession";
 
 /** The line and button under the heading, by the state of the game (DES-002, Home). */
 export function homeStatus(view: View | null, seated: boolean): { line: string; button: string } {
@@ -18,10 +18,20 @@ export function homeStatus(view: View | null, seated: boolean): { line: string; 
   return { line: "A game is in progress. You can join the next one.", button: "Sign in" };
 }
 
-export function Home({ session, view, notice }: { session: Session; view: View | null; notice: string | null }) {
+export function Home({
+  session,
+  features,
+  view,
+  notice,
+}: {
+  session: Session;
+  features: Features;
+  view: View | null;
+  notice: string | null;
+}) {
   const { navigate } = useRouter();
   const [name, setName] = useState("");
-  const [pin, setPin] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmCreate, setConfirmCreate] = useState(false);
@@ -30,24 +40,32 @@ export function Home({ session, view, notice }: { session: Session; view: View |
   // next view is taken back to the table (REQ-001-AC4).
   const [entered, setEntered] = useState(false);
 
+  const signUps = features["sign-ups"];
+  const history = features["public-history"] || session.canPlay; // REQ-013-AC10
   useEffect(() => {
+    if (!history) return;
     api
       .ranking()
       .then((r) => setRanking(r.players))
       .catch(() => setRanking([]));
-  }, [view?.lastGame]);
+  }, [view?.lastGame, history]);
 
   const seated = !!view?.you;
   const status = homeStatus(view, seated);
-  const me = session.player;
+  const me = session.account;
 
   // After signing in: join if the game is waiting, then go to the table.
   useEffect(() => {
     if (entered && seated) navigate("/play");
   }, [entered, seated, navigate]);
 
-  const enter = async (p: Player | null) => {
-    if (p) session.setPlayer(p);
+  const enter = async (a: Account | null) => {
+    if (a) {
+      session.signedIn(a, password);
+      setPassword("");
+      // Others see Waiting for an admin or Choose a password instead.
+      if (!canPlay(a)) return;
+    }
     setEntered(true);
     if (seated) {
       navigate("/play");
@@ -79,10 +97,11 @@ export function Home({ session, view, notice }: { session: Session; view: View |
     }
     run(async () => {
       try {
-        await enter(await api.signIn(name.trim(), pin));
+        await enter(await api.signIn(name.trim(), password));
       } catch (err) {
         if (err instanceof ApiError && err.code === "unknown_name") {
-          setConfirmCreate(true);
+          if (signUps) setConfirmCreate(true);
+          else setError(`Nobody is called ${name.trim()}. ${text.signUpsClosed}`);
           return;
         }
         throw err;
@@ -92,7 +111,7 @@ export function Home({ session, view, notice }: { session: Session; view: View |
 
   const create = () => {
     setConfirmCreate(false);
-    run(async () => enter(await api.createPlayer(name.trim(), pin)));
+    run(async () => enter(await api.createPlayer(name.trim(), password)));
   };
 
   const showButton = me ? seated || !view || view.state === "waiting" : true;
@@ -108,12 +127,18 @@ export function Home({ session, view, notice }: { session: Session; view: View |
         )}
         <p>{status.line}</p>
         {me ? (
-          <p>
-            Signed in as <b>{me.name}</b>.{" "}
-            <button type="button" className="link" onClick={() => run(session.signOut)} disabled={busy || seated}>
-              Sign out
-            </button>
-          </p>
+          <div>
+            <p>
+              Signed in as <b>{me.name}</b>.
+            </p>
+            <p className="row links">
+              <button type="button" className="link" onClick={() => run(session.signOut)} disabled={busy || seated}>
+                Sign out
+              </button>
+              <Link to="/password">Change password</Link>
+              {me.admin && <Link to="/admin">Admin area</Link>}
+            </p>
+          </div>
         ) : (
           <>
             <div>
@@ -128,23 +153,20 @@ export function Home({ session, view, notice }: { session: Session; view: View |
               />
             </div>
             <div>
-              <label htmlFor="pin">6-digit PIN</label>
+              <label htmlFor="password">Password</label>
               <input
-                id="pin"
+                id="password"
                 type="password"
-                inputMode="numeric"
                 autoComplete="current-password"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
           </>
         )}
         {showButton && (
-          <button className="main" type="submit" disabled={busy || (!me && (!name.trim() || pin.length !== 6))}>
+          <button className="main" type="submit" disabled={busy || (!me && (!name.trim() || !password))}>
             {me && status.button === "Sign in" ? "Join the game" : status.button}
           </button>
         )}
@@ -155,14 +177,22 @@ export function Home({ session, view, notice }: { session: Session; view: View |
         )}
         {!me && (
           <small>
-            New here? Choose any name and PIN, and remember them for next time. Your name and results can be seen by
-            anyone who visits this site. {text.forgotPin}
+            {signUps
+              ? "New here? Choose any name and a password of at least 8 characters. An admin accepts new players before they can play."
+              : text.signUpsClosed}{" "}
+            Your name and results can be seen by{" "}
+            {features["public-history"] ? "anyone who visits this site" : "the players of this site"}.
+            <br />
+            <br />
+            Still have a PIN? Enter it as your password once, then choose a password. {text.forgotPassword}
           </small>
         )}
       </form>
       <div className="side">
         <h2>Ranking</h2>
-        {ranking === null ? (
+        {!history ? (
+          <p>Sign in to see the ranking and past games.</p>
+        ) : ranking === null ? (
           <p>Loading...</p>
         ) : ranking.length === 0 ? (
           <p>Nobody has finished a game yet.</p>
@@ -190,7 +220,7 @@ export function Home({ session, view, notice }: { session: Session; view: View |
             </tbody>
           </table>
         )}
-        <Link to="/games">See all past games</Link>
+        {history && <Link to="/games">See all past games</Link>}
       </div>
       {confirmCreate && (
         <Dialog label="Create a new player" onCancel={() => setConfirmCreate(false)}>

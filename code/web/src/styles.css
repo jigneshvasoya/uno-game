@@ -108,3 +108,38 @@ table { width: 760px; max-width: 100%; border-collapse: collapse; font-size: 18p
 .themes .preview { display: flex; gap: 6px } .themes .preview img { width: 44px }
 @media (prefers-reduced-motion: no-preference) { .themes label { transition: border-color .15s } }
 .themes .name small { display: inline; margin: 0 }
+
+/* Accounts and the admin area (DES-005, DES-006, Screens) */
+.measure { max-width: 520px; text-align: center }
+#password .form { max-width: 100% } #password h1 { font-size: 36px }
+#admin { justify-content: center; align-items: flex-start; padding: 28px 24px }
+.wide { width: 860px; max-width: 100%; display: grid; gap: 20px }
+.wide h1 { font-size: 34px } .wide h2 { font-size: 22px } .wide h2:focus { outline: none }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap }
+.tabs { display: flex; gap: 6px; border-bottom: 2px solid var(--ink); flex-wrap: wrap }
+.tabs a { font-family: Fredoka, system-ui, sans-serif; font-weight: 600; padding: 10px 16px; text-decoration: none; border-radius: 10px 10px 0 0 }
+.tabs a.at { background: var(--ink); color: var(--paper) }
+.find { display: flex; gap: 12px; align-items: end } .find div { flex: 1 }
+.wide table { width: 100% } .wide td, .wide th { overflow-wrap: anywhere }
+.wide td:nth-child(n+3), .wide th:nth-child(n+3) { text-align: left }
+.wide td:last-child, .wide th:last-child { text-align: right } .wide .log td, .wide .log th { text-align: left }
+.wide td button { min-height: 44px; font-size: 16px; padding: 0 14px; margin: 3px 0 3px 6px }
+.tag { display: inline-block; font-size: 14px; font-weight: 600; padding: 2px 10px; border-radius: 99px; border: 2px solid var(--line) }
+.tag.w { background: #FFF1C9; border-color: #C98F00 } .tag.b { background: #F9DDDD; border-color: var(--red) }
+.flag { display: grid; grid-template-columns: 1fr auto; gap: 4px 24px; align-items: center; padding: 16px 4px; border-bottom: 2px solid var(--line) }
+.flag b { font-size: 18px } .flag small, .flag p { grid-column: 1 }
+.sw { grid-column: 2; grid-row: 1 / span 3; min-width: 104px; display: flex; gap: 10px; align-items: center; justify-content: center }
+.sw i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor }
+.sw.on { background: var(--green); border-color: var(--green); color: #fff } .sw.on i { background: #fff }
+.panel { background: var(--paper); border-radius: 18px; padding: 24px; display: grid; gap: 14px }
+.pick .field { text-align: left; margin-bottom: 18px }
+.pick .code { font: 600 24px/1.4 ui-monospace, "DejaVu Sans Mono", monospace; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px; overflow-wrap: anywhere; user-select: all }
+
+@media (max-width: 600px) {
+  #admin { padding: 16px 12px } .wide h1 { font-size: 28px } .tabs a { padding: 10px }
+  .wide tr { display: grid; grid-template-columns: 1fr auto; padding: 12px 0; border-bottom: 2px solid var(--line); gap: 4px 12px }
+  .wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+  .wide td, .wide td:last-child { border: 0; padding: 0; text-align: left } .wide td:last-child { grid-column: 1 / -1 }
+  .wide td button { margin: 6px 6px 0 0 } .wide td:last-child:empty { display: none }
+}
+.links { gap: 4px 18px; margin-top: 6px }

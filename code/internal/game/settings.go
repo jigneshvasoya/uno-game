@@ -12,6 +12,10 @@ type Settings struct {
 	AfterChallenge           AfterChallenge           `json:"afterSuccessfulChallenge"`
 	ShortDraw                ShortDraw                `json:"shortDraw"`
 	Dealer                   DealerChoice             `json:"dealer"`
+	// NoWildCancel turns off the house rule that a Wild cancels a Wild Draw 4
+	// (REQ-013-AC8). Named for the exception, so that a game saved before the
+	// setting existed keeps the house rule.
+	NoWildCancel bool `json:"noWildCancel,omitempty"`
 }
 
 // StartingWild says what happens when a Wild is turned up to start.
