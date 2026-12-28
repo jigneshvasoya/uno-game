@@ -1,7 +1,7 @@
 # TM-001: UNO game threat model
 
 - **Status:** Draft, for the project owner to review
-- **Checked:** 2026-12-28, at commit [`ae3866e`](https://github.com/jigneshvasoya/uno-game/commit/ae3866ed2b909803b0ab9d2c3f7d4baed58736e3). It covers passwords, sign-up approval and the admin area from [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31). The version numbers and release scripts from [PR 30](https://github.com/jigneshvasoya/uno-game/pull/30) run only on the owner's computer and add no route, port or stored data, so they bring no new threat.
+- **Checked:** 2026-12-28, at commit [`52784a1`](https://github.com/jigneshvasoya/uno-game/commit/52784a15380baa2e96214b3bac4117d078ba0f79). It covers passwords, sign-up approval and the admin area from [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31), and the end of unused PINs, the admin sign-in lock and hidden names from [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32).
 - **Maintained by:** `threat-model-agent`
 - **Design:** [DES-001](../../design/architecture/DES-001-system-architecture.md), [DES-005](../../design/features/DES-005-accounts-and-approval.md), [DES-006](../../design/features/DES-006-admin-area-and-features.md)
 
@@ -9,12 +9,13 @@
 
 The game itself is well defended: the server judges every move and never sends one player another's cards. All four High threats are fixed. The last one was that a stranger could hold the only table (T3): now an admin must accept each new player, and can block a player or end a game.
 
-The admin area brings new threats, all Medium or Low. Two matter most, because they can keep an admin away just when they are needed:
+The admin area brought new threats, all Medium or Low. [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32) fixes two of them and puts an end date on a third:
 
-- **A flood of sign-ups slows or refuses everyone's sign-in (T17).** Sign-ups and sign-ins share four places for checking passwords.
-- **Anyone who knows an admin's name can keep that name locked (T18).** An admin who is already signed in is not affected.
+- **A stranger can no longer keep an admin from signing in (T18).** Someone on the admin's own network still can.
+- **Visitors no longer see who is at the table while the public history is off (T23).**
+- **Unused PINs stop working 30 days after the update is installed (T19).** Until then, whoever uses one first still gets the account.
 
-One more needs action at the update: an old account that nobody has moved to a password still opens with its PIN (T19).
+The one that matters most now is a flood of sign-ups, which slows or refuses everyone's sign-in, also an admin's (T17). Sign-ups and sign-ins share four places for checking passwords.
 
 ## Scope and assumptions
 
@@ -24,7 +25,7 @@ The model covers the Go server, React client, PostgreSQL store and Docker Compos
 - **Stakes:** the site holds names, password hashes, PIN hashes not yet replaced, game results and a list of what admins did. It has no email addresses or payments.
 - **Not covered:** the owner's computer, the GitHub account and Docker itself. The running stack on the owner's computer was not inspected.
 
-Threats marked **Tested** were tried on a throwaway copy of the server. The tests for T3, T7, T11, T15, T17, T18 and T23 used one with its own PostgreSQL, on 4 processor cores. The others come from reading the code and settings.
+Threats marked **Tested** were tried on a throwaway copy of the server. The tests for T3, T7, T11, T15, T17, T18, T19 and T23 used one with its own PostgreSQL, on 4 processor cores. The others come from reading the code and settings.
 
 ## System and trust boundaries
 
@@ -66,13 +67,13 @@ flowchart TB
   style B3 fill:#F8FAFC,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:6 4,color:#334155
 ```
 
-Visitors can open the live event stream, which names the players at the table but never sends cards. They can read the ranking and finished games unless an admin turns off the public history. Waiting and blocked players get no more than a visitor.
+Visitors can open the live event stream, which names the players at the table but never sends cards. They can also read the ranking and finished games. When an admin turns off the public history, they get neither, only how many players are at the table. Waiting and blocked players get no more than a visitor.
 
 The admin command needs the database password, so it works only for someone who already controls the server computer.
 
 ## How a stranger could keep admins away
 
-No High threat is open. This shows how two Medium ones could work around the fix for T3, which needs an admin who can sign in.
+No High threat is open. The fix for T3 needs an admin who can sign in, and this shows how a stranger could prevent that. The flood (T17) is still open. Wrong passwords (T18) now work only from the admin's own network.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
@@ -80,16 +81,19 @@ flowchart LR
   V[Visitor] --> F[Send sign-ups<br>without stopping]
   V --> L[Send 5 wrong passwords<br>for an admin's name,<br>every 15 minutes]
   F --> T17{{T17: sign-in slow<br>or refused for all}}
-  L --> T18{{T18: admin cannot<br>sign in}}
+  L -- "from another network" --> OK[Stopped: only the<br>sender is refused]
+  L -- "from the admin's<br>own network" --> T18{{T18: admin cannot<br>sign in there}}
   T17 --> H[No admin to accept players,<br>end a game or close sign-ups]
   T18 --> H
 
   classDef actor fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
   classDef step fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
   classDef harm fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
+  classDef good fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
   class V actor
   class F,L step
   class T17,T18,H harm
+  class OK good
 ```
 
 An admin whose admin area is already open can still close sign-ups, which stops the password work of the flood. **Tested** only that the admin area still answers during a flood.
@@ -125,7 +129,7 @@ A rating combines how easy the attack is with how much it harms play or accounts
 | ID | Threat | STRIDE | Rating | Fix by | What the code does today |
 |---|---|---|---|---|---|
 | T1 | Guess a player's password or PIN by sending many sign-ins at once | Spoofing | **High** | fixed | Each attempt is counted before it is checked, since [PR 24](https://github.com/jigneshvasoya/uno-game/pull/24). Changing a password and opening the admin area count the same way. **Tested** in PR 24: 5 of 1,000 parallel sign-ins were checked, against 1,000 of 1,000 before. |
-| T2 | Block sign-in for everyone with 20 wrong passwords | Denial of service | **High** | fixed | Since [PR 24](https://github.com/jigneshvasoya/uno-game/pull/24), the app trusts forwarded addresses only from the proxy it is given in `TRUSTED_PROXIES`, which [PR 26](https://github.com/jigneshvasoya/uno-game/pull/26) sets to the stack's own proxy. **Tested** behind nginx: 20 wrong tries block only their own address, and a forged `X-Forwarded-For` does not help. |
+| T2 | Block sign-in for everyone with 20 wrong passwords | Denial of service | **High** | fixed | Since [PR 24](https://github.com/jigneshvasoya/uno-game/pull/24), the app trusts forwarded addresses only from the proxy it is given in `TRUSTED_PROXIES`, which [PR 26](https://github.com/jigneshvasoya/uno-game/pull/26) sets to the stack's own proxy. **Tested** behind nginx: 20 wrong tries block only their own address, and a forged `X-Forwarded-For` does not help. Since [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), an IPv6 address counts as its first 64 bits, so one connection cannot get new tries by changing address. **Tested.** People who share an address share its 20 tries. |
 | T3 | Hold the only table with two throwaway accounts | Denial of service | **High** | fixed | Since [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31), [every game route refuses a player](../../code/internal/server/auth.go) whom no admin has accepted, and an admin can block a player or end any game. A blocked player cannot keep a seat by joining at the same moment. **Tested.** An accepted player can still pause a game for up to 24 hours, until an admin ends it. |
 | T4 | Read passwords and cookies on the network | Information disclosure | **High** | fixed | Since [PR 26](https://github.com/jigneshvasoya/uno-game/pull/26), a proxy in the stack adds HTTPS, and every port is published on `127.0.0.1` only. **Tested:** the session cookie is `Secure` over HTTPS, and neither port answers on the network. The certificate is self-signed, so the internet needs a public one first. |
 | T5 | Create accounts without limit | Denial of service | Medium | 2027-03-28 | Sign-up still has no rate limit. New accounts can no longer play, but they take names in bulk and bury real sign-ups in the waiting list, where an admin declines them one at a time. An admin can close sign-ups. **Tested** before passwords: 60 of 60 accounts created in 4 seconds. |
@@ -134,19 +138,26 @@ A rating combines how easy the attack is with how much it harms play or accounts
 | T8 | Attack or cheat without leaving a trace | Repudiation | Medium | 2027-03-28 | The new activity list records each admin change. Still not recorded: sign-ins, lockouts, new accounts, moves, wrong admin passwords and opening the admin area. The list keeps names, not account numbers, and a player can sign up as "Server computer", the name it uses for the admin command. |
 | T9 | Lose the history | Denial of service | Medium | 2027-03-28 | Results sit on one Docker volume, and no backup is set up. |
 | T10 | Play several seats, or farm the ranking | Tampering | Medium | 2027-03-28 | One person can join with several accounts, see all their hands, and record wins against themselves. Each new account now needs an admin to accept it, but nothing shows the admin that two belong to one person. Accounts from before the update are accepted already. |
-| T11 | Lock a named player out for 15 minutes | Denial of service | Medium | accepted | 5 wrong passwords lock a name, for sign-in and for changing its password. **Tested.** [ADR-009](../../design/decisions/ADR-009-name-and-password.md) accepts this for players. For admins, see T18. |
-| T12 | Recover passwords from a stolen database copy | Information disclosure | Low | 2027-06-26 | Passwords are now Argon2id hashes, which are slow to guess. PINs not yet replaced are still bcrypt hashes with only 1 million possibilities: trying them all takes about 19 processor-hours per player. |
+| T11 | Lock a named player out for 15 minutes | Denial of service | Medium | accepted | 5 wrong passwords lock a player's name for everyone, for sign-in and for changing its password. **Tested.** [ADR-009](../../design/decisions/ADR-009-name-and-password.md) accepts this for players. Admins no longer have this lock; see T18. |
+| T12 | Recover passwords from a stolen database copy | Information disclosure | Low | 2027-06-26 | Passwords are Argon2id hashes, which are slow to guess. PINs not yet replaced are bcrypt hashes with only 1 million possibilities: trying them all takes about 19 processor-hours per player. Since [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), the server [deletes these hashes](../../code/internal/store/players.go) at their end date (T19). **Tested.** Backups made before then keep them, and a player may use the same PIN elsewhere. |
 | T13 | Exploit an outdated package | Elevation of privilege | Low | fixed | The outdated Go modules were updated in [PR 23](https://github.com/jigneshvasoya/uno-game/pull/23). The Security workflow checks weekly for new flaws; see the [static analysis report](../static-analysis/report.md). |
 | T14 | Do more damage after a break-in | Elevation of privilege | Low | 2027-06-26 | The app uses the database's superuser account, so it could also rewrite the admin activity. Since [PR 28](https://github.com/jigneshvasoya/uno-game/pull/28) the database container no longer runs as root. The proxy is read-only and without extra rights; the app and database containers are not, and none has a memory limit. |
 | T15 | Pose as another player with a look-alike name | Spoofing | Low | 2027-06-26 | Names accept letters from any alphabet, so a Cyrillic "о" passes for a Latin "o", and an invisible letter (U+3164) can be added to a taken name. **Tested.** An admin could accept the wrong person, as the users page shows only the name. |
 | T16 | Script injection or framing | Tampering | Low | 2027-06-26 | No injection path was found, also in the admin pages. The server sends no security headers as a second line of defense. **Tested.** |
 | T17 | Slow or block sign-in for everyone with a flood of sign-ups | Denial of service | Medium | 2027-03-28 | [Four password checks run at once](../../code/internal/password/password.go), shared by sign-up, sign-in and opening the admin area. The rest wait up to 5 seconds, then get an error. Sign-up is not limited, though a taken name is refused before this work. **Tested** with new names: with 1,500 sign-ups waiting at all times, others took about 5 seconds and 24 of 40 were refused. With 100 waiting, sign-in took about 1 second. Signed-in players are not affected. |
-| T18 | Keep an admin from signing in | Denial of service | Medium | 2027-03-28 | 5 wrong passwords for an admin's name lock their sign-in, and can be repeated every 15 minutes. **Tested.** The admin command cannot clear the lock, which is in the server's memory; a restart does. The admin area counts wrong passwords separately, so an admin who is already signed in can still open it. **Tested.** |
-| T19 | Take over an old account through its unused PIN | Spoofing | Medium | 2027-03-28 | Players from before the update are accepted already, and their [PIN works until someone uses it](../../code/internal/store/migrations/003_accounts_and_admin.sql). Whoever does so first chooses the password and owns the account. The 5-try lock slows guessing, but a common PIN can be found by trying it on many names. Test players (SEC-021) share one PIN that is in the git history. |
-| T20 | Get a player's temporary password | Spoofing | Low | 2027-06-26 | A reset password has four random words, too many to guess on the site, but it [never expires](../../code/internal/store/admin.go). Someone who sees the message, or persuades an admin that they are the player, can take the account. The reset is in the activity list. |
+| T18 | Keep an admin from signing in | Denial of service | Medium | fixed | Since [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), wrong passwords for an admin [count for the name and the network address together](../../code/internal/server/auth.go), so they lock only the address they came from ([ADR-011](../../design/decisions/ADR-011-admin-sign-in-lock.md)). **Tested:** after 5 wrong tries from one address, the admin signed in from another. What is left is listed under [What the fixes leave](#what-the-fixes-leave). |
+| T19 | Take over an old account through its unused PIN | Spoofing | Medium | 2027-03-28 | Partly fixed in [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32): [a PIN ends 30 days](../../code/internal/store/migrations/004_end_of_pins.sql) after the update is installed. From then on it is refused, also for choosing a password, and an admin's reset lets the player back in. **Tested.** Until then, whoever uses a PIN first chooses the password and owns the account. The 5-try lock slows guessing, but a common PIN can be found by trying it on many names. Test players (SEC-021) share one PIN that is in the git history. |
+| T20 | Get a player's temporary password | Spoofing | Low | 2027-06-26 | A reset password has four random words, too many to guess on the site, but it [never expires](../../code/internal/store/admin.go). Someone who sees the message, or persuades an admin that they are the player, can take the account. Once PINs end, sign-in [tells anyone](../../code/internal/server/auth.go) which names need a reset, so an admin should make sure who is asking. The reset is in the activity list. |
 | T21 | Run the site with a stolen admin session or password | Elevation of privilege | Medium | 2027-03-28 | A copied cookie does not open the admin area without the password. While the area is open it does, and [each request adds 30 minutes](../../code/internal/server/admin.go) with no overall limit. There is no second sign-in step, which REQ-004 leaves out. Admins cannot be blocked or reset, or made, from the website. |
 | T22 | See cards or take over players as a dishonest admin | Elevation of privilege | Low | 2027-06-26 | The admin area never shows cards. But an admin can reset a player's password, sign in as them and see their hand. The reset is in the activity list and signs the player out. Only the owner makes admins. |
-| T23 | Learn player names while the public history is off | Information disclosure | Low | 2027-06-26 | The [event stream still names the players at the table](../../code/internal/table/view.go) to visitors. **Tested.** Sign-in and sign-up also show whether a name is in use. REQ-013-AC10 covers only the history, player and ranking routes, so this is as designed. |
+| T23 | Learn player names while the public history is off | Information disclosure | Low | fixed | Since [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), [only accepted players get the names](../../code/internal/table/view.go) at the table. Others get the number of players, also on a stream that was already open. **Tested** as a visitor and as a waiting player. Sign-in and sign-up still show whether a name is in use. After a game, they learn how it ended, but not who won or ended it. The project's own test checks this for a game that a player ended. |
+
+### What the fixes leave
+
+- **Unused PINs (T19)** work until 30 days after the update is installed, so the threat stays open until then. Installing it soon starts the 30 days sooner.
+- **The admin's own network (T18):** someone who shares the admin's address can still lock them out there. If the game is later put behind another proxy or tunnel, all visitors may appear to share one address, and the old problem returns. Check this before the game goes on the internet.
+- **Guessing from many addresses (T18):** each address now gets its own 5 tries at an admin's password. ADR-011 counts about 480,000 tries a day from 1,000 addresses. One IPv6 customer can have more than that, because some providers give out 65,536 of the 64-bit ranges that count as one address. The 12-character minimum and the list of common passwords must hold, so an admin should not reuse a password from another site.
+- **Finding out who is an admin (T18):** a name that is locked from one address but not from another belongs to an admin.
 
 ## Defenses that hold
 
@@ -161,7 +172,7 @@ A rating combines how easy the attack is with how much it harms play or accounts
 
 ## Recommended fixes, in order
 
-Fixes 6 and 11 should be done before the site is public, and fix 12 when this update is installed. New rules go into a requirement or design and are approved before they are coded.
+Fix 6 should be done before the site is public, and what is left of fix 12 when this update is installed. New rules go into a requirement or design and are approved before they are coded.
 
 | Order | Fix | Covers | Approval needed first |
 |---|---|---|---|
@@ -172,30 +183,29 @@ Fixes 6 and 11 should be done before the site is public, and fix 12 when this up
 | 5 | Add an admin's password reset, and end sessions and streams when a password changes (done in [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)). Left: give a new cookie when the password changes | T7 | DES-005 change for the new cookie |
 | 6 | Limit sign-ups and open streams per address, keep password checks free for sign-in, add read and idle timeouts, and clear old limiter entries | T5, T6, T17 | DES-001 and DES-005 change |
 | 7 | Log sign-ins, lockouts, new accounts, wrong admin passwords, opening the admin area and game endings, without passwords or tokens. Refuse the name "Server computer" | T8 | DES-001 and REQ-004 change |
-| 8 | Schedule `pg_dump`, store the copies encrypted, and test a restore | T9, T12 | None |
+| 8 | Schedule `pg_dump`, store the copies encrypted, and test a restore. Delete copies that still hold PINs once the PINs have ended | T9, T12 | None |
 | 9 | Update the Go modules (done in PR 23) | T13 | None |
 | 10 | Use a limited database account, container limits and security headers | T14, T16 | DES-001 change |
-| 11 | Keep an admin able to sign in while their name is under attack, for example by counting wrong passwords for each name and address together | T18 | ADR-009 change |
-| 12 | Block test players and old accounts nobody claims, and give unused PINs an end date | T19 | None to block; REQ-004 change for the end date |
+| 11 | Count wrong passwords for an admin by name and address together (done in [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32)) | T18 | Approved in REQ-004-AC13 and ADR-011 |
+| 12 | Give unused PINs an end date (done in [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32)). Left: block test players and old accounts nobody claims | T19; helps with T12 | Approved in REQ-004-AC12; none to block |
 | 13 | End the admin area after a fixed time, and let temporary passwords expire | T20, T21 | REQ-012 and DES-006 change |
 | 14 | Refuse invisible letters and names that mix alphabets | T15 | REQ-004 change |
-| 15 | Hide names at the table from visitors while the public history is off | T23 | REQ-013 change, if the owner wants it |
+| 15 | Hide names at the table from visitors while the public history is off (done in [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32)) | T23 | Approved in REQ-013-AC11 |
 
 ## Accepted risks and open questions
 
-The owner accepted one risk with [ADR-009](../../design/decisions/ADR-009-name-and-password.md): anyone can lock a named player out for 15 minutes (T11). It also says that a PIN nobody replaces stays weak in a stolen database copy (T12).
+The owner accepted one risk with [ADR-009](../../design/decisions/ADR-009-name-and-password.md): anyone can lock a named player out for 15 minutes (T11). It also says that a PIN stays weak in a stolen database copy until it ends (T12).
 
-The owner answered two questions on 2026-12-28:
+The owner answered these questions on 2026-12-28:
 
 - **Who can reach the game:** only the owner's computer for now, and the internet later. The ratings keep assuming the internet.
 - **Who can sign up:** anyone, but an administrator accepts each new player. That is now built.
+- **Locked admin (T18):** fix it before the game goes on the internet. Done in [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32).
+- **Unused PINs (T19):** they [stop working](../../requirements/inbox/2026-12-28-pin-end-approval.md) 30 days after the update. The player then asks an admin for a reset.
+- **Names at the table (T23):** visitors do not see them while the public history is off.
 
-Open for the owner:
+The last three are recorded in the [answers](../../requirements/inbox/2026-12-28-threat-model-answers.md).
 
-- **Locked admin (T18):** ADR-009 speaks of players. Is the same lock acceptable for an admin's name, or should fix 11 be done?
-- **Unused PINs (T19):** should they stop working after a date? The player would then ask an admin for a reset.
-- **Names at the table (T23):** should visitors still see them while the public history is off?
-
-T22 needs no fix if the owner trusts every admin; only the owner can accept it.
+Open for the owner: T22 needs no fix if you trust every admin. Do you accept that risk?
 
 Review this model when the site gets a public address, when the sign-in method changes, or when more than one table is allowed.

@@ -27,5 +27,5 @@ PINs not yet replaced stay as bcrypt hashes in the same column until their playe
 ## Consequences
 
 - The settings can be raised later. A password is hashed again with the new settings at its next right sign-in.
-- Someone who knows a player's name can still lock that name for 15 minutes with wrong passwords, as with PINs (SEC-011).
-- A player who never comes back keeps a PIN hash. The 5-try lock still protects it on the site, but it stays weak in a stolen database copy (SEC-012).
+- Someone who knows a player's name can still lock that name for 15 minutes with wrong passwords, as with PINs (SEC-011). For admins, [ADR-011](ADR-011-admin-sign-in-lock.md) changes this.
+- A player who never comes back keeps a PIN hash until it ends 30 days after the update (DES-005). Until then the 5-try lock protects it on the site, but it is weak in a stolen database copy (SEC-012).

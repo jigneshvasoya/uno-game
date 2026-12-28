@@ -337,3 +337,54 @@ func TestSignOutWithMadeUpCookie(t *testing.T) {
 		t.Errorf("%d changes announced, status %d", n, c.Writer.Status())
 	}
 }
+
+// REQ-004-AC12: a PIN works until its end, and not from then on, neither to
+// sign in nor to choose a password. An admin's reset lets the player back in.
+func TestPinEnds(t *testing.T) {
+	ts := newGameServer(t)
+	maya, b := newBrowser(t, ts), newBrowser(t, ts)
+	maya.admin("Maya")
+	maya.want(204, "POST", "/api/admin/session", map[string]string{"password": testPassword})
+	b.play("Arjun")
+	b.want(204, "DELETE", "/api/session", nil)
+	hash, err := bcrypt.GenerateFromPassword([]byte("135790"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := ts.clock.Now().Add(time.Minute)
+	ts.store.set("Arjun", func(p *store.Player) {
+		p.PasswordHash, p.SecretKind, p.SecretEndsAt = string(hash), store.SecretPin, &end
+	})
+	pin := map[string]string{"name": "Arjun", "password": "135790"}
+	ts.clock.advance(time.Minute - time.Millisecond)
+	b.want(200, "POST", "/api/session", pin)
+	ts.clock.advance(time.Millisecond)
+	b.wantCode(403, "pin_ended", "PUT", "/api/session/password", map[string]string{"current": "135790", "new": testPassword})
+	for range lockAfter + 1 { // no password is checked, so nothing locks
+		b.wantCode(403, "pin_ended", "POST", "/api/session", pin)
+	}
+	// The same once the PIN has been deleted.
+	ts.store.set("Arjun", func(p *store.Player) { p.PasswordHash, p.SecretKind, p.SecretEndsAt = "", store.SecretNone, nil })
+	b.wantCode(403, "pin_ended", "POST", "/api/session", map[string]string{"name": "Arjun", "password": ""})
+	b.wantCode(403, "pin_ended", "POST", "/api/session", pin)
+	temporary := maya.want(200, "POST", ts.user("Arjun", "reset-password"), nil)["password"].(string)
+	if out := b.want(200, "POST", "/api/session", map[string]string{"name": "Arjun", "password": temporary}); out["mustChoosePassword"] != true {
+		t.Errorf("after the reset: %v", out)
+	}
+}
+
+// ADR-011: addresses that belong to one connection count as one.
+func TestNetwork(t *testing.T) {
+	for ip, want := range map[string]string{
+		"203.0.113.9":          "203.0.113.9",
+		"::ffff:203.0.113.9":   "203.0.113.9",
+		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
+		"2001:db8:1:2:ffff::1": "2001:db8:1:2::/64",
+		"2001:db8:1:3::1":      "2001:db8:1:3::/64",
+		"":                     "",
+	} {
+		if got := network(ip); got != want {
+			t.Errorf("network(%q) = %q, want %q", ip, got, want)
+		}
+	}
+}

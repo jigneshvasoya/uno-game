@@ -26,10 +26,10 @@ Details: [DES-005, Interfaces](features/DES-005-accounts-and-approval.md#interfa
 | Method and path | Who | What it does | Errors |
 |---|---|---|---|
 | `POST /api/players` | Anyone | Sign up with `{name, password}`. `201` with a waiting account. | 400 `invalid_name`, `weak_password`; 403 `sign_ups_closed`; 409 `name_taken`, `already_changed` |
-| `POST /api/session` | Anyone | Sign in with `{name, password}` | 400 `invalid_name`; 401 `wrong_password`; 403 `blocked`; 404 `unknown_name`; 409 `already_changed`; 429 `too_many_attempts` |
+| `POST /api/session` | Anyone | Sign in with `{name, password}` | 400 `invalid_name`; 401 `wrong_password`; 403 `blocked`, `pin_ended`; 404 `unknown_name`; 409 `already_changed`; 429 `too_many_attempts` |
 | `GET /api/session` | Signed in | The account | |
 | `DELETE /api/session` | Anyone | Sign out | |
-| `PUT /api/session/password` | Signed in | Choose a password with `{current, new}`. Ends the player's other sessions. | 400 `weak_password`; 401 `wrong_password`; 409 `already_changed`; 429 `too_many_attempts` |
+| `PUT /api/session/password` | Signed in | Choose a password with `{current, new}`. Ends the player's other sessions. | 400 `weak_password`; 401 `wrong_password`; 403 `pin_ended`; 409 `already_changed`; 429 `too_many_attempts` |
 
 ## Live updates
 

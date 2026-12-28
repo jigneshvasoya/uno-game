@@ -25,7 +25,7 @@ docker compose -f code/docker/compose.yaml exec app uno-server admin set NAME
 
 ## Updating from a version with PINs
 
-Migration 003 signs everyone out. Players sign in once with their PIN and then choose a password; their seats, games and ranking stay. The older program refuses to start on the updated database, so **back up the database first**: going back means restoring that copy.
+Migration 003 signs everyone out. Players sign in once with their PIN and then choose a password; their seats, games and ranking stay. Migration 004 gives the PINs that nobody replaces 30 days. After that they are deleted, and those players ask an admin for a new password. The older program refuses to start on the updated database, so **back up the database first**: going back means restoring that copy.
 
 ## Checks before a pull request
 

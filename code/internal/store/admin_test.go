@@ -99,8 +99,13 @@ func TestMigrationFromPins(t *testing.T) {
 	defer s.Close()
 	p := byName(t, s, "maya")
 	if p.ID != 1 || p.PasswordHash != "bcrypt of a PIN" || p.SecretKind != SecretPin || !p.MustChoosePassword() ||
-		p.State != StateAccepted || p.Admin {
+		p.State != StateAccepted || p.Admin || p.SecretEndsAt == nil {
 		t.Errorf("Maya after the update: %+v", p)
+	}
+	// REQ-004-AC12: the PIN ends 30 days after the update, and is then deleted.
+	end := time.Now().Add(30 * 24 * time.Hour)
+	if d := p.SecretEndsAt.Sub(end); d < -time.Minute || d > time.Minute {
+		t.Errorf("Maya's PIN ends at %v, want about %v", p.SecretEndsAt, end)
 	}
 	if signedIn(s, "tok") {
 		t.Error("a session from before the update still works")
@@ -110,6 +115,24 @@ func TestMigrationFromPins(t *testing.T) {
 	}
 	if _, err := s.Game(ctx, 1); err != nil {
 		t.Errorf("the history lost game 1: %v", err)
+	}
+	mustDo(t, s.SetAdmin(ctx, "Arjun", "new"))
+	session(t, s, "maya", 1)
+	if n, err := s.EndPins(ctx, p.SecretEndsAt.Add(-time.Second)); n != 0 || err != nil || !signedIn(s, "maya") {
+		t.Errorf("before the end: %d PINs deleted, %v", n, err)
+	}
+	if n, err := s.EndPins(ctx, *p.SecretEndsAt); n != 1 || err != nil {
+		t.Errorf("at the end: %d PINs deleted, %v", n, err)
+	}
+	if p := byName(t, s, "Maya"); p.PasswordHash != "" || p.SecretKind != SecretNone || !p.PinEnded(time.Now()) || signedIn(s, "maya") {
+		t.Errorf("Maya after her PIN ended: %+v", p)
+	}
+	if p := byName(t, s, "Arjun"); p.PasswordHash != "new" || p.PinEnded(end.Add(time.Hour)) {
+		t.Errorf("Arjun, who has a password: %+v", p)
+	}
+	mustDo(t, s.ResetPassword(ctx, 1, "temporary", "Arjun"))
+	if p := byName(t, s, "Maya"); p.PinEnded(end.Add(time.Hour)) || !p.MustChoosePassword() {
+		t.Errorf("Maya after a reset: %+v", p)
 	}
 	if n := signUp(t, s, "Priya"); n.State != StateWaiting || n.SecretKind != SecretPassword {
 		t.Errorf("a new player after the update: %+v", n)

@@ -1,8 +1,8 @@
 # REQ-004: Recognize returning players
 
-- **Status:** Approved by the project owner, 2026-12-15; passwords in place of PINs and AC5 to AC11 approved [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md)
+- **Status:** Approved by the project owner, 2026-12-15; passwords in place of PINs and AC5 to AC11 approved [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); AC12 and AC13 approved [2026-12-28](../inbox/2026-12-28-pin-end-approval.md)
 - **Priority:** Must
-- **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md), [admin ask](../inbox/2026-12-28-admin-and-sign-up-approval.md), [passwords](../inbox/2026-12-28-passwords.md). Implied by ranks and history
+- **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md), [admin ask](../inbox/2026-12-28-admin-and-sign-up-approval.md), [passwords](../inbox/2026-12-28-passwords.md), [threat model answers](../inbox/2026-12-28-threat-model-answers.md). Implied by ranks and history
 - **Depends on:** none
 
 ## User story
@@ -28,6 +28,8 @@ As a player, I want the site to know me each time I play, so that my wins, times
 - **REQ-004-AC9:** Given a player who signed up with a PIN, when this change is released, then their sign-ins end once, and they can sign in with their name and PIN one more time.
 - **REQ-004-AC10:** Given a player has just signed in with their PIN, when they have not chosen a password yet, then they can do nothing else as that player until they choose one. After that the PIN no longer works, and their history and their place in a game are kept.
 - **REQ-004-AC11:** Given a name nobody uses, when a person signs up, then they must choose a password. Nobody can choose a PIN any more.
+- **REQ-004-AC12:** Given a player still has a PIN, when 30 days have passed since the version with this rule was installed, then the PIN is deleted and no longer works, also for someone who signed in with it but has not chosen a password yet. Anyone who tries to sign in with that name is told that its PIN has ended and to ask an admin for a new password. An admin's reset (REQ-012-AC9) lets the player back in, with their history.
+- **REQ-004-AC13:** Given an admin's name, when someone at another network address enters wrong passwords for it, then the admin can still sign in with the right password from their own address. The address the wrong passwords came from is refused for a while, as in AC3.
 
 ## Non-functional needs
 
@@ -38,6 +40,8 @@ Passwords, and PINs not yet replaced, are stored only as secure hashes and never
 - Players use a name and a password. Until 2026-12-28 it was a name and a 6-digit PIN.
 - An admin resets a forgotten password in the admin area. Until 2026-12-28 this was the owner, with a command on the server.
 - Existing players use their PIN one last time to choose a password, so that nobody needs a new account.
+- PINs end 30 days after the update, because whoever first uses an old PIN chooses the password and owns the account (SEC-024).
+- AC13 is for admins only. Other names stay locked for everyone after repeated wrong passwords, as before (SEC-011). An admin's password is longer, so it is safe to give each address its own tries. Two people on the same network share an address, so one of them can still lock an admin out there.
 - Names ignore capital letters, so "Maya" and "maya" are the same player.
 
 ## Open questions

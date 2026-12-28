@@ -34,6 +34,7 @@ const (
 	SecretPin       = "pin"       // from before passwords
 	SecretTemporary = "temporary" // made by an admin's reset
 	SecretPassword  = "password"
+	SecretNone      = "none" // a PIN that ended
 )
 
 // Player is a stored account.
@@ -42,6 +43,8 @@ type Player struct {
 	Name         string
 	PasswordHash string
 	SecretKind   string
+	// SecretEndsAt is when a PIN stops working, or nil (REQ-004-AC12).
+	SecretEndsAt *time.Time
 	State        string
 	Admin        bool
 	CreatedAt    time.Time
@@ -51,10 +54,16 @@ type Player struct {
 // temporary password (REQ-004-AC6, AC10).
 func (p Player) MustChoosePassword() bool { return p.SecretKind != SecretPassword }
 
-const playerColumns = `p.id, p.name, p.password_hash, p.secret_kind, p.state, p.is_admin, p.created_at`
+// PinEnded reports whether the player had a PIN that no longer works. It is
+// true from the moment the PIN ends, also before EndPins has deleted it.
+func (p Player) PinEnded(now time.Time) bool {
+	return p.SecretKind == SecretNone || p.SecretEndsAt != nil && !now.Before(*p.SecretEndsAt)
+}
+
+const playerColumns = `p.id, p.name, p.password_hash, p.secret_kind, p.secret_ends_at, p.state, p.is_admin, p.created_at`
 
 func (p *Player) fields() []any {
-	return []any{&p.ID, &p.Name, &p.PasswordHash, &p.SecretKind, &p.State, &p.Admin, &p.CreatedAt}
+	return []any{&p.ID, &p.Name, &p.PasswordHash, &p.SecretKind, &p.SecretEndsAt, &p.State, &p.Admin, &p.CreatedAt}
 }
 
 // CreatePlayer adds a player who waits for an admin (REQ-011-AC1). Names are
@@ -87,7 +96,7 @@ func (s *Store) PlayerByName(ctx context.Context, name string) (Player, error) {
 // reset at the same moment.
 func (s *Store) SetPassword(ctx context.Context, id int64, oldHash, newHash, keep string) error {
 	return s.inTx(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE players SET password_hash = $3, secret_kind = 'password'
+		tag, err := tx.Exec(ctx, `UPDATE players SET password_hash = $3, secret_kind = 'password', secret_ends_at = NULL
 			WHERE id = $1 AND password_hash = $2`, id, oldHash, newHash)
 		if err != nil {
 			return err
@@ -98,6 +107,23 @@ func (s *Store) SetPassword(ctx context.Context, id int64, oldHash, newHash, kee
 		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE player_id = $1 AND token_hash <> $2`, id, keep)
 		return err
 	})
+}
+
+// EndPins deletes the PINs that ended by now, with the sessions they opened,
+// and returns how many (REQ-004-AC12). The accounts stay.
+func (s *Store) EndPins(ctx context.Context, now time.Time) (int64, error) {
+	var ended int64
+	err := s.inTx(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE players SET password_hash = '', secret_kind = 'none', secret_ends_at = NULL
+			WHERE secret_kind = 'pin' AND secret_ends_at <= $1`, now)
+		if err != nil {
+			return err
+		}
+		ended = tag.RowsAffected()
+		_, err = tx.Exec(ctx, `DELETE FROM sessions USING players p WHERE p.id = player_id AND p.secret_kind = 'none'`)
+		return err
+	})
+	return ended, err
 }
 
 // RehashPassword stores the same password under newer settings (ADR-009).

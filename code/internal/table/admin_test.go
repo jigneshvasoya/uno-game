@@ -1,6 +1,7 @@
 package table
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -155,5 +156,44 @@ func TestWildCancelKeptForTheGame(t *testing.T) {
 	must(t, tb.Start(ctx, maya))
 	if tb.s.Game.Settings.NoWildCancel {
 		t.Error("the next game did not take the new rule")
+	}
+}
+
+// REQ-013-AC11: while the public history is off, only accepted players learn
+// who is at the table.
+func TestNamesHiddenFromVisitors(t *testing.T) {
+	tb, _, _ := newTable(t)
+	flags := off{}
+	tb.UseFeatures(flags)
+	seat(t, tb, maya, arjun)
+	if v := tb.ViewFor(0); len(v.Players) != 2 || *v.PlayerCount != 2 {
+		t.Fatalf("public history on: %+v", v)
+	}
+	visitor := tb.Subscribe(0)
+	defer tb.Unsubscribe(visitor)
+	<-visitor.C
+	flags[feature.PublicHistory] = true
+	tb.Refresh()
+	for _, step := range []func(context.Context, Player) error{nil, tb.Start, tb.Pause} {
+		if step != nil {
+			must(t, step(ctx, maya))
+		}
+		data := string(<-visitor.C)
+		if strings.Contains(data, maya.Name) || strings.Contains(data, arjun.Name) || !strings.Contains(data, `"playerCount":2`) {
+			t.Errorf("a visitor gets %s", data)
+		}
+		if v := tb.ViewFor(sofia.ID); len(v.Players) != 2 || v.Players[0].Name != maya.Name {
+			t.Errorf("an accepted player gets %+v", v.Players)
+		}
+	}
+	if v := tb.ViewFor(maya.ID); v.PlayerCount != nil || len(v.Players) != 2 {
+		t.Errorf("a seated player gets %+v", v)
+	}
+	must(t, tb.End(ctx, maya))
+	if v := tb.ViewFor(0); v.Ended == nil || v.Ended.Reason == "" || v.Ended.By != 0 {
+		t.Errorf("a visitor learns who ended the game: %+v", v.Ended)
+	}
+	if v := tb.ViewFor(sofia.ID); v.Ended == nil || v.Ended.By != maya.ID {
+		t.Errorf("an accepted player gets %+v", v.Ended)
 	}
 }

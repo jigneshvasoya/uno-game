@@ -138,6 +138,10 @@ func TestFeaturesAcceptance(t *testing.T) {
 		t.Skip("the table is in use; UAT needs an empty table")
 	}
 	maya.want(204, "POST", "/api/game/join", nil)
+	// REQ-013-AC11: a visitor sees that someone is at the table, not who.
+	if v := visitor.until("Maya's seat", func(v map[string]any) bool { return v["playerCount"] == 1.0 }); count(v) != 0 {
+		t.Errorf("a visitor gets names while the history is not public: %v", v["players"])
+	}
 	maya.want(204, "POST", "/api/game/theme", map[string]string{"theme": "bold-pop"})
 	visitor.until("Bold Pop", func(v map[string]any) bool { return v["theme"] == "bold-pop" })
 	flip("card-themes", false)

@@ -1,6 +1,6 @@
 # DES-006: Admin area and feature flags
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); the last game's winner hidden, approved [2026-12-28](../../requirements/inbox/2026-12-28-last-game-winner-approval.md)
 - **Requirements:** REQ-012, REQ-013, and REQ-007-AC11
 - **Decisions:** [ADR-010](../decisions/ADR-010-built-in-feature-flags.md)
 
@@ -148,12 +148,12 @@ When an admin ends a game, `ended` in the table view has the new reason `admin`,
 | `sign-ups` | New sign-ups | `POST /api/players` answers `sign_ups_closed`. Home hides "New here?" and says that sign-ups are closed. | `server` |
 | `card-themes` | Card themes | The table view says `classic` and names no theme holder, a theme change answers `403 feature_off`, and a finished game is saved as `classic`. The table's own choice and each player's remembered theme are kept. | `table` |
 | `wild-cancel` | Wild cancels Wild Draw 4 | A Wild is not playable against a Wild Draw 4. After a last-card Wild Draw 4, the next player draws at once. | `game` |
-| `public-history` | Public history | The history, player and ranking routes need an accepted player: others get `401 no_session` or `403 not_accepted`. Home and the history pages ask them to sign in. | `server` |
+| `public-history` | Public history | The history, player and ranking routes need an accepted player: others get `401 no_session` or `403 not_accepted`. Home and the history pages ask them to sign in. The table view sends them no names, only how many players there are. | `server`, `table` |
 
 - All four are on by default. A flag with no row in the table has its default.
 - The flags are read once at start. If that fails, the server does not start. A change is saved, then used, then sent to every open page as the `features` event (DES-005).
 - The `wild-cancel` value is copied into the game's own settings when it starts, and saved with it. A later change, a pause or a restart does not affect that game. Games saved before this release keep the house rule.
-- Changing `card-themes` redraws every table at once. The game, the turn and the move version stay the same, as with a theme change (DES-004).
+- Changing `card-themes` or `public-history` sends every table view again at once. The game, the turn and the move version stay the same, as with a theme change (DES-004).
 
 ## Screens
 
@@ -235,6 +235,7 @@ The database password is needed to run the `admin` command, so it works only for
 | REQ-013-AC7 | `card-themes` in the table |
 | REQ-013-AC8, AC9 | `wild-cancel` copied into the game's settings at the start |
 | REQ-013-AC10 | `public-history` on the history, player and ranking routes |
+| REQ-013-AC11 | The view for anyone but an accepted player has `playerCount` and an empty `players` list, and `ended.by` is 0 |
 
 ## Open questions
 

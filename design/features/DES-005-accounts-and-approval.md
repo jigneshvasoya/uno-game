@@ -1,8 +1,8 @@
 # DES-005: Accounts, passwords and sign-up approval
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the end of PINs and the admin lock approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md)
 - **Requirements:** REQ-004, REQ-011
-- **Decisions:** [ADR-009](../decisions/ADR-009-name-and-password.md)
+- **Decisions:** [ADR-009](../decisions/ADR-009-name-and-password.md), [ADR-011](../decisions/ADR-011-admin-sign-in-lock.md)
 
 ## Overview
 
@@ -36,7 +36,8 @@ Separately, an account has one kind of secret:
 
 | Kind | Stored as | After signing in |
 |---|---|---|
-| `pin` | bcrypt, from before this release | Must choose a password |
+| `pin` | bcrypt, from before passwords. Works until `secret_ends_at`. | Must choose a password |
+| `none` | Nothing: the PIN ended | Cannot sign in until an admin resets the password |
 | `temporary` | Argon2id, made by an admin's reset | Must choose a password |
 | `password` | Argon2id | Nothing more to do |
 
@@ -63,7 +64,8 @@ erDiagram
   PLAYER {
     text name
     text password_hash "renamed from pin_hash"
-    text secret_kind "new: pin, temporary or password"
+    text secret_kind "new: pin, temporary, password or none"
+    timestamptz secret_ends_at "end of a PIN, else null (004)"
     text state "new: waiting, accepted or blocked"
     boolean is_admin "new, default false"
   }
@@ -92,6 +94,15 @@ erDiagram
 - The migration deletes every session, so everyone signs in once more (REQ-004-AC9). A game in progress comes back paused, as after any restart, and its players keep their seats.
 - The activity table keeps names as text, so an entry stays readable after a declined account is deleted.
 - The previous version of the program refuses to start on the new schema. Going back means restoring the backup taken before the update.
+
+### The end of PINs
+
+Migration `004_end_of_pins.sql` adds `secret_ends_at` to `PLAYER`, allows the kind `none`, and gives every remaining PIN an end 30 days after the moment it runs (REQ-004-AC12). It is empty for the other kinds.
+
+- **The rule** is checked at each use: from `secret_ends_at` on, a PIN no longer signs in, and no longer counts as the current password when choosing a new one.
+- **The clean-up** runs when the server starts and once an hour. For each PIN that ended, it deletes the hash and the player's sessions and sets the kind to `none`. The PIN is then gone from the database too, but not from older backups.
+- The account, its history and a seat in a game stay. An admin's reset gives it a temporary password, and `admin set` a password, as for anyone else.
+- Someone who installs this version straight over one with PINs gets both migrations at once, and the same 30 days.
 
 ## Password rules
 
@@ -130,6 +141,7 @@ New refusals:
 | 403 | `not_accepted` | A waiting player used a game route |
 | 403 | `must_choose_password` | A player who must choose a password used any other signed-in route |
 | 403 | `blocked` | A blocked player signed in with the right password |
+| 403 | `pin_ended` | Signing in, with any password, with a name whose PIN has ended |
 | 403 | `sign_ups_closed` | The New sign-ups flag is off (DES-006) |
 
 Every route under `/api/game` needs an accepted account. `GET /api/players/{id}` answers `404` for a waiting player, so their name stays private (REQ-011-AC7).
@@ -217,12 +229,13 @@ These change or add to [DES-002](DES-002-screens.md).
 | Wrong password | That name and password don't match. Try again. |
 | Forgot password | Forgot your password? Ask an admin to reset it. |
 | Blocked | An admin has blocked this player. |
+| PIN ended | The PIN for this name has ended. Ask an admin for a new password. |
 | Sign-ups closed | New sign-ups are closed for now. |
 | Declined while the page is open | Your sign-up was not accepted. |
 
 ## Failure handling and security
 
-- **Lock:** unchanged. 5 wrong tries lock a name for 15 minutes, and 20 lock an address. Changing a password counts wrong current passwords the same way.
+- **Lock:** 5 wrong tries lock a name for 15 minutes, and 20 lock an address. For an admin's name, the 5 are counted for each address separately, so others cannot lock an admin out (ADR-011). An IPv6 address counts as its first 64 bits. Changing a password counts wrong current passwords the same way.
 - **Cost of a check:** at most 4 password checks run at once, so a burst of sign-ins cannot use up the memory. One that waits more than 5 seconds gets `503`.
 - **Two admins at once:** accept and decline act only on an account that is still waiting. The second one gets `409 already_changed`.
 - **Secrets:** passwords, PINs and temporary passwords are never logged.
@@ -233,8 +246,8 @@ These change or add to [DES-002](DES-002-screens.md).
 | Suite | Covers |
 |---|---|
 | Unit, `internal/password` | Each rule at its limits, Argon2id and old bcrypt hashes, NFC, temporary passwords |
-| Unit, `internal/server` | Each state on each route, all new refusals, lockout, streams closed on each account change |
-| Store, PostgreSQL | Migration 003 on a database with players, sessions and a paused game |
+| Unit, `internal/server` | Each state on each route, all new refusals, lockout, streams closed on each account change; an admin's name tried from two addresses; a PIN just before and at its end |
+| Store, PostgreSQL | Migrations 003 and 004 on a database with players, sessions and a paused game; the clean-up |
 | UAT | REQ-004 and REQ-011 through the HTTP API |
 | By hand | Each screen in a browser, and a password manager filling the form |
 
@@ -251,6 +264,8 @@ These change or add to [DES-002](DES-002-screens.md).
 | REQ-004-AC9 | Migration deletes sessions; kind `pin` still signs in |
 | REQ-004-AC10 | `must_choose_password` until the kind is `password` |
 | REQ-004-AC11 | `POST /api/players` applies the password rules |
+| REQ-004-AC12 | `secret_ends_at`, the check at each use, the hourly clean-up and `pin_ended` |
+| REQ-004-AC13 | The lock counts by name and address for admins |
 | REQ-011-AC1 | Sign-up makes a waiting account; Waiting for an admin screen |
 | REQ-011-AC2 | `not_accepted` on every game route |
 | REQ-011-AC3 | The state is stored with the account |

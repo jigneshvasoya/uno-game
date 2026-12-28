@@ -129,7 +129,7 @@ func (f *fakeStore) SetPassword(_ context.Context, id int64, oldHash, newHash, k
 	if p.PasswordHash != oldHash {
 		return store.ErrChanged
 	}
-	p.PasswordHash, p.SecretKind = newHash, store.SecretPassword
+	p.PasswordHash, p.SecretKind, p.SecretEndsAt = newHash, store.SecretPassword, nil
 	f.players[id] = p
 	f.endSessions(id, keep)
 	return nil
@@ -224,7 +224,7 @@ func (f *fakeStore) Unblock(_ context.Context, id int64, actor string) error {
 
 func (f *fakeStore) ResetPassword(_ context.Context, id int64, hash, actor string) error {
 	return f.change(id, actor, store.ActionResetPassword, "", func(p *store.Player) {
-		p.PasswordHash, p.SecretKind = hash, store.SecretTemporary
+		p.PasswordHash, p.SecretKind, p.SecretEndsAt = hash, store.SecretTemporary, nil
 		f.endSessions(id, "")
 	})
 }

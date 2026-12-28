@@ -36,7 +36,7 @@ type signInStore struct {
 // PlayerByName takes a moment, as a database does, so that sign-ins overlap.
 func (s signInStore) PlayerByName(_ context.Context, name string) (store.Player, error) {
 	time.Sleep(5 * time.Millisecond)
-	return store.Player{ID: 1, Name: name, PasswordHash: s.hash, SecretKind: store.SecretPassword, State: store.StateAccepted}, nil
+	return store.Player{ID: 1, Name: name, PasswordHash: s.hash, SecretKind: store.SecretPassword, State: store.StateAccepted, Admin: strings.EqualFold(name, "Boss")}, nil
 }
 
 func (signInStore) CreateSession(context.Context, string, store.Player, time.Time) error { return nil }
@@ -168,4 +168,27 @@ func readCompose(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// SEC-023 (REQ-004-AC13): anyone could keep an admin's name locked. Now wrong
+// passwords for an admin lock the name only for the address they came from.
+func TestStrangerCannotLockAdminOut(t *testing.T) {
+	h := newServer(t, "10.0.0.1")
+	const stranger, own = "203.0.113.1", "203.0.113.2"
+	for range 5 {
+		signIn(h, stranger, "Boss", wrongPassword)
+		signIn(h, stranger, "Maya", wrongPassword)
+	}
+	if c := signIn(h, stranger, "boss", rightPassword); c != http.StatusTooManyRequests {
+		t.Errorf("admin from the stranger's address = %d, want 429", c)
+	}
+	if c := signIn(h, own, "Boss", rightPassword); c != http.StatusOK {
+		t.Errorf("admin from their own address = %d, want 200", c)
+	}
+	if c := signIn(h, own, "Maya", rightPassword); c != http.StatusTooManyRequests {
+		t.Errorf("a player's name is locked for everyone (SEC-011): %d, want 429", c)
+	}
+	if c := signIn(h, stranger, "Boss", rightPassword); c != http.StatusTooManyRequests {
+		t.Errorf("the admin's sign-in unlocked the stranger's address: %d, want 429", c)
+	}
 }
