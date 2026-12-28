@@ -10,6 +10,7 @@ import (
 // UAT ends its games before they finish.
 func TestThemesAcceptance(t *testing.T) {
 	base := baseURL(t)
+	admin := newAdmin(t, base)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -22,9 +23,9 @@ func TestThemesAcceptance(t *testing.T) {
 	// The starter gets a stream of their own, to drop it later.
 	mayaCtx, mayaGone := context.WithCancel(ctx)
 	defer mayaGone()
-	maya := signUp(t, mayaCtx, base, "Maya")
-	arjun := signUp(t, ctx, base, "Arjun")
-	sofia := signUp(t, ctx, base, "Sofia")
+	maya := signUp(t, mayaCtx, admin, "Maya")
+	arjun := signUp(t, ctx, admin, "Arjun")
+	sofia := signUp(t, ctx, admin, "Sofia")
 	id := func(p *player) float64 { return p.want(200, "GET", "/api/session", nil)["id"].(float64) }
 	mayaID, arjunID := id(maya), id(arjun)
 	theme := func(name string) func(map[string]any) bool {

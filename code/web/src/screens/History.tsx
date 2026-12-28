@@ -34,6 +34,17 @@ function Status({ error }: { error: string | null }) {
   );
 }
 
+/** Shown to others while Public history is off (REQ-013-AC10). */
+export function ClosedHistory({ waiting }: { waiting: boolean }) {
+  return (
+    <section className="page on">
+      <h1>Past games</h1>
+      <p>{waiting ? "You can see past games once an admin has accepted you." : "Sign in to see past games and the ranking."}</p>
+      <Link to="/">Back to the start</Link>
+    </section>
+  );
+}
+
 export function Results({ id, me }: { id: number; me?: number }) {
   const { navigate } = useRouter();
   const { data: g, error } = useLoad<GameDetail>(() => api.game(id), [id]);

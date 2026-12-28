@@ -3,8 +3,8 @@ package table
 import (
 	"encoding/json"
 
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
 	"github.com/jigneshvasoya/uno-game/code/internal/game"
-	"github.com/jigneshvasoya/uno-game/code/internal/theme"
 )
 
 // View is one player's table view (DES-001, Table view, with the fields
@@ -71,7 +71,7 @@ func (t *Table) ViewFor(viewer int64) View {
 func (t *Table) view(viewer int64) View {
 	s := &t.s
 	v := View{Version: s.Version, State: s.State, LastGame: s.LastGame, Ended: s.Ended, Players: []ViewPlayer{},
-		Theme: theme.OrDefault(s.Theme)}
+		Theme: t.shownTheme(s.Theme)}
 	seat := s.seatOf(viewer)
 	if seat < 0 {
 		for _, p := range s.Seats {
@@ -80,7 +80,7 @@ func (t *Table) view(viewer int64) View {
 		return v
 	}
 	v.You = &You{ID: viewer}
-	if h := t.themeHolder(); h != 0 {
+	if h := t.themeHolder(); h != 0 && t.features.On(feature.CardThemes) {
 		v.ThemeHolder = &h
 	}
 	v.Starter = s.Starter

@@ -12,9 +12,11 @@ React with TypeScript, built with Vite ([ADR-003](../../design/decisions/ADR-003
 | Path | Contents |
 |---|---|
 | `src/api.ts`, `src/types.ts` | The server's routes and the shapes they send |
-| `src/useSession.ts`, `src/useTableView.ts` | Who is signed in, and the latest table view from `/api/events` |
+| `src/useSession.ts`, `src/useTableView.ts` | Who is signed in, and what `/api/events` sends: the account, the features that are on and the latest table view |
 | `src/play.ts` | What the table shows for a view: controls, headings, seat order, announcements |
-| `src/screens/` | Home, Waiting to start, Table (with Paused and Choose a color), Results, Past games, Player |
+| `src/screens/` | Home, Waiting for an admin, Choose a password, Waiting to start, Table (with Paused and Choose a color), Results, Past games, Player |
+| `src/screens/admin/` | The admin area, loaded only when an admin opens it |
+| `src/testServer.ts` | Stand-in for the server, for tests |
 | `src/components/` | Card, Hand, dialogs, color shapes |
 | `public/cards/` | Card images, generated with `knowledge-base/card-deck/generate.py`. Do not edit them by hand. |
 | `public/fonts/` | Fredoka SemiBold and its license |

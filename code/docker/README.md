@@ -54,7 +54,7 @@ Never share `var/certs/key.pem`.
 
 Only this computer, because both ports are published on `127.0.0.1`. Going on the internet needs a design change first: a domain name, a public certificate, and the High findings in the [risk register](../../security/risk-register.md) closed.
 
-The server refuses an address for 15 minutes after 20 wrong PINs, and believes the player address that the proxy sends. `TRUSTED_PROXIES` in `compose.yaml` must stay the proxy's own address, because whoever is trusted there can claim any address and avoid the limit.
+The server refuses an address for 15 minutes after 20 wrong passwords, and believes the player address that the proxy sends. `TRUSTED_PROXIES` in `compose.yaml` must stay the proxy's own address, because whoever is trusted there can claim any address and avoid the limit.
 
 The proxy and the app share the network `172.31.250.0/29`. If Docker reports that the range is in use, change it in all four places in `compose.yaml`.
 

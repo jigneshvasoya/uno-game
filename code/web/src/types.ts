@@ -10,6 +10,20 @@ export interface Player {
   name: string;
 }
 
+/** The signed-in player (DES-005, Interfaces). */
+export interface Account extends Player {
+  state: "waiting" | "accepted" | "blocked";
+  mustChoosePassword: boolean;
+  admin: boolean;
+}
+
+/** The features that pages act on (DES-006, Feature flags). */
+export interface Features {
+  "sign-ups": boolean;
+  "card-themes": boolean;
+  "public-history": boolean;
+}
+
 export interface ViewPlayer extends Player {
   cards?: number;
   connected?: boolean;
@@ -34,7 +48,7 @@ export interface LastAction {
 }
 
 export interface Ended {
-  reason: "won" | "ended" | "expired";
+  reason: "won" | "ended" | "expired" | "admin";
   by: number;
 }
 
@@ -125,4 +139,46 @@ export interface ActionRequest {
   color?: Color;
   player?: number;
   version?: number;
+}
+
+// The admin area (DES-006, Interfaces).
+
+export interface User extends Player {
+  state: Account["state"];
+  admin: boolean;
+  createdAt: string;
+}
+
+export interface UserPage {
+  users: User[];
+  next: string;
+  waiting: number;
+}
+
+export interface AdminGame {
+  state: TableState;
+  players: { name: string; connected: boolean }[];
+  starter?: string;
+  startedAt?: string;
+  pausedAt?: string;
+  pausedBy?: string;
+  pauseReason?: View["pauseReason"];
+}
+
+export interface FeatureState {
+  id: string;
+  name: string;
+  description: string;
+  nextGame: boolean;
+  on: boolean;
+  changedBy?: string;
+  changedAt?: string;
+}
+
+export interface Activity {
+  id: number;
+  at: string;
+  actor: string;
+  action: string;
+  target: string;
 }

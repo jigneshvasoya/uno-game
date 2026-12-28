@@ -40,7 +40,7 @@ export function ThemeControl({ view }: { view: View }) {
       ) : (
         <small>Cards: {current.name}</small>
       )}
-      {open && (
+      {open && canChange && (
         <ThemePicker current={current.id} busy={busy} error={error} onChoose={choose} onCancel={() => setOpen(false)} />
       )}
     </span>

@@ -61,7 +61,7 @@ services:
       GIN_MODE: release
       DATABASE_URL: postgres://${POSTGRES_USER:-uno}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in code/docker/.env}@db:5432/${POSTGRES_DB:-uno}?sslmode=disable
       # The proxy's address below, and nothing else: whoever is trusted here
-      # can claim any player address and avoid the limit on wrong PINs.
+      # can claim any player address and avoid the limit on wrong passwords.
       TRUSTED_PROXIES: 172.31.250.2
     ports:
       # Plain HTTP, for checks and tests on this computer.

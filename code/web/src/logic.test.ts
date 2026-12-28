@@ -154,6 +154,13 @@ group("after a seat goes", () => {
     );
     expect(afterSeat(view({ state: "paused" }), { ...gone, ended: { reason: "expired", by: 0 } }, false)?.notice).toMatch(/24 hours/);
   });
+  // REQ-012-AC11
+  it("says that an admin ended the game", () => {
+    expect(afterSeat(view(), { ...gone, ended: { reason: "admin", by: 0 } }, false)).toEqual({
+      go: "/",
+      notice: "An admin ended the game. There is no winner.",
+    });
+  });
   it("does nothing while still seated", () => {
     expect(afterSeat(seated, seated, false)).toBeNull();
   });
@@ -161,7 +168,7 @@ group("after a seat goes", () => {
 
 group("messages and routes", () => {
   it("uses DES-002 texts by error code", () => {
-    expect(messageFor(new ApiError(401, "wrong_pin", "x"))).toBe("That name and PIN don't match. Try again.");
+    expect(messageFor(new ApiError(429, "too_many_attempts", "x"))).toBe("Too many tries. Wait 15 minutes, then try again.");
     expect(messageFor(new ApiError(409, "players_missing", "Waiting for Ben to come back."))).toBe("Waiting for Ben to come back.");
   });
   it("matches paths", () => {

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
 	"github.com/jigneshvasoya/uno-game/code/internal/game"
 	"github.com/jigneshvasoya/uno-game/code/internal/store"
 	"github.com/jigneshvasoya/uno-game/code/internal/theme"
@@ -45,6 +46,7 @@ const (
 	EndWon     = "won"
 	EndEnded   = "ended"
 	EndExpired = "expired"
+	EndAdmin   = "admin" // an admin ended it (DES-006)
 )
 
 // Store is what the table needs from internal/store.
@@ -56,7 +58,16 @@ type Store interface {
 	LastGameID(ctx context.Context) (int64, error)
 	PlayerTheme(ctx context.Context, id int64) (string, error)
 	SetPlayerTheme(ctx context.Context, id int64, theme string) error
+	// EndGameByAdmin is ClearCurrent with an entry in the admin activity.
+	EndGameByAdmin(ctx context.Context, admin, starter string) error
 }
+
+// Features tells the table which features are on (DES-006, Feature flags).
+type Features interface{ On(id string) bool }
+
+type allOn struct{}
+
+func (allOn) On(string) bool { return true }
 
 // Clock gives the time and runs functions later. Tests pass a fake.
 type Clock interface {
@@ -159,6 +170,7 @@ type Table struct {
 	clock    Clock
 	rnd      game.Rand
 	settings game.Settings
+	features Features
 
 	s snapshot
 	// playingSince is when the played time last started counting.
@@ -174,7 +186,7 @@ type Table struct {
 // paused, with nobody connected (DES-001, Failure handling).
 func New(ctx context.Context, st Store, clock Clock, rnd game.Rand, settings game.Settings) (*Table, error) {
 	t := &Table{
-		store: st, clock: clock, rnd: rnd, settings: settings,
+		store: st, clock: clock, rnd: rnd, settings: settings, features: allOn{},
 		conns: map[int64]int{}, gone: map[int64]Timer{}, subscribers: map[*Subscription]struct{}{},
 	}
 	last, err := st.LastGameID(ctx)
@@ -210,6 +222,19 @@ func New(ctx context.Context, st Store, clock Clock, rnd game.Rand, settings gam
 		t.armPauseTimer()
 	}
 	return t, nil
+}
+
+// UseFeatures sets where the table asks which features are on. Without it,
+// every feature is on. Call it before the table is used.
+func (t *Table) UseFeatures(f Features) { t.features = f }
+
+// Refresh sends every view again, after a feature was switched. The game and
+// its move version stay the same.
+func (t *Table) Refresh() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.s.Version++
+	t.broadcast()
 }
 
 // seatOf returns the seat of a player, or -1.
@@ -349,7 +374,9 @@ func (t *Table) Start(ctx context.Context, p Player) error {
 	if len(t.s.Seats) < game.MinPlayers {
 		return refuse(409, "not_enough_players", "At least 2 players are needed to start.")
 	}
-	g, err := game.New(len(t.s.Seats), t.settings, t.rnd)
+	settings := t.settings
+	settings.NoWildCancel = !t.features.On(feature.WildCancel) // kept for the whole game (REQ-013-AC9)
+	g, err := game.New(len(t.s.Seats), settings, t.rnd)
 	if err != nil {
 		return err
 	}
@@ -442,7 +469,11 @@ func (t *Table) End(ctx context.Context, p Player) error {
 
 // abandon ends the game without a winner. Nothing goes to the history.
 func (t *Table) abandon(ctx context.Context, reason string, by int64) error {
-	if err := t.store.ClearCurrent(ctx); err != nil {
+	return t.abandonWith(reason, by, func() error { return t.store.ClearCurrent(ctx) })
+}
+
+func (t *Table) abandonWith(reason string, by int64, clear func() error) error {
+	if err := clear(); err != nil {
 		log.Printf("table: clear: %v", err)
 		return refuse(503, "unavailable", "The game could not be saved. Try again.")
 	}
@@ -542,7 +573,7 @@ func (t *Table) Act(ctx context.Context, p Player, a ActionRequest) error {
 func (t *Table) finish(ctx context.Context, n snapshot, played int64) error {
 	g := n.Game
 	fg := store.FinishedGame{StartedAt: n.StartedAt, EndedAt: t.clock.Now().UTC(), PlayedMs: played,
-		Theme: n.Theme} // REQ-010-AC14
+		Theme: t.shownTheme(n.Theme)} // REQ-010-AC14, REQ-013-AC7
 	for i, seat := range n.Seats {
 		r := store.Result{PlayerID: seat.ID, Won: i == g.Winner, CardsLeft: len(g.Players[i].Hand), UnoMs: seat.UnoMs}
 		if i == g.Winner {
@@ -723,6 +754,15 @@ func (t *Table) themeHolder() int64 {
 	return 0
 }
 
+// shownTheme is the theme players see for a table's own theme: Classic while
+// card themes are turned off (REQ-013-AC7). The table keeps its own.
+func (t *Table) shownTheme(id string) string {
+	if !t.features.On(feature.CardThemes) {
+		return theme.Default
+	}
+	return theme.OrDefault(id)
+}
+
 // SetTheme changes the table's card theme. Only the theme holder can, at
 // any time (REQ-010-AC2, AC3, AC8, AC13, AC15). The game itself is not
 // changed, and the change keeps the move version, so a pending action is
@@ -733,6 +773,9 @@ func (t *Table) SetTheme(ctx context.Context, p Player, id string) error {
 	defer t.mu.Unlock()
 	if !theme.Valid(id) {
 		return refuse(400, "invalid_request", "That card theme does not exist.")
+	}
+	if !t.features.On(feature.CardThemes) {
+		return refuse(403, "feature_off", "Card themes are turned off.")
 	}
 	if t.s.seatOf(p.ID) < 0 {
 		return refuse(403, "not_in_game", "You are not in this game.")
