@@ -15,13 +15,13 @@
 | Criterion | About | Control and evidence | Status |
 |---|---|---|---|
 | CC1.1 to CC1.5 | Integrity, oversight, structure, competence and accountability of the organization | One owner; roles of the agents are written in [`.claude/agents/`](../../.claude/agents/). Nothing on staff, as there are none. | Outside the repository |
-| CC2.1 | Quality information for controls | [Traceability](../../design/traceability.md), [test reports](../../code/tests/README.md#reports) kept with each run and release, scan reports, [risk register](../risk-register.md) | Met |
+| CC2.1 | Quality information for controls | [Traceability](../../design/traceability.md), [test reports](../../code/tests/README.md#reports) kept with each run, and with each release from 1.0.2 on, scan reports, [risk register](../risk-register.md) | Met |
 | CC2.2 | Internal communication | Rules in [`CLAUDE.md`](../../CLAUDE.md) and the PR skill | Met |
 | CC2.3 | External communication | No way published to report a security problem | Gap |
 | CC3.1 | Clear objectives | Approved [requirements](../../requirements/README.md) | Met |
 | CC3.2 | Risks identified and analyzed | [TM-001](../threat-model/TM-001-uno-game.md) and the risk register; the owner has not reviewed them yet | Partial |
 | CC3.3 | Fraud considered | Cheating covered by T3, T10 and T15 | Partial |
-| CC3.4 | Changes that affect risk | `threat-model-agent` checked the model again for the proxy ([PR 26](https://github.com/jigneshvasoya/uno-game/pull/26)), the accounts and admin area ([PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)), the admin from `.env` ([PR 36](https://github.com/jigneshvasoya/uno-game/pull/36)) and this commit ([PR 39](https://github.com/jigneshvasoya/uno-game/pull/39)) | Met |
+| CC3.4 | Changes that affect risk | `threat-model-agent` checked the model again for the proxy ([PR 26](https://github.com/jigneshvasoya/uno-game/pull/26)), the accounts and admin area ([PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)) and the admin from `.env` ([PR 36](https://github.com/jigneshvasoya/uno-game/pull/36)). The later changes up to this commit were compared with the model in [PR 39](https://github.com/jigneshvasoya/uno-game/pull/39), without a new run of that agent | Met |
 | CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly, and [Tests workflow](../../.github/workflows/tests.yml), on every pull request. The [scans](https://github.com/jigneshvasoya/uno-game/actions/runs/52258613906) and the [tests](https://github.com/jigneshvasoya/uno-game/actions/runs/52258613922) passed on this commit | Partial |
 | CC4.2 | Weaknesses reported and followed up | Risk register, with owners and due dates; seven findings fixed so far, the last High one (SEC-003) in PR 31 | Partial |
 | CC5.1, CC5.2 | Controls chosen, including technical ones | Scans, agents and stages chosen against the threat model | Partial |
