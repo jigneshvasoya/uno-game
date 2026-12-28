@@ -1,6 +1,6 @@
 # Static analysis report
 
-- **Scanned:** 2026-12-28, at commit [`77ecb47`](https://github.com/jigneshvasoya/uno-game/commit/77ecb47), with the full git history
+- **Scanned:** 2026-12-28, at commit [`225c249`](https://github.com/jigneshvasoya/uno-game/commit/225c249), with the full git history
 - **Kept by:** `static-analysis-agent`, with `scripts/security.sh secrets`, `code` and `deps`
 
 ## Result

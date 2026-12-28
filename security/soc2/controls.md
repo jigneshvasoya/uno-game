@@ -1,6 +1,6 @@
 # SOC 2 control matrix
 
-- **Checked:** 2026-12-28, at commit [`77ecb47`](https://github.com/jigneshvasoya/uno-game/commit/77ecb47)
+- **Checked:** 2026-12-28, at commit [`225c249`](https://github.com/jigneshvasoya/uno-game/commit/225c249)
 - **Status:** `Met` has evidence today. `Partial` has some. `Gap` has none. `Outside the repository` needs the owner's answer.
 
 | Status | Criteria |
@@ -21,8 +21,8 @@
 | CC3.1 | Clear objectives | Approved [requirements](../../requirements/README.md) | Met |
 | CC3.2 | Risks identified and analyzed | [TM-001](../threat-model/TM-001-uno-game.md) and the risk register; the owner has not reviewed them yet | Partial |
 | CC3.3 | Fraud considered | Cheating covered by T3, T10 and T15 | Partial |
-| CC3.4 | Changes that affect risk | `threat-model-agent` checked the model again for the proxy ([PR 26](https://github.com/jigneshvasoya/uno-game/pull/26)), the accounts and admin area ([PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)) and the admin from `.env` ([PR 36](https://github.com/jigneshvasoya/uno-game/pull/36)). The later changes up to this commit were compared with the model in [PR 39](https://github.com/jigneshvasoya/uno-game/pull/39), without a new run of that agent | Met |
-| CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly, and [Tests workflow](../../.github/workflows/tests.yml), on every pull request. The [scans](https://github.com/jigneshvasoya/uno-game/actions/runs/52258613906) and the [tests](https://github.com/jigneshvasoya/uno-game/actions/runs/52258613922) passed on this commit | Partial |
+| CC3.4 | Changes that affect risk | `threat-model-agent` checked the model again for the proxy ([PR 26](https://github.com/jigneshvasoya/uno-game/pull/26)), the accounts and admin area ([PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)) and the admin from `.env` ([PR 36](https://github.com/jigneshvasoya/uno-game/pull/36)). The later changes up to this commit changed only tests, workflows, the license and guides. They were compared with the model for each release, without a new run of that agent | Met |
+| CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly, and [Tests workflow](../../.github/workflows/tests.yml), on every pull request. The [scans](https://github.com/jigneshvasoya/uno-game/actions/runs/52332352071) and the [tests](https://github.com/jigneshvasoya/uno-game/actions/runs/52332071969) passed on this commit | Partial |
 | CC4.2 | Weaknesses reported and followed up | Risk register, with owners and due dates; seven findings fixed so far, the last High one (SEC-003) in PR 31 | Partial |
 | CC5.1, CC5.2 | Controls chosen, including technical ones | Scans, agents and stages chosen against the threat model | Partial |
 | CC5.3 | Policies put into practice | One policy, with deadlines set by the owner and the rest in draft (SEC-020) | Gap |
@@ -39,7 +39,7 @@
 | CC7.3 | Events evaluated | No log to evaluate (SEC-008) | Gap |
 | CC7.4 | Incident response | No plan (SEC-020) | Gap |
 | CC7.5 | Recovery from incidents | No recovery plan (SEC-009, SEC-020) | Gap |
-| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (38), with staged approvals. Since 2026-12-28 the `protect-main` rule requires the tests, the security checks and an approval, and `review-agent` reviews changes to code, scripts and workflows. A release is cut only from a tested candidate, by the [`release` skill](../../.claude/skills/release/SKILL.md). There is one maintainer, so merges use the admin bypass for the approval and no second person reviews. | Partial |
+| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (42), with staged approvals. Since 2026-12-28 the `protect-main` rule requires the tests, the security checks and an approval, and `review-agent` reviews changes to code, scripts and workflows. A release is cut only from a tested candidate, by the [`release` skill](../../.claude/skills/release/SKILL.md). There is one maintainer, so merges use the admin bypass for the approval and no second person reviews. | Partial |
 | CC9.1 | Business disruption | [Compose restarts](../../code/docker/compose.yaml) the services | Partial |
 | CC9.2 | Vendors | GitHub, Docker Hub, Google's image registry and npm are used; no review on record | Outside the repository |
 

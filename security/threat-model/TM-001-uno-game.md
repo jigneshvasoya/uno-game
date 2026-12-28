@@ -1,7 +1,7 @@
 # TM-001: UNO game threat model
 
 - **Status:** Draft, for the project owner to review
-- **Checked:** 2026-12-28, at commit [`77ecb47`](https://github.com/jigneshvasoya/uno-game/commit/77ecb47). It covers the accounts and admin area from [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31) and [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), and the admin created from `.env` and the sample users from [PR 36](https://github.com/jigneshvasoya/uno-game/pull/36). Since then only the tests, the workflows, the license and guides changed ([PR 39](https://github.com/jigneshvasoya/uno-game/pull/39)), which adds no threat to the game.
+- **Checked:** 2026-12-28, at commit [`225c249`](https://github.com/jigneshvasoya/uno-game/commit/225c249). It covers the accounts and admin area from [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31) and [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), and the admin created from `.env` and the sample users from [PR 36](https://github.com/jigneshvasoya/uno-game/pull/36). Since then only the tests, the workflows, the license and guides changed ([PR 39](https://github.com/jigneshvasoya/uno-game/pull/39), [PR 41](https://github.com/jigneshvasoya/uno-game/pull/41) and [PR 42](https://github.com/jigneshvasoya/uno-game/pull/42)), which adds no threat to the game.
 - **Maintained by:** `threat-model-agent`
 - **Design:** [DES-001](../../design/architecture/DES-001-system-architecture.md), [DES-005](../../design/features/DES-005-accounts-and-approval.md), [DES-006](../../design/features/DES-006-admin-area-and-features.md)
 
