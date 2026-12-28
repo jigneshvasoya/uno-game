@@ -28,6 +28,16 @@ func TestSampleUsersAreReadyToTry(t *testing.T) {
 			s.t.Errorf("sample users by state: %v, want 3 accepted and 3 waiting", states)
 		}
 	})
+	s.step("only the real sample users are marked for the admin (REQ-014-AC6)", func() {
+		stranger := s.player("Sample " + unique("X"))
+		stranger.want(201, "POST", "/api/players", login(stranger.name, password))
+		defer admin.want(204, "POST", stranger.user("decline"), nil)
+		for _, u := range admin.want(200, "GET", "/api/admin/users?search=Sample", nil)["users"].([]any) {
+			if u := u.(map[string]any); u["sample"] != (u["name"] != stranger.name) {
+				s.t.Errorf("%v has the mark: %v", u["name"], u["sample"])
+			}
+		}
+	})
 	const name = "Sample Asha"
 	visitor := s.player(name)
 	s.step("nobody can guess their way into a sample user (REQ-014-AC4)", func() {

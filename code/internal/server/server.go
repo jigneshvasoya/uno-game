@@ -65,7 +65,7 @@ func New(opts Options) (http.Handler, error) {
 	}
 
 	r := gin.New()
-	r.Use(gin.Recovery(), limitBody(maxBodyBytes), slowBody(opts.slowLimit))
+	r.Use(browserRules, gin.Recovery(), limitBody(maxBodyBytes), slowBody(opts.slowLimit))
 	r.HandleMethodNotAllowed = true
 	if err := r.SetTrustedProxies(opts.TrustedProxies); err != nil {
 		return nil, err

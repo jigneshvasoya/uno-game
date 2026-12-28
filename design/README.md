@@ -27,6 +27,7 @@ How the game is built and why: the designs, decision records and diagrams. Maint
 | [ADR-011](decisions/ADR-011-admin-sign-in-lock.md) | Count wrong passwords for an admin by network address | Accepted |
 | [ADR-012](decisions/ADR-012-admin-from-env.md) | Create the admin from the settings file | Accepted |
 | [ADR-013](decisions/ADR-013-admin-password-hash.md) | Keep only a hash of the admin password in `.env` | Accepted |
+| [ADR-014](decisions/ADR-014-limited-database-account.md) | Run the app with a limited database account | Accepted |
 
 [API](api.md) lists every route of the server. [Traceability](traceability.md) links every requirement to its design, code and tests.
 

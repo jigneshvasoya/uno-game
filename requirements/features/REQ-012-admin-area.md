@@ -1,6 +1,6 @@
 # REQ-012: Admin area and user management
 
-- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); REQ-012-AC13 to AC16 approved [2026-12-28](../inbox/2026-12-28-admin-from-env-approval.md); AC17 to AC20 approved [2026-12-28](../inbox/2026-12-28-medium-findings-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); REQ-012-AC13 to AC16 approved [2026-12-28](../inbox/2026-12-28-admin-from-env-approval.md); AC17 to AC20 approved [2026-12-28](../inbox/2026-12-28-medium-findings-approval.md); the 3 days in AC9 approved [2026-12-28](../inbox/2026-12-28-low-findings-approval.md)
 - **Priority:** Must
 - **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md); [passwords](../inbox/2026-12-28-passwords.md); the owner's PIN reset from REQ-004-AC6; clearing the table from [SEC-003](../../security/risk-register.md); [the admin from .env](../inbox/2026-12-28-admin-from-env-and-sample-users.md); [medium findings](../inbox/2026-12-28-fix-medium-findings.md)
 - **Depends on:** REQ-004, REQ-007
@@ -41,7 +41,7 @@ As the administrator, I want pages where I can manage the site's users and the c
 - **REQ-012-AC6:** Given an admin in the admin area, when they open the users page, then they see every user with name, sign-up date and state (waiting, accepted or blocked), waiting users first, can search by name, and can accept or decline each waiting user (REQ-011).
 - **REQ-012-AC7:** Given an accepted player who is not an admin, when an admin blocks them, then all their sign-ins end at once and they cannot sign in until an admin unblocks them. With the right password they are told that they are blocked. Their finished games stay in the history and ranking.
 - **REQ-012-AC8:** Given a player is waiting for a game to start, when an admin blocks them, then they are removed from the table. Given they are in a started game, then the game pauses as if they had left (REQ-002-AC6), and the player who started it or an admin can end it.
-- **REQ-012-AC9:** Given a player who is not an admin forgot their password, when an admin resets it, then the admin is shown a random temporary password once, the old password or PIN stops working, and all that player's sign-ins end. The player keeps their history (REQ-004-AC6). An admin's own forgotten password is reset on the server computer (AC1).
+- **REQ-012-AC9:** Given a player who is not an admin forgot their password, when an admin resets it, then the admin is shown a random temporary password once, and that it works for 3 days (REQ-004-AC17), the old password or PIN stops working, and all that player's sign-ins end. The player keeps their history (REQ-004-AC6). An admin's own forgotten password is reset on the server computer (AC1).
 - **REQ-012-AC10:** Given an admin, when anyone tries to block them from the admin area, then it is refused, so that the site cannot lose its last admin by mistake.
 
 ### The current game

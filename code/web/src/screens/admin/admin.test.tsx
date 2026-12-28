@@ -12,7 +12,7 @@ import { waitingLine } from "./UsersPage";
 
 const me: Account = { id: 1, name: "Maya", state: "accepted", mustChoosePassword: false, admin: true };
 const at = "2026-12-28T09:12:00Z";
-const user = (id: number, name: string, state: User["state"], admin = false): User => ({ id, name, state, admin, createdAt: at });
+const user = (id: number, name: string, state: User["state"], admin = false): User => ({ id, name, state, admin, sample: false, createdAt: at });
 const list = [user(7, "Priya", "waiting"), user(2, "Arjun", "accepted"), user(4, "Ben", "blocked"), user(1, "Maya", "accepted", true)];
 
 function Shown() {
@@ -88,6 +88,16 @@ describe("Admin users page", () => {
     expect(screen.getByRole("heading", { name: "1 person is waiting for you" })).toBeTruthy();
     expect([waitingLine(0), waitingLine(2)]).toEqual(["Nobody is waiting for you", "2 people are waiting for you"]);
   });
+  // REQ-014-AC6
+  it("a real sample user is marked, and a stranger with such a name is not", async () => {
+    answer("GET /api/admin/users", 200, {
+      users: [{ ...user(8, "Sample Dev", "waiting"), sample: true }, user(9, "Sample Gita", "waiting")], next: "", waiting: 2,
+    });
+    open();
+    const row = async (name: string) => within((await screen.findByText(name)).closest("tr")!);
+    expect((await row("Sample Dev")).getByText("Sample user")).toBeTruthy();
+    expect((await row("Sample Gita")).queryByText("Sample user")).toBeNull();
+  });
   // REQ-012-AC7
   it("blocking a user must be confirmed", async () => {
     const u = open();
@@ -114,6 +124,7 @@ describe("Admin users page", () => {
     await u.click(await screen.findByRole("button", { name: "Reset password: Arjun" }));
     await u.click(within(screen.getByRole("dialog")).getByText("Reset password"));
     expect(await screen.findByText("mango-tidal-crisp-otter")).toBeTruthy();
+    expect(screen.getByText(/It works for 3 days\./)).toBeTruthy();
     // The list loads again behind the dialog, which keeps the focus.
     await waitFor(() => expect(sent("GET /api/admin/users")).toHaveLength(2));
     await waitFor(() => expect(screen.getByRole("button", { name: "Block: Arjun" })).toHaveProperty("disabled", false));

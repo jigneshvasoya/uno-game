@@ -43,6 +43,7 @@ type User struct {
 	Name      string    `json:"name"`
 	State     string    `json:"state"`
 	Admin     bool      `json:"admin"`
+	Sample    bool      `json:"sample"` // added by the server (REQ-014-AC6)
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -65,7 +66,7 @@ func (s *Store) Users(ctx context.Context, search, after string, limit int) (use
 	case after != "":
 		return nil, "", ErrCursor
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id, name, state, is_admin, created_at FROM players
+	rows, err := s.pool.Query(ctx, `SELECT id, name, state, is_admin, is_sample, created_at FROM players
 		WHERE position(lower($1) in lower(name)) > 0
 		  AND CASE WHEN $2 THEN state <> 'waiting' OR id > $3
 		           ELSE state <> 'waiting' AND lower(name) > lower($4) END
@@ -78,7 +79,7 @@ func (s *Store) Users(ctx context.Context, search, after string, limit int) (use
 	users = []User{}
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Name, &u.State, &u.Admin, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.State, &u.Admin, &u.Sample, &u.CreatedAt); err != nil {
 			return nil, "", err
 		}
 		users = append(users, u)
@@ -184,12 +185,13 @@ func (s *Store) Unblock(ctx context.Context, id int64, actor string) error {
 		execAll(ctx, id, `UPDATE players SET state = 'accepted' WHERE id = $1`))
 }
 
-// ResetPassword gives a player a temporary password and ends their sessions
-// (REQ-012-AC9).
+// ResetPassword gives a player a temporary password, which works for
+// TemporaryDays, and ends their sessions (REQ-012-AC9, REQ-004-AC17).
 func (s *Store) ResetPassword(ctx context.Context, id int64, hash, actor string) error {
 	return s.changeUser(ctx, id, actor, ActionResetPassword, notAdmin(func(Player) error { return nil }),
 		func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, `UPDATE players SET password_hash = $2, secret_kind = 'temporary', secret_ends_at = NULL WHERE id = $1`, id, hash); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE players SET password_hash = $2, secret_kind = 'temporary',
+				secret_ends_at = now() + make_interval(days => $3) WHERE id = $1`, id, hash, TemporaryDays); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, endSessions, id)

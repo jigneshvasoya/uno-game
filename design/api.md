@@ -25,11 +25,11 @@ Details: [DES-005, Interfaces](features/DES-005-accounts-and-approval.md#interfa
 
 | Method and path | Who | What it does | Errors |
 |---|---|---|---|
-| `POST /api/players` | Anyone | Sign up with `{name, password}`. `201` with a waiting account. | 400 `invalid_name`, `weak_password`; 403 `sign_ups_closed`, `sign_ups_full`; 409 `name_taken`, `already_changed`; 429 `too_many_sign_ups` |
-| `POST /api/session` | Anyone | Sign in with `{name, password}` | 400 `invalid_name`; 401 `wrong_password`; 403 `blocked`, `pin_ended`; 404 `unknown_name`; 409 `already_changed`; 429 `too_many_attempts` |
+| `POST /api/players` | Anyone | Sign up with `{name, password}`. `201` with a waiting account. | 400 `invalid_name`, `weak_password`; 403 `sign_ups_closed`, `sign_ups_full`; 409 `name_taken`, `name_too_similar`, `already_changed`; 429 `too_many_sign_ups` |
+| `POST /api/session` | Anyone | Sign in with `{name, password}` | 400 `invalid_name`; 401 `wrong_password`; 403 `blocked`, `pin_ended`, `password_ended`; 404 `unknown_name`; 409 `already_changed`; 429 `too_many_attempts` |
 | `GET /api/session` | Signed in | The account | |
 | `DELETE /api/session` | Anyone | Sign out | |
-| `PUT /api/session/password` | Signed in | Choose a password with `{current, new}`. Ends the player's other sessions and replaces this one's cookie. | 400 `weak_password`; 401 `wrong_password`; 403 `pin_ended`; 409 `already_changed`; 429 `too_many_attempts` |
+| `PUT /api/session/password` | Signed in | Choose a password with `{current, new}`. Ends the player's other sessions and replaces this one's cookie. | 400 `weak_password`; 401 `wrong_password`; 403 `pin_ended`, `password_ended`; 409 `already_changed`; 429 `too_many_attempts` |
 
 ## Live updates
 
@@ -71,12 +71,12 @@ Details: [DES-006, Interfaces](features/DES-006-admin-area-and-features.md#inter
 |---|---|---|---|
 | `POST /api/admin/session` | Admin | Open the admin area with `{password}` | 401 `wrong_password`; 429 `too_many_attempts` |
 | `DELETE /api/admin/session` | Admin | Close it | |
-| `GET /api/admin/users?search=&after=` | Open admin area | Users, 50 at a time, waiting ones first | 400 `invalid_request` |
+| `GET /api/admin/users?search=&after=` | Open admin area | Users, 50 at a time, waiting ones first. `sample` marks the real sample users. | 400 `invalid_request` |
 | `POST /api/admin/users/{id}/accept` | Open admin area | Accept a waiting player | 409 `already_changed` |
 | `POST /api/admin/users/{id}/decline` | Open admin area | Decline and delete a waiting account | 409 `already_changed` |
 | `POST /api/admin/users/{id}/block` | Open admin area | Block a player and take them off the table | 403 `is_admin`; 409 `already_changed` |
 | `POST /api/admin/users/{id}/unblock` | Open admin area | Unblock a player | 409 `already_changed` |
-| `POST /api/admin/users/{id}/reset-password` | Open admin area | Make a temporary password, shown once | 403 `is_admin`; 409 `already_changed` |
+| `POST /api/admin/users/{id}/reset-password` | Open admin area | Make a temporary password, shown once, that works for 3 days | 403 `is_admin`; 409 `already_changed` |
 | `GET /api/admin/game` | Open admin area | The current game, never its cards | |
 | `POST /api/admin/game/end` | Open admin area | End the game with `{startedAt}` | 409 `already_changed` |
 | `GET /api/admin/features` | Open admin area | Every feature with its value and last change | |

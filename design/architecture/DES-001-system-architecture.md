@@ -1,8 +1,8 @@
 # DES-001: System architecture
 
-- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture); accounts, passwords and admin changes approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the `proxy` and `db` images in [Deployment](#deployment) approved 2026-12-28 with [PR 28](https://github.com/jigneshvasoya/uno-game/pull/28); the first admin from `.env` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md); the limits, the security log and the 4 hours in [Security](#security), and the daily copies in [Deployment](#deployment), approved [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md)
+- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture); accounts, passwords and admin changes approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the `proxy` and `db` images in [Deployment](#deployment) approved 2026-12-28 with [PR 28](https://github.com/jigneshvasoya/uno-game/pull/28); the first admin from `.env` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md); the limits, the security log and the 4 hours in [Security](#security), and the daily copies in [Deployment](#deployment), approved [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md); browser rules in [Security](#security), and the `migrate` service, database accounts and container limits in [Deployment](#deployment), approved [2026-12-28](../../requirements/inbox/2026-12-28-low-findings-approval.md)
 - **Requirements:** REQ-001 to REQ-009 and REQ-011 to REQ-013; REQ-010 is in [DES-004](../features/DES-004-card-themes.md)
-- **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-009](../decisions/ADR-009-name-and-password.md) (replaces [ADR-004](../decisions/ADR-004-name-and-pin.md)), [ADR-005](../decisions/ADR-005-gin-server.md), [ADR-008](../decisions/ADR-008-https-proxy.md)
+- **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-009](../decisions/ADR-009-name-and-password.md) (replaces [ADR-004](../decisions/ADR-004-name-and-pin.md)), [ADR-005](../decisions/ADR-005-gin-server.md), [ADR-008](../decisions/ADR-008-https-proxy.md), [ADR-014](../decisions/ADR-014-limited-database-account.md)
 
 ## Overview
 
@@ -286,11 +286,22 @@ sequenceDiagram
 - **Floods:** sign-ups, open event streams and slow connections are limited; see [DES-005](../features/DES-005-accounts-and-approval.md#limits-against-floods).
 - **Security log:** sign-ups, sign-ins, wrong passwords, locks and games are kept in the database for 90 days, for admins only ([DES-006](../features/DES-006-admin-area-and-features.md#security-log)).
 - **Input:** request bodies are limited to 4 KB and names to 20 characters. Names are shown only as text. Changes from other sites are refused by checking `Origin`.
+- **Browser rules:** every answer carries the headers below, as a second line of defense if a script ever gets into a page.
+
+  | Header | Effect |
+  |---|---|
+  | `Content-Security-Policy` | Scripts, styles, images, fonts and requests only from the game itself, nothing written inside the page, and no other site may show the game in a frame |
+  | `X-Frame-Options: DENY` | The same for frames, for older browsers |
+  | `X-Content-Type-Options: nosniff` | A file is only what the server says it is |
+  | `Referrer-Policy: no-referrer` | Other sites do not learn the game's addresses |
+  | `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy: same-origin` | Other sites cannot reach into the game's window or load its files |
+  | `Permissions-Policy` | No camera, microphone, location or payment |
+  | `Strict-Transport-Security`, one year | The browser keeps to HTTPS. Sent only over HTTPS and never for `localhost` or a bare address: there it would also force HTTPS on the plain port 8080 and on every other program of the computer. |
 
 - **HTTPS:** players use the proxy's HTTPS address. The proxy and the app's own port listen on `127.0.0.1`, so nothing outside the computer can reach the game.
 - **Player addresses:** the app believes forwarding headers only from the proxy's fixed address, so the limit on wrong passwords counts each player's own address. While the game is on one computer, that is a single address.
 - **Proxy:** runs without root, without Linux capabilities and on a read-only file system. It shares a network with `app` and cannot reach `db`.
-- **Database:** reachable only inside the Compose network, never published on a host port. The password comes from an `.env` file that Git ignores, and is never built into an image.
+- **Database:** reachable only inside the Compose network, never published on a host port. The app signs in with an account that can read and write the game's rows but not change tables, accounts or old log entries ([ADR-014](../decisions/ADR-014-limited-database-account.md)). The passwords come from an `.env` file that Git ignores, and are never built into an image.
 
 ## Testing
 
@@ -335,7 +346,9 @@ flowchart LR
     DB[(db<br>PostgreSQL)]
     VOL[[volume: pgdata]]
     BAK[backup<br>once a day]
-    APP -- "DATABASE_URL" --> DB
+    MIG[migrate<br>before each start]
+    MIG -- "tables and accounts" --> DB
+    APP -- "rows only" --> DB
     DB --- VOL
     DB --> BAK
   end
@@ -349,7 +362,7 @@ flowchart LR
   class P client
   class PROXY proxy
   class APP app
-  class DB,BAK db
+  class DB,BAK,MIG db
   class VOL,COPIES volume
   style Compose fill:#F8FAFC,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:6 4,color:#334155
 ```
@@ -357,8 +370,9 @@ flowchart LR
 | Service | Image | Notes |
 |---|---|---|
 | `proxy` | The Traefik program from its official image, pinned to a major version, on the same small base as `app` | Publishes `HTTPS_PORT` (default 8443) on `127.0.0.1`. Ends HTTPS and passes every request to `app`. Starts once `app` is healthy. Health check: `traefik healthcheck`. |
-| `app` | Built from the project's Dockerfile, with the client embedded | Publishes `PORT` (default 8080) on `127.0.0.1`, for checks and tests on the same computer. Starts once `db` is healthy. Restarts unless stopped. Health check: the server binary run with `-healthcheck`, which calls `/healthz` and exits 0 or 1, because the image has no shell or `curl`. |
+| `app` | Built from the project's Dockerfile, with the client embedded | Publishes `PORT` (default 8080) on `127.0.0.1`, for checks and tests on the same computer. Starts once `migrate` has succeeded. Restarts unless stopped. Health check: the server binary run with `-healthcheck`, which calls `/healthz` and exits 0 or 1, because the image has no shell or `curl`. |
 | `db` | Built from the official `postgres` image, pinned to a major version, with security fixes it does not have yet | Runs as the `postgres` user, not root. Not published to the host. Data on the named volume `pgdata`. Health check: `pg_isready`. |
+| `migrate` | The `app` image, run as `uno-server migrate` | Runs before the app starts, then ends. Signs in as the database's owner, applies new migrations, and creates the app's account or renews its password and rights. |
 | `backup` | The `db` image | Copies the database to `var/backups` once a day, as the computer's user, and keeps the newest three copies there, release copies included. A copy counts only once `pg_restore` can read it. Not published. Healthy while the last daily copy is at most 25 hours old. |
 
 | Setting | Used by | Default |
@@ -366,12 +380,24 @@ flowchart LR
 | `HTTPS_PORT` | `proxy` | `8443` |
 | `PORT` | `app` | `8080` |
 | `TRUSTED_PROXIES` | `app` | The proxy's fixed address on the network it shares with `app` |
-| `DATABASE_URL` | `app` | Built from the settings below: `postgres://USER:PASSWORD@db:5432/DB?sslmode=disable`. TLS is not used inside the Compose network. |
-| `POSTGRES_DB`, `POSTGRES_USER` | `db`, `app`, `backup` | `uno`, `uno`; can be changed in `.env` |
-| `POSTGRES_PASSWORD` | `db`, `app`, `backup` | None. Set in `.env`, which Git ignores; Compose refuses to start without it. |
+| `DATABASE_URL` | `app` | Built from the settings below, with `APP_DB_PASSWORD`: `postgres://uno_app:PASSWORD@db:5432/DB?sslmode=disable`. TLS is not used inside the Compose network. |
+| `POSTGRES_DB`, `POSTGRES_USER` | `db`, `migrate`, `backup` | `uno`, `uno`; can be changed in `.env` |
+| `POSTGRES_PASSWORD` | `db`, `migrate`, `backup` | None. Set in `.env`, which Git ignores; Compose refuses to start without it. |
+| `APP_DB_PASSWORD` | `migrate`, `app` | A random one that `scripts/stack.sh` writes to `.env` when there is none |
+
+Every service runs without root, without Linux capabilities, without a way to gain rights, and on a read-only file system. Only `db` writes to its volume and `backup` to its folder. Each also has a limit on memory and on the number of processes, so that one cannot take the whole computer:
+
+| Service | Memory | Processes |
+|---|---|---|
+| `proxy` | 256 MB | 200 |
+| `app` | 512 MB | 200 |
+| `db` | 1 GB | 200 |
+| `backup`, `migrate` | 256 MB | 100 |
+
+The images are built from base images pinned to exact contents (a digest), so the same commit always starts from the same files. The weekly scan reports a base image with a known flaw, and [the Docker guide](../../code/docker/README.md) says how to move to a newer one.
 
 - Stopping or rebuilding the stack keeps the data; only removing the volume loses it. The copies then still hold the games up to a day before: while the database holds fewer finished games than the last copy, no daily copy is made, so they are not replaced. They are on the same computer, so losing that loses both.
 - **Certificate:** `scripts/stack.sh` makes a self-signed certificate for `localhost` when there is none, or when it is about to expire. It lasts a year. It cannot sign other certificates, and Git ignores it and its key. Browsers show a warning until the owner accepts or trusts it.
 - **Addresses:** players use `https://localhost:8443`. A sign-in there does not carry over to `http://localhost:8080`, because browsers keep `Secure` cookies away from plain HTTP.
 - **Opening to the internet** is a later change to this design. It needs a domain name, a public certificate, which Traefik can fetch and renew by itself, and the High findings in the [risk register](../../security/risk-register.md) closed.
-- Running the server outside Compose, for development, needs only `DATABASE_URL` pointing at any PostgreSQL.
+- Running the server outside Compose, for development, needs only `DATABASE_URL` pointing at any PostgreSQL. The server applies the migrations itself when that account may.

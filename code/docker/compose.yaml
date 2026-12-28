@@ -9,8 +9,18 @@
 
 name: uno-game
 
+# No service may gain rights, write outside its own places or take all of the
+# computer's memory (DES-001, Deployment).
+x-locked: &locked
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   proxy:
+    <<: *locked
+    mem_limit: 256m
+    pids_limit: 200
     build: ./proxy
     image: uno-game-proxy:local
     restart: unless-stopped
@@ -38,9 +48,6 @@ services:
     depends_on:
       app:
         condition: service_healthy
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
     healthcheck:
       test: ["CMD", "/usr/local/bin/traefik", "healthcheck", "--ping"]
       interval: 10s
@@ -49,6 +56,9 @@ services:
       retries: 3
 
   app:
+    <<: *locked
+    mem_limit: 512m
+    pids_limit: 200
     build:
       context: ..
       dockerfile: docker/Dockerfile
@@ -59,7 +69,8 @@ services:
     environment:
       PORT: "8080"
       GIN_MODE: release
-      DATABASE_URL: postgres://${POSTGRES_USER:-uno}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in code/docker/.env}@db:5432/${POSTGRES_DB:-uno}?sslmode=disable
+      # An account that can play and no more, which migrate sets up (ADR-014).
+      DATABASE_URL: postgres://uno_app:${APP_DB_PASSWORD:?run scripts/stack.sh up, which sets APP_DB_PASSWORD in code/docker/.env}@db:5432/${POSTGRES_DB:-uno}?sslmode=disable
       # The proxy's address below, and nothing else: whoever is trusted here
       # can claim any player address and avoid the limit on wrong passwords.
       TRUSTED_PROXIES: 172.31.250.2
@@ -79,6 +90,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       # The image has no shell or curl; the server binary checks its own /healthz.
       test: ["CMD", "/usr/local/bin/uno-server", "-healthcheck"]
@@ -87,7 +100,25 @@ services:
       start_period: 10s
       retries: 3
 
+  # Updates the database as its owner and sets up the app's account, then ends.
+  # The app never gets the owner's password (ADR-014).
+  migrate:
+    <<: *locked
+    mem_limit: 256m
+    pids_limit: 100
+    image: uno-game:local # which app builds
+    command: [migrate]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-uno}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in code/docker/.env}@db:5432/${POSTGRES_DB:-uno}?sslmode=disable
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run scripts/stack.sh up, which sets APP_DB_PASSWORD in code/docker/.env}
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
+    <<: *locked
+    mem_limit: 1g
+    pids_limit: 200
     build: ./db
     image: uno-game-db:local
     restart: unless-stopped
@@ -99,17 +130,21 @@ services:
       # PostgreSQL 18 images keep their data under /var/lib/postgresql/18/,
       # so the volume is mounted one level up.
       - pgdata:/var/lib/postgresql
+    tmpfs: [/tmp, /var/run/postgresql] # the only other places PostgreSQL writes to
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 3s
       retries: 10
-    # Only the app and the backups reach the database, over the compose network.
+    # Only the app, migrate and the backups reach the database, over the compose network.
     # No port is published to the host.
 
   # Copies the database to var/backups once a day and keeps the newest three.
   # scripts/stack.sh makes the folder and starts this.
   backup:
+    <<: *locked
+    mem_limit: 256m
+    pids_limit: 100
     image: uno-game-db:local # which db builds
     restart: unless-stopped
     init: true
@@ -131,9 +166,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
     healthcheck:
       # Healthy while there is a copy from the last 25 hours.
       test: ["CMD-SHELL", "find /backups -name 'uno-daily-*.dump' -mmin -1500 | grep -q ."]
@@ -146,6 +178,9 @@ services:
   # Prints the hash of ADMIN_PASSWORD, for scripts/stack.sh, and ends. Nothing
   # else starts it (ADR-013).
   admin-hash:
+    <<: *locked
+    mem_limit: 256m
+    pids_limit: 100
     image: uno-game:local # which app builds
     profiles: [tools]
     command: [admin, hash]
@@ -153,9 +188,6 @@ services:
       ADMIN_NAME: ${ADMIN_NAME:-Admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     network_mode: none
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
 
 networks:
   # The proxy and the app only, so the proxy cannot reach the database. The

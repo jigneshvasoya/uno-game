@@ -16,7 +16,8 @@ Run <code>scripts/build.sh</code> with Node installed, or use the Vite dev serve
 `
 
 // clientHandler serves the embedded web client for any path outside /api.
-// Unknown paths get index.html, so the client can route them itself.
+// Unknown paths get index.html, so the client can route them itself. So do
+// folders, whose files are nobody's business (SEC-032).
 func clientHandler(client fs.FS) gin.HandlerFunc {
 	var files http.Handler
 	if client != nil {
@@ -37,10 +38,7 @@ func clientHandler(client fs.FS) gin.HandlerFunc {
 			return
 		}
 		name := strings.TrimPrefix(path.Clean(p), "/")
-		if name == "" {
-			name = "."
-		}
-		if _, err := fs.Stat(client, name); err != nil {
+		if info, err := fs.Stat(client, name); err != nil || info.IsDir() {
 			c.FileFromFS("/", http.FS(client)) // index.html
 			return
 		}

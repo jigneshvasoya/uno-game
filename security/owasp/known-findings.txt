@@ -9,27 +9,11 @@
 # The scan prints the key of each new finding: check:ID, zap:RULE,
 # semgrep:RULE:FILE or trivy:CVE. Remove a line as soon as its fix lands.
 
-# Security headers. SEC-016 is rated Low: no way to inject a script was found.
-check:header-csp         SEC-016  No security headers
-check:header-frame       SEC-016  No security headers
-check:header-nosniff     SEC-016  No security headers
-check:header-hsts        SEC-016  No security headers
-check:header-referrer    SEC-016  No security headers
-zap:10038                SEC-016  Content-Security-Policy
-zap:10020                SEC-016  X-Frame-Options
-zap:10021                SEC-016  X-Content-Type-Options
-zap:10035                SEC-016  Strict-Transport-Security
-
-check:directory-lists    SEC-032  Folders of the client list their files
-check:pinned-images      SEC-018  Base images are pinned by tag
+zap:10035  false-positive  Strict-Transport-Security is left out for localhost on purpose, and check:header-hsts tests it with a domain name
 
 semgrep:cookie-missing-secure:code/internal/server/auth.go  false-positive  Secure is set whenever the request came over HTTPS, which check:cookie tests
 
 # Found by the threat model and other reviews. The report leaves out fixed and accepted ones.
-risk:A02  SEC-014  Database superuser, and containers without limits
 risk:A06  SEC-021  Test players in the game's own database
-risk:A06  SEC-031  Names like a sample user
 risk:A07  SEC-012  Unused PINs can be guessed from a database copy
-risk:A07  SEC-015  Look-alike names
-risk:A07  SEC-025  Temporary passwords never expire
 risk:A04  SEC-012  Unused PINs are weakly protected in a database copy

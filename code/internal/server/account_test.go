@@ -382,6 +382,39 @@ func TestPinStopsWorkingAtItsEndDate(t *testing.T) {
 	}
 }
 
+// REQ-004-AC17: a temporary password works for 3 days, and then neither to
+// sign in nor to choose a password. Only who knows it learns that it ended.
+func TestTemporaryPasswordStopsWorkingAfterThreeDays(t *testing.T) {
+	ts := newGameServer(t)
+	maya, b, early := newBrowser(t, ts), newBrowser(t, ts), newBrowser(t, ts)
+	maya.admin("Maya")
+	b.play("Arjun")
+	reset := func() map[string]string {
+		maya.want(204, "POST", "/api/admin/session", map[string]string{"password": testPassword})
+		pw := maya.want(200, "POST", ts.user("Arjun", "reset-password"), nil)["password"].(string)
+		return map[string]string{"name": "Arjun", "password": pw}
+	}
+	temporary := reset()
+	ts.clock.advance(3*24*time.Hour - time.Millisecond)
+	early.want(200, "POST", "/api/session", temporary)
+	ts.clock.advance(time.Millisecond)
+	logged := len(ts.store.security)
+	b.wantCode(403, "password_ended", "POST", "/api/session", temporary)
+	b.wantCode(401, "wrong_password", "POST", "/api/session", login("Arjun"))
+	early.wantCode(403, "password_ended", "PUT", "/api/session/password", map[string]string{"current": temporary["password"], "new": testPassword})
+	early.wantCode(401, "wrong_password", "PUT", "/api/session/password", map[string]string{"current": testPassword, "new": "another good one"})
+	if n := len(ts.store.security) - logged; n != 2 {
+		t.Errorf("%d entries in the security log, want the 2 wrong passwords", n)
+	}
+	b.wantCode(403, "password_ended", "POST", "/api/session", temporary)
+
+	temporary = reset()
+	b.want(200, "POST", "/api/session", temporary)
+	b.want(204, "PUT", "/api/session/password", map[string]string{"current": temporary["password"], "new": testPassword})
+	ts.clock.advance(4 * 24 * time.Hour)
+	b.want(200, "POST", "/api/session", login("Arjun")) // a chosen password has no end
+}
+
 // ADR-011: addresses that belong to one connection count as one.
 func TestAddressesOfOneConnectionCountAsOne(t *testing.T) {
 	for ip, want := range map[string]string{

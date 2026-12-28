@@ -133,7 +133,7 @@ export function UsersPage({ me, run, busy }: PageProps) {
                       <b>{u.id === me.id ? `${u.name} (you)` : u.name}</b>
                     </td>
                     <td>
-                      <State user={u} />
+                      <State user={u} /> {u.sample && <span className="tag">Sample user</span>}
                     </td>
                     <td>{shortDate(u.createdAt)}</td>
                     <td>
@@ -211,7 +211,7 @@ function Temporary({ name, password, onDone }: { name: string; password: string;
       <h2>New password for {name}</h2>
       <p className="code">{password}</p>
       <p>
-        Give this to {name} yourself. It is shown only once. {name} must choose a new password after signing in.
+        Give this to {name} yourself. It is shown only once. It works for 3 days. {name} must choose a new password after signing in.
       </p>
       <span className="row center">
         {navigator.clipboard && <button onClick={copy}>Copy</button>}

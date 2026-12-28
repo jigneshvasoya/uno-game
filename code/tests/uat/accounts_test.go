@@ -37,6 +37,13 @@ func TestPlayersManageTheirPasswords(t *testing.T) {
 		admin.want(204, "POST", maya.user("accept"), nil)
 		s.player("other").wantCode(409, "name_taken", "POST", "/api/players", login(strings.ToUpper(maya.name), password))
 	})
+	s.step("a name that mixes alphabets or has no letter is refused (REQ-004-AC15)", func() {
+		s.player("other").wantCode(400, "invalid_name", "POST", "/api/players", login("M\u0430"+maya.name[2:], password)) // a Cyrillic a
+		s.player("other").wantCode(400, "invalid_name", "POST", "/api/players", login("...", password))
+	})
+	s.step("a name that looks like an existing player's is refused (REQ-004-AC16)", func() {
+		s.player("other").wantCode(409, "name_too_similar", "POST", "/api/players", login("Ma-"+maya.name[2:]+".", password))
+	})
 	s.step("a wrong password is refused (REQ-004-AC2)", func() {
 		phone.wantCode(401, "wrong_password", "POST", "/api/session", login(maya.name, wrongPassword))
 	})

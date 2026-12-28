@@ -177,7 +177,7 @@ If the backup fails, delete only the unfinished `.part` file. The release stands
    COMPOSE_FILE=code/docker/compose.yaml:var/stack/dns-workaround.yaml scripts/stack.sh rebuild
    ```
 
-   It must say `built version: X.Y.Z`. A number with `-dev` means that the clone is not exactly the release.
+   The script adds a missing `APP_DB_PASSWORD` to `code/docker/.env` by itself. It must say `built version: X.Y.Z`. A number with `-dev` means that the clone is not exactly the release.
 
 4. Check it: `scripts/stack.sh status` shows four healthy containers and the new version, the counts are the same as before, and the smoke suite passes. Never run the UAT suite here.
 
