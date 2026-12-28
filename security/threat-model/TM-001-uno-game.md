@@ -1,7 +1,7 @@
 # TM-001: UNO game threat model
 
 - **Status:** Draft, for the project owner to review
-- **Checked:** 2026-12-28, at commit [`b59d64f`](https://github.com/jigneshvasoya/uno-game/commit/b59d64f0706fb5bd807e4b425387852b5d315540)
+- **Checked:** 2026-12-28, at commit [`b59d64f`](https://github.com/jigneshvasoya/uno-game/commit/b59d64f0706fb5bd807e4b425387852b5d315540). T1 and T2 were checked again with their fixes in PR 24.
 - **Maintained by:** `threat-model-agent`
 - **Design:** [DES-001](../../design/architecture/DES-001-system-architecture.md)
 
@@ -115,7 +115,7 @@ A rating combines how easy the attack is with how much it harms play or accounts
 | T3 | Hold the only table with two throwaway accounts | Denial of service | **High** | 2027-01-27 | Anyone can sign up, start and pause. [Only the starter can resume or end](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/internal/table/table.go), and a pause lasts 24 hours. The owner has no command to clear the table. |
 | T4 | Read PINs and cookies on the network | Information disclosure | **High** | 2027-01-27 | The stack serves plain HTTP and publishes its port on every network interface. The HTTPS proxy is planned but not provided. |
 | T5 | Create accounts without limit | Denial of service | Medium | 2027-03-28 | Sign-up has no rate limit, and each one costs about 67 ms of processor time. **Tested:** 60 of 60 accounts created in 4 seconds. Names can be taken in bulk. |
-| T6 | Exhaust memory or connections | Denial of service | Medium | 2027-03-28 | Visitors can open unlimited event streams, and a stalled request body never times out. The sign-in limiter never forgets a name: 1 million names kept 82 MB. **Tested.** |
+| T6 | Exhaust memory or connections | Denial of service | Medium | 2027-03-28 | Visitors can open unlimited event streams, and a stalled request body never times out. The sign-in limiter keeps names with wrong PINs and names it refused, and never clears them: 1 million names kept 82 MB. **Tested.** |
 | T7 | Keep using a stolen PIN or session | Spoofing | Medium | 2027-03-28 | Sessions last 90 days, and a new PIN hash does not end them. The [owner's PIN reset command is not built](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/design/traceability.md) (REQ-004-AC6). An open stream keeps showing the player's view after sign-out. **Tested.** |
 | T8 | Attack or cheat without leaving a trace | Repudiation | Medium | 2027-03-28 | There is no log of sign-ins, lockouts, new accounts or moves, so PIN guessing would go unnoticed. |
 | T9 | Lose the history | Denial of service | Medium | 2027-03-28 | Results sit on one Docker volume, and no backup is set up. |

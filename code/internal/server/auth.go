@@ -138,7 +138,9 @@ type try struct {
 // begin counts a sign-in for name from addr as a wrong PIN before the PIN is
 // checked, so that sign-ins sent at the same moment cannot pass the limits
 // together. It returns nil when the sign-in must be refused. Otherwise the
-// caller ends the try with wrong, right or cancel.
+// caller ends the try with wrong, right or cancel. Right PINs also count while
+// they are being checked, so a sixth sign-in for one name at the same moment
+// can be refused; trying again works.
 func (l *limiter) begin(name, addr string) *try {
 	l.mu.Lock()
 	defer l.mu.Unlock()

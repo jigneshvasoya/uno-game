@@ -38,7 +38,15 @@ The server refuses an address for 15 minutes after 20 wrong PINs. Behind a proxy
 | On the Docker host, forwarding to the published port | The gateway of the stack's network: `docker network inspect uno-game_default --format '{{(index .IPAM.Config 0).Gateway}}'` |
 | In a container on the stack's network | That container's address. Give it a fixed one. |
 
-- The proxy must add the player's address to `X-Forwarded-For`, as nginx does with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`.
+The proxy must send three headers. For nginx:
+
+```nginx
+proxy_set_header Host $http_host;                              # or sign-in is refused as cross-site
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;   # the player's address
+proxy_set_header X-Forwarded-Proto $scheme;                    # marks the session cookie Secure
+```
+
+- Let players reach only the proxy, and close the game's own port to them at the router or hosting firewall. Docker can pass on direct connections from the gateway's address, and those could then claim any address. Docker's published ports bypass `ufw`.
 - Check the gateway again after `down`, because Docker can choose another one.
 - Never use a wide range such as `0.0.0.0/0`. Anyone in a trusted range can claim any address and avoid the limit.
 - Leave it empty without a proxy.
