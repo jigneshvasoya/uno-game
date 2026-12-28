@@ -6,7 +6,7 @@
 #   scripts/security.sh staged   gitleaks over staged changes (the pre-commit hook)
 #   scripts/security.sh code     golangci-lint with gosec, and Semgrep
 #   scripts/security.sh deps     govulncheck and Trivy over Go modules and npm packages
-#   scripts/security.sh image    hadolint, then Trivy over the app and database images
+#   scripts/security.sh image    hadolint, then Trivy over the app, database and proxy images
 #   scripts/security.sh lint     shellcheck and actionlint
 #   scripts/security.sh full     everything except staged (default)
 #
