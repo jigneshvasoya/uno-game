@@ -30,9 +30,12 @@ jobs:
         with:
           fetch-depth: 0 # gitleaks reads the whole history
           persist-credentials: false
-      - name: Build the app image
+      - name: Build the images
         if: matrix.suite == 'image'
-        run: docker build -f code/docker/Dockerfile -t uno-game:local code
+        run: |
+          docker build -f code/docker/Dockerfile -t uno-game:local code
+          docker build -t uno-game-db:local code/docker/db
+          docker build -t uno-game-proxy:local code/docker/proxy
       - name: Scan
         run: scripts/security.sh "$SUITE"
         env:

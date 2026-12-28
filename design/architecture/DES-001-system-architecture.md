@@ -350,9 +350,9 @@ flowchart LR
 
 | Service | Image | Notes |
 |---|---|---|
-| `proxy` | Official `traefik` image, pinned to a major version | Publishes `HTTPS_PORT` (default 8443) on `127.0.0.1`. Ends HTTPS and passes every request to `app`. Starts once `app` is healthy. Health check: `traefik healthcheck`. |
+| `proxy` | The Traefik program from its official image, pinned to a major version, on the same small base as `app` | Publishes `HTTPS_PORT` (default 8443) on `127.0.0.1`. Ends HTTPS and passes every request to `app`. Starts once `app` is healthy. Health check: `traefik healthcheck`. |
 | `app` | Built from the project's Dockerfile, with the client embedded | Publishes `PORT` (default 8080) on `127.0.0.1`, for checks and tests on the same computer. Starts once `db` is healthy. Restarts unless stopped. Health check: the server binary run with `-healthcheck`, which calls `/healthz` and exits 0 or 1, because the image has no shell or `curl`. |
-| `db` | Official `postgres` image, pinned to a major version | Not published to the host. Data on the named volume `pgdata`. Health check: `pg_isready`. |
+| `db` | Built from the official `postgres` image, pinned to a major version, with security fixes it does not have yet | Runs as the `postgres` user, not root. Not published to the host. Data on the named volume `pgdata`. Health check: `pg_isready`. |
 
 | Setting | Used by | Default |
 |---|---|---|

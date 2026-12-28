@@ -5,6 +5,8 @@ Dockerfiles and compose files, maintained by `build-agent`.
 | File | Purpose |
 |---|---|
 | `Dockerfile` | Builds the React client with Node, then the Go server with the client embedded, into a small non-root image. The build context is `code/`. |
+| `db/Dockerfile` | The official PostgreSQL image with a fixed busybox and without `gosu` |
+| `proxy/Dockerfile` | Traefik from its official image, on a base without a shell |
 | `Dockerfile.dockerignore` | Files kept out of that build context |
 | `compose.yaml` | Runs the whole game: the HTTPS proxy, the server and PostgreSQL |
 | `proxy/traefik.yaml` | Sends the proxy's requests to the server, and names the certificate |
@@ -29,9 +31,9 @@ Use one address to play. `http://localhost:8080` also answers, for checks and te
 
 | Service | Image | Notes |
 |---|---|---|
-| `proxy` | `traefik:v3` | Ends HTTPS, on `HTTPS_PORT` (default 8443). Runs as you, without extra rights, and cannot reach the database. |
+| `proxy` | Built from `proxy/Dockerfile` | Ends HTTPS, on `HTTPS_PORT` (default 8443). Runs as you, without extra rights, and cannot reach the database. |
 | `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release`, `DATABASE_URL` and `TRUSTED_PROXIES`. Published on `PORT` (default 8080), without HTTPS. Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
-| `db` | `postgres:18-alpine` | Data in the `pgdata` volume. Not published to the host. The app starts once it is healthy. |
+| `db` | Built from `db/Dockerfile` | Runs as the `postgres` user. Data in the `pgdata` volume. Not published to the host. The app starts once it is healthy. |
 
 ## The certificate
 
@@ -65,7 +67,7 @@ docker run --rm -p 8080:8080 -e DATABASE_URL=postgres://... uno-game
 
 ## Scan the images
 
-`scripts/security.sh image` checks the Dockerfile and the app, PostgreSQL and proxy images. Build the stack first, or set `IMAGE` to the image to scan. The latest result is in the [image scan report](../../security/image-scans/report.md).
+`scripts/security.sh image` checks the three Dockerfiles and their images. Build the stack first. A rebuild reuses layers built earlier; to pick up newer base images and packages, run `docker compose -f code/docker/compose.yaml build --pull --no-cache` before `scripts/stack.sh rebuild`. The latest result is in the [image scan report](../../security/image-scans/report.md).
 
 ## Not covered yet
 

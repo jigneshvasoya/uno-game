@@ -28,7 +28,7 @@ Only Docker is needed. Each tool runs from an image pinned by digest.
 | `scripts/security.sh secrets` | Secrets in the git history and working files | [gitleaks](https://github.com/gitleaks/gitleaks) |
 | `scripts/security.sh code` | Security and quality of the Go, TypeScript, Docker and workflow code | [golangci-lint](https://golangci-lint.run) with [gosec](https://github.com/securego/gosec), [Semgrep](https://github.com/semgrep/semgrep) |
 | `scripts/security.sh deps` | Known flaws in Go modules and npm packages | [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck), [Trivy](https://github.com/aquasecurity/trivy) |
-| `scripts/security.sh image` | The Dockerfile, and the app, PostgreSQL and proxy images | [hadolint](https://github.com/hadolint/hadolint), Trivy |
+| `scripts/security.sh image` | The Dockerfiles, and the app, PostgreSQL and proxy images | [hadolint](https://github.com/hadolint/hadolint), Trivy |
 | `scripts/security.sh lint` | Shell scripts and workflows | [shellcheck](https://github.com/koalaman/shellcheck), [actionlint](https://github.com/rhysd/actionlint) |
 | `scripts/security.sh` | All of the above | |
 

@@ -2,8 +2,8 @@
 # Manages the Docker Compose stack in code/docker/compose.yaml (HTTPS
 # proxy, server and PostgreSQL), which build-agent keeps running between builds.
 #
-#   scripts/stack.sh up       start the stack, building the image only if it is missing
-#   scripts/stack.sh rebuild  rebuild the image from the current checkout and restart the app
+#   scripts/stack.sh up       start the stack, building the images only if one is missing
+#   scripts/stack.sh rebuild  rebuild the images from the current checkout and restart the app
 #                             (both also make or renew the HTTPS certificate)
 #   scripts/stack.sh status   show the containers, the built commit and /healthz
 #   scripts/stack.sh logs     follow the app's logs
@@ -102,17 +102,18 @@ record_build() {
 case "${1:-status}" in
   up)
     ensure_cert
-    if docker image inspect uno-game:local >/dev/null 2>&1; then
+    if docker image inspect uno-game:local uno-game-db:local uno-game-proxy:local >/dev/null 2>&1; then
       docker compose up -d app
     else
-      docker compose up -d --build app
+      docker compose build
+      docker compose up -d app
       record_build
     fi
     wait_healthy
     start_proxy ;;
   rebuild)
     ensure_cert
-    docker compose build app
+    docker compose build
     docker compose up -d --wait db
     docker compose up -d --no-deps --force-recreate app
     wait_healthy
