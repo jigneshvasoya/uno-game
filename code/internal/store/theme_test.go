@@ -7,7 +7,7 @@ import (
 )
 
 // REQ-010-AC5, AC9, AC12, AC14: a player's last pick, and each game's theme.
-func TestThemes(t *testing.T) {
+func TestPickedThemesAreRememberedForPlayersAndGames(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	maya, err := s.CreatePlayer(ctx, "Maya", "h")

@@ -26,9 +26,9 @@ const view = (over: Partial<View>): View => ({
   ...over,
 });
 
-describe("themes", () => {
+describe("Card themes", () => {
   // REQ-010-AC6, AC12
-  it("finds each theme's images and falls back to Classic", () => {
+  it("each theme has its own pictures, and an unknown one shows Classic", () => {
     expect(cardSrc("red-7")).toBe("/cards/red-7.svg");
     expect(cardSrc("red-7", "classic")).toBe("/cards/red-7.svg");
     expect(cardSrc("back", "neon-night")).toBe("/themes/neon-night/back.svg");
@@ -38,7 +38,7 @@ describe("themes", () => {
   });
 
   // REQ-010-AC6, AC10: cards follow the table's theme and keep their alt text
-  it("draws cards in the table's theme", () => {
+  it("cards are drawn in the theme of the table", () => {
     render(
       <ThemeContext.Provider value="bold-pop">
         <Card card="blue-6" />
@@ -48,7 +48,7 @@ describe("themes", () => {
   });
 
   // REQ-010-AC3, AC13: only the holder gets the button
-  it("offers the choice only to the theme holder", () => {
+  it("only the player who holds the choice can change the theme", () => {
     render(<ThemeControl view={view({ theme: "retro-comic" })} />);
     expect(screen.getByRole("button", { name: "Cards: Retro Comic" })).toBeTruthy();
     cleanup();
@@ -58,7 +58,7 @@ describe("themes", () => {
   });
 
   // REQ-010-AC1: every theme by name with a preview, the one in use marked
-  it("lists every theme and marks the one in use", () => {
+  it("every theme is listed and the one in use is marked", () => {
     const onChoose = vi.fn();
     render(<ThemePicker current="neon-night" onChoose={onChoose} onCancel={() => {}} />);
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];

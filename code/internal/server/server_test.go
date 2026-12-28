@@ -31,7 +31,7 @@ func do(h http.Handler, method, target string, body io.Reader) *httptest.Respons
 	return rec
 }
 
-func TestHealthz(t *testing.T) {
+func TestHealthPageAnswersOnlyGetRequests(t *testing.T) {
 	h := newHandler(t, Options{})
 	for method, want := range map[string]int{
 		http.MethodGet:  http.StatusOK,
@@ -47,7 +47,7 @@ type fakeDB struct{ err error }
 
 func (f fakeDB) Ping(context.Context) error { return f.err }
 
-func TestHealthzChecksDatabase(t *testing.T) {
+func TestHealthPageFailsWhenTheDatabaseIsDown(t *testing.T) {
 	for _, tc := range []struct {
 		db   fakeDB
 		want int
@@ -61,7 +61,7 @@ func TestHealthzChecksDatabase(t *testing.T) {
 	}
 }
 
-func TestRejectsUntrustedProxyConfig(t *testing.T) {
+func TestInvalidTrustedProxyStopsTheServer(t *testing.T) {
 	if _, err := New(Options{TrustedProxies: []string{"not-an-ip"}}); err == nil {
 		t.Error("New accepted an invalid trusted proxy")
 	}
@@ -69,7 +69,7 @@ func TestRejectsUntrustedProxyConfig(t *testing.T) {
 
 // Every route in DES-001, Interfaces, exists. Until implemented, each answers
 // 501 with the error body from DES-001, Errors.
-func TestRoutesWithoutStoreAre501(t *testing.T) {
+func TestEveryRouteAnswersEvenWithoutADatabase(t *testing.T) {
 	h := newHandler(t, Options{})
 	routes := []string{
 		"POST /api/players", "POST /api/session", "DELETE /api/session",
@@ -92,28 +92,28 @@ func TestRoutesWithoutStoreAre501(t *testing.T) {
 	}
 }
 
-func TestUnknownAPIPathIsJSON404(t *testing.T) {
+func TestUnknownAPIAddressIsNotFound(t *testing.T) {
 	rec := do(newHandler(t, Options{}), http.MethodGet, "/api/nope", nil)
 	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"not_found"`) {
 		t.Errorf("GET /api/nope = %d %q, want 404 not_found", rec.Code, rec.Body.String())
 	}
 }
 
-func TestWrongMethodOnAPIIs405(t *testing.T) {
+func TestWrongMethodOnTheAPIIsRefused(t *testing.T) {
 	rec := do(newHandler(t, Options{}), http.MethodGet, "/api/game/join", nil)
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("GET /api/game/join = %d, want 405", rec.Code)
 	}
 }
 
-func TestPlaceholderWithoutClient(t *testing.T) {
+func TestPlaceholderPageShowsWithoutTheWebClient(t *testing.T) {
 	rec := do(newHandler(t, Options{}), http.MethodGet, "/", nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "not built") {
 		t.Errorf("GET / = %d %q, want placeholder", rec.Code, rec.Body.String())
 	}
 }
 
-func TestServesEmbeddedClient(t *testing.T) {
+func TestWebClientOpensOnEveryPageAddress(t *testing.T) {
 	client := fstest.MapFS{
 		"index.html":    {Data: []byte("<p>app</p>")},
 		"assets/app.js": {Data: []byte("console.log(1)")},
@@ -134,7 +134,7 @@ func TestServesEmbeddedClient(t *testing.T) {
 	}
 }
 
-func TestBodyIsLimited(t *testing.T) {
+func TestOversizedRequestsAreCutOff(t *testing.T) {
 	r := gin.New()
 	r.Use(limitBody(maxBodyBytes))
 	var readErr error

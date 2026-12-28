@@ -83,6 +83,9 @@ func (m *memStore) EndGameByAdmin(_ context.Context, admin, starter string) erro
 func (m *memStore) FinishGame(_ context.Context, g store.FinishedGame) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.failSave {
+		return 0, errors.New("disk full")
+	}
 	m.finished = append(m.finished, g)
 	m.state = nil
 	return int64(len(m.finished)), nil
@@ -219,7 +222,7 @@ func act(t *testing.T, tb *Table, p Player, a ActionRequest) error {
 }
 
 // REQ-001-AC1, AC6, AC7, AC11
-func TestJoinAndStart(t *testing.T) {
+func TestPlayersJoinAndOnlyTheFirstCanStart(t *testing.T) {
 	tb, _, _ := newTable(t)
 	seat(t, tb, maya)
 	wantCode(t, tb.Start(ctx, maya), "not_enough_players")
@@ -239,7 +242,7 @@ func TestJoinAndStart(t *testing.T) {
 }
 
 // REQ-001-AC3, AC4, AC8
-func TestJoinRefused(t *testing.T) {
+func TestNobodyJoinsAFullOrStartedGame(t *testing.T) {
 	tb, _, _ := newTable(t)
 	for i := int64(1); i <= 10; i++ {
 		seat(t, tb, Player{ID: i, Name: "P"})
@@ -251,7 +254,7 @@ func TestJoinRefused(t *testing.T) {
 }
 
 // REQ-001-AC10, REQ-001-AC11
-func TestRemovedAfterSixtySecondsWhileWaiting(t *testing.T) {
+func TestWaitingPlayerIsRemovedAfter60SecondsOffline(t *testing.T) {
 	tb, _, clock := newTable(t)
 	subs := seat(t, tb, maya, arjun)
 	tb.Unsubscribe(subs[maya.ID])
@@ -268,7 +271,7 @@ func TestRemovedAfterSixtySecondsWhileWaiting(t *testing.T) {
 }
 
 // REQ-008-AC5: a refresh inside 60 seconds goes unnoticed.
-func TestRefreshKeepsSeat(t *testing.T) {
+func TestQuickRefreshDoesNotPauseTheGame(t *testing.T) {
 	tb, _, clock := newTable(t)
 	subs := seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -282,7 +285,7 @@ func TestRefreshKeepsSeat(t *testing.T) {
 }
 
 // REQ-002-AC6, REQ-007-AC1, AC2, AC7, AC8
-func TestDisconnectPausesAndResume(t *testing.T) {
+func TestGamePausesForAnOfflinePlayerAndResumesWhenTheyReturn(t *testing.T) {
 	tb, _, clock := newTable(t)
 	subs := seat(t, tb, maya, arjun, sofia)
 	must(t, tb.Start(ctx, maya))
@@ -307,7 +310,7 @@ func TestDisconnectPausesAndResume(t *testing.T) {
 }
 
 // REQ-007-AC3, AC6: a pause keeps everything as it was.
-func TestPauseKeepsGame(t *testing.T) {
+func TestPauseKeepsEveryCardAndTheTurn(t *testing.T) {
 	tb, _, _ := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -331,7 +334,7 @@ func cardStrings(cs []game.Card) []string {
 }
 
 // REQ-002-AC6: leaving during a game pauses it and keeps the seat.
-func TestLeavePauses(t *testing.T) {
+func TestLeavingPausesTheGameAndKeepsTheSeat(t *testing.T) {
 	tb, _, _ := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -343,7 +346,7 @@ func TestLeavePauses(t *testing.T) {
 }
 
 // REQ-007-AC9
-func TestPausedForADayEnds(t *testing.T) {
+func TestGamePausedFor24HoursEndsWithoutAWinner(t *testing.T) {
 	tb, st, clock := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -360,7 +363,7 @@ func TestPausedForADayEnds(t *testing.T) {
 }
 
 // REQ-007-AC11
-func TestEndPausedGame(t *testing.T) {
+func TestOnlyTheStarterEndsAPausedGame(t *testing.T) {
 	tb, st, _ := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -375,7 +378,7 @@ func TestEndPausedGame(t *testing.T) {
 }
 
 // REQ-007-AC10, REQ-008-AC1: a restart brings the game back paused.
-func TestRestartLoadsPaused(t *testing.T) {
+func TestGameComesBackPausedAfterAServerRestart(t *testing.T) {
 	tb, st, clock := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -392,7 +395,7 @@ func TestRestartLoadsPaused(t *testing.T) {
 }
 
 // REQ-002-AC2, AC3
-func TestRefusedMovesChangeNothing(t *testing.T) {
+func TestRefusedMoveChangesNothing(t *testing.T) {
 	tb, _, _ := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -410,7 +413,7 @@ func TestRefusedMovesChangeNothing(t *testing.T) {
 }
 
 // A connection change does not make a chosen move out of date.
-func TestConnectionChangeKeepsVersionValid(t *testing.T) {
+func TestMoveStillCountsWhenSomeoneReconnects(t *testing.T) {
 	tb, _, _ := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -421,7 +424,7 @@ func TestConnectionChangeKeepsVersionValid(t *testing.T) {
 }
 
 // DES-001, Failure handling: a move that cannot be saved is refused.
-func TestSaveFailureKeepsGame(t *testing.T) {
+func TestMoveThatCannotBeSavedIsRefused(t *testing.T) {
 	tb, st, _ := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -434,7 +437,7 @@ func TestSaveFailureKeepsGame(t *testing.T) {
 }
 
 // REQ-002-AC4: no view holds another player's cards.
-func TestViewsHideOtherHands(t *testing.T) {
+func TestNobodySeesTheHandOfAnotherPlayer(t *testing.T) {
 	tb, _, _ := newTable(t)
 	subs := seat(t, tb, maya, arjun, sofia)
 	must(t, tb.Start(ctx, maya))
@@ -522,7 +525,7 @@ func playSomething(t *testing.T, tb *Table, players []Player) {
 }
 
 // REQ-002-AC5, REQ-006-AC1 to AC3: the game ends, results and times saved.
-func TestFinishSavesResults(t *testing.T) {
+func TestFinishedGameSavesScoresAndTimes(t *testing.T) {
 	tb, st, clock := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -558,7 +561,7 @@ func TestFinishSavesResults(t *testing.T) {
 }
 
 // REQ-006-AC6: the first time to UNO is kept.
-func TestFirstUnoTimeKept(t *testing.T) {
+func TestFirstTimeToUnoIsKept(t *testing.T) {
 	tb, _, clock := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
@@ -579,7 +582,7 @@ func TestFirstUnoTimeKept(t *testing.T) {
 
 // REQ-009-AC11: only the challenger sees the revealed hand; everyone sees
 // the outcome.
-func TestChallengeReveal(t *testing.T) {
+func TestOnlyTheChallengerSeesTheRevealedHand(t *testing.T) {
 	tb, _, _ := newTable(t)
 	seat(t, tb, maya, arjun, sofia)
 	must(t, tb.Start(ctx, maya))
@@ -598,7 +601,7 @@ func TestChallengeReveal(t *testing.T) {
 	}
 }
 
-func TestJoinNames(t *testing.T) {
+func TestNamesAreListedInWords(t *testing.T) {
 	for in, want := range map[string]string{"Ben": "Ben", "Ben,Sofia": "Ben and Sofia", "A,B,C": "A, B and C"} {
 		if got := joinNames(strings.Split(in, ",")); got != want {
 			t.Errorf("joinNames(%s) = %q, want %q", in, got, want)

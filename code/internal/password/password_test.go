@@ -10,7 +10,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-func TestHashAndCheck(t *testing.T) {
+func TestOnlyTheRightPasswordMatchesItsHash(t *testing.T) {
 	ctx := context.Background()
 	h, err := Hash(ctx, "correct horse")
 	if err != nil {
@@ -42,7 +42,7 @@ func TestHashAndCheck(t *testing.T) {
 }
 
 // The same letters typed as one or two code points are the same password.
-func TestAccentsMatchAcrossDevices(t *testing.T) {
+func TestAccentedPasswordMatchesOnEveryDevice(t *testing.T) {
 	h, err := Hash(context.Background(), "caf\u00e9 au lait")
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestAccentsMatchAcrossDevices(t *testing.T) {
 }
 
 // REQ-004-AC9: a PIN from before passwords still checks out.
-func TestCheckOldPin(t *testing.T) {
+func TestPinFromBeforePasswordsStillMatches(t *testing.T) {
 	b, err := bcrypt.GenerateFromPassword([]byte("246810"), bcrypt.MinCost)
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestCheckOldPin(t *testing.T) {
 	}
 }
 
-func TestCheckRefusesBrokenHashes(t *testing.T) {
+func TestDamagedHashNeverMatches(t *testing.T) {
 	for _, h := range []string{"", "x", "$argon2id$v=19$m=1,t=0,p=1$AAAA$AAAA", "$argon2id$v=1$m=1,t=1,p=1$AAAA$AAAA", "$argon2i$v=19$m=1,t=1,p=1$AAAA$AAAA"} {
 		if ok, err := Check(context.Background(), h, "anything"); ok || err == nil {
 			t.Errorf("Check with hash %q = %v, %v; want an error", h, ok, err)
@@ -75,35 +75,38 @@ func TestCheckRefusesBrokenHashes(t *testing.T) {
 }
 
 // REQ-004-AC7
-func TestProblem(t *testing.T) {
+func TestWeakPasswordsAreRefusedWithAReason(t *testing.T) {
 	for _, tc := range []struct {
+		what     string
 		pw, name string
 		admin    bool
 		want     string
 	}{
-		{"1234567", "Maya", false, "at least 8"},
-		{"zq7 kfp", "Maya", false, "at least 8"},
-		{"zq7 kfpw", "Maya", false, ""},
-		{"äöüßéèñç", "Maya", false, ""}, // characters, not bytes
-		{"äöüßéèñ", "Maya", false, "at least 8"},
-		{"zq7 kfpw xy", "Maya", true, "at least 12"},
-		{"zq7 kfpw xyz", "Maya", true, ""},
-		{"MAYA the great", "Maya The Great", false, "your name"},
-		{"password", "Maya", false, "too common"},
-		{"PassWord", "Maya", false, "too common"},
-		{"\xff\xfe\xfd\xfc\xff\xfe\xfd\xfc", "Maya", false, "can't be read"},
+		{"7 digits are too short", "1234567", "Maya", false, "at least 8"},
+		{"7 characters are too short", "zq7 kfp", "Maya", false, "at least 8"},
+		{"8 characters with a space are fine", "zq7 kfpw", "Maya", false, ""},
+		{"8 accented letters are fine", "äöüßéèñç", "Maya", false, ""}, // characters, not bytes
+		{"7 accented letters are too short", "äöüßéèñ", "Maya", false, "at least 8"},
+		{"11 characters are too short for an admin", "zq7 kfpw xy", "Maya", true, "at least 12"},
+		{"12 characters are fine for an admin", "zq7 kfpw xyz", "Maya", true, ""},
+		{"the player's own name is refused", "MAYA the great", "Maya The Great", false, "your name"},
+		{"a common password is refused", "password", "Maya", false, "too common"},
+		{"a common password with capitals is refused", "PassWord", "Maya", false, "too common"},
+		{"unreadable characters are refused", "\xff\xfe\xfd\xfc\xff\xfe\xfd\xfc", "Maya", false, "can't be read"},
 	} {
-		got := Problem(tc.pw, tc.name, tc.admin)
-		if (tc.want == "") != (got == "") || !strings.Contains(got, tc.want) {
-			t.Errorf("Problem(%q, %q, %v) = %q, want %q", tc.pw, tc.name, tc.admin, got, tc.want)
-		}
+		t.Run(tc.what, func(t *testing.T) {
+			got := Problem(tc.pw, tc.name, tc.admin)
+			if (tc.want == "") != (got == "") || !strings.Contains(got, tc.want) {
+				t.Errorf("Problem(%q, %q, %v) = %q, want %q", tc.pw, tc.name, tc.admin, got, tc.want)
+			}
+		})
 	}
 	if n := len(common()); n < 38_000 {
 		t.Errorf("only %d common passwords are built in", n)
 	}
 }
 
-func TestTemporary(t *testing.T) {
+func TestTemporaryPasswordsAreFourRandomWords(t *testing.T) {
 	if n := len(words()); n != 2048 {
 		t.Fatalf("%d words, want 2048", n)
 	}
@@ -118,7 +121,7 @@ func TestTemporary(t *testing.T) {
 }
 
 // DES-005, Cost of a check: a fifth check waits, and gives up in the end.
-func TestChecksAtOnceAreLimited(t *testing.T) {
+func TestPasswordChecksWaitForAFreeSlot(t *testing.T) {
 	waitLimit = 20 * time.Millisecond
 	defer func() { waitLimit = maxWait }()
 	for range maxChecks {

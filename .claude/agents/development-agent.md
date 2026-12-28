@@ -18,6 +18,8 @@ You implement approved designs in Go, with tests.
    - **Smoke:** when a new critical path appears
    - **UAT:** at least one per acceptance criterion
    - **Regression:** one per defect fixed, shown to fail before the fix
+
+   Give each test and case a name that reads as a sentence and says what must be true, as [Name a test](../../code/tests/README.md#name-a-test) shows.
 4. Run `gofmt -l .` and `go test -race ./...` in `code/`, then `scripts/test.sh full`, `scripts/security.sh code` and `scripts/security.sh deps`. Fix real findings; send a suspected false positive to `static-analysis-agent` instead of silencing it.
 5. Update your columns in `design/traceability.md`.
 

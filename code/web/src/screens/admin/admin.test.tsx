@@ -36,10 +36,10 @@ afterEach(cleanup);
 
 const status = () => screen.getByRole("status").textContent;
 
-describe("the password dialog", () => {
+describe("Admin password", () => {
   const needed = { error: "admin_password_needed", message: "x" };
   // REQ-012-AC3, AC5
-  it("opens when the area is closed, then does what was asked", async () => {
+  it("the password is asked when the admin area is closed, then the request goes on", async () => {
     answerOnce("GET /api/admin/users", 401, needed);
     const u = open();
     const field = await screen.findByLabelText("Password for Maya");
@@ -61,7 +61,7 @@ describe("the password dialog", () => {
     await waitFor(() => expect(status()).toBe("Priya can play now."));
     expect(sent("POST /api/admin/users/7/accept")).toHaveLength(2);
   });
-  it("goes Home with Escape, or when the role is gone", async () => {
+  it("Escape leaves the admin area, and so does losing the admin role", async () => {
     answer("GET /api/admin/users", 401, needed);
     const u = open();
     await screen.findByLabelText("Password for Maya");
@@ -74,9 +74,9 @@ describe("the password dialog", () => {
   });
 });
 
-describe("Users", () => {
+describe("Admin users page", () => {
   // REQ-012-AC6, AC10, REQ-011-AC4
-  it("offers what each user allows", async () => {
+  it("each user has only the buttons that fit their state", async () => {
     open();
     const row = async (name: RegExp) => within((await screen.findByText(name)).closest("tr")!);
     const buttons = async (name: RegExp) => (await row(name)).queryAllByRole("button").map((b) => b.textContent);
@@ -88,7 +88,7 @@ describe("Users", () => {
     expect([waitingLine(0), waitingLine(2)]).toEqual(["Nobody is waiting for you", "2 people are waiting for you"]);
   });
   // REQ-012-AC7
-  it("asks before blocking, and returns the focus", async () => {
+  it("blocking a user must be confirmed", async () => {
     const u = open();
     answer("POST /api/admin/users/2/block", 204);
     const block = await screen.findByRole("button", { name: "Block: Arjun" });
@@ -102,7 +102,7 @@ describe("Users", () => {
     expect(sent("GET /api/admin/users")).toHaveLength(2);
   });
   // REQ-012-AC9
-  it("shows a temporary password until Done", async () => {
+  it("a temporary password is shown until Done", async () => {
     const u = open();
     answer("POST /api/admin/users/2/reset-password", 200, { password: "mango-tidal-crisp-otter" });
     const quick = fetch;
@@ -123,14 +123,14 @@ describe("Users", () => {
     expect(screen.queryByText("mango-tidal-crisp-otter")).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "1 person is waiting for you" }));
   });
-  it("shows the new list when another admin was faster", async () => {
+  it("the list is refreshed when another admin was faster", async () => {
     const u = open();
     answer("POST /api/admin/users/7/accept", 409, { error: "already_changed", message: "This user changed in the meantime." });
     await u.click(await screen.findByRole("button", { name: "Accept: Priya" }));
     await waitFor(() => expect(status()).toBe("This user changed in the meantime."));
     expect(sent("GET /api/admin/users")).toHaveLength(2);
   });
-  it("adds further pages below", async () => {
+  it("more users are added below the list", async () => {
     answer("GET /api/admin/users", 200, { users: list, next: "nMaya", waiting: 1 });
     const u = open();
     const more = await screen.findByText("Show more users");
@@ -142,13 +142,13 @@ describe("Users", () => {
   });
 });
 
-describe("Current game", () => {
+describe("Admin game page", () => {
   const game: AdminGame = {
     state: "paused", starter: "Sofia", startedAt: at, pausedAt: at, pausedBy: "Sofia", pauseReason: "paused",
     players: [{ name: "Sofia", connected: true }, { name: "Arjun", connected: false }],
   };
   // REQ-012-AC11
-  it("ends the game that the page shows", async () => {
+  it("an admin ends the game shown on the page, and no other", async () => {
     answer("GET /api/admin/game", 200, game);
     answer("POST /api/admin/game/end", 204);
     const u = open("/admin/game");
@@ -159,7 +159,7 @@ describe("Current game", () => {
     expect(await screen.findByText("No game is running.")).toBeTruthy();
     expect(sent("POST /api/admin/game/end")).toEqual([{ startedAt: at }]);
   });
-  it("says why it is paused", () => {
+  it("says why the game is paused", () => {
     expect(pausedLine(game)).toBe("Sofia paused it.");
     expect(pausedLine({ ...game, pauseReason: "left" })).toBe("Sofia left, so it paused.");
     expect(pausedLine({ ...game, pausedBy: undefined, pauseReason: "disconnected" })).toMatch(/restarted/);
@@ -167,9 +167,9 @@ describe("Current game", () => {
   });
 });
 
-describe("Features and Activity", () => {
+describe("Admin features and activity", () => {
   // REQ-013-AC1
-  it("switches a feature and says so in words", async () => {
+  it("a feature is switched and the page says so in words", async () => {
     const flag = { id: "wild-cancel", name: "Wild cancels Wild Draw 4", description: "D.", nextGame: true, on: true };
     answer("GET /api/admin/features", 200, { features: [flag] });
     answer("PUT /api/admin/features/wild-cancel", 204);
@@ -188,7 +188,7 @@ describe("Features and Activity", () => {
     expect(status()).toBe("Wild cancels Wild Draw 4 is off now, from the next game.");
   });
   // REQ-012-AC12
-  it("lists what admins did", async () => {
+  it("the activity lists what admins did", async () => {
     const a = { id: 3, at, actor: "Maya", action: "block", target: "Ben" };
     answer("GET /api/admin/activity", 200, { activity: [a], more: true });
     const u = open("/admin/activity");

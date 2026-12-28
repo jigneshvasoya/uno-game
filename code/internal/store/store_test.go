@@ -18,13 +18,13 @@ func testURL(t *testing.T) string {
 	return url
 }
 
-func TestOpenRejectsEmptyURL(t *testing.T) {
+func TestDatabaseNeedsAnAddress(t *testing.T) {
 	if _, err := Open(context.Background(), ""); err == nil {
 		t.Fatal("Open(\"\") succeeded, want error")
 	}
 }
 
-func TestMigrationsAreNumberedInOrder(t *testing.T) {
+func TestDatabaseUpdatesAreNumberedInOrder(t *testing.T) {
 	m, err := loadMigrations()
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestMigrationsAreNumberedInOrder(t *testing.T) {
 	}
 }
 
-func TestOpenFailsWhenDatabaseUnreachable(t *testing.T) {
+func TestOpeningAnUnreachableDatabaseFails(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if _, err := Open(ctx, "postgres://nobody:x@127.0.0.1:1/none?connect_timeout=1"); err == nil {
@@ -42,7 +42,7 @@ func TestOpenFailsWhenDatabaseUnreachable(t *testing.T) {
 	}
 }
 
-func TestOpenMigratesAndIsRepeatable(t *testing.T) {
+func TestOpeningTheDatabaseTwiceUpdatesItOnce(t *testing.T) {
 	url := testURL(t)
 	ctx := context.Background()
 	for i := 0; i < 2; i++ { // the second open must find nothing to do

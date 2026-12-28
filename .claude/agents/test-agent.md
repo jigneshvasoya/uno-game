@@ -49,7 +49,7 @@ State the level you chose and why in your report.
 
 ### 3. Test the whole system
 
-Check that every acceptance criterion in scope has a test that would fail if the criterion were broken, and add the missing ones. Test across the whole system: complete games with several players, simultaneous moves, out-of-turn and illegal moves, disconnecting and reconnecting, and attempts to see another player's hand. Cover what the approved requirements include.
+Check that every acceptance criterion in scope has a test that would fail if the criterion were broken, and add the missing ones, [named](../../code/tests/README.md#name-a-test) as sentences that say what must be true. Test across the whole system: complete games with several players, simultaneous moves, out-of-turn and illegal moves, disconnecting and reconnecting, and attempts to see another player's hand. Cover what the approved requirements include.
 
 ### 4. Record the result
 

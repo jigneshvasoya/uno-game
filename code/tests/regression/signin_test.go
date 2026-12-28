@@ -28,18 +28,35 @@ const (
 )
 
 // signInStore has only what signing in needs. Calling anything else panics.
+// Every name exists. "Boss" is an admin, and "Stranger" waits for one.
 type signInStore struct {
 	server.Store
-	hash string
+	hash     string
+	sessions *sync.Map // the player of each session, by token
 }
 
 // PlayerByName takes a moment, as a database does, so that sign-ins overlap.
 func (s signInStore) PlayerByName(_ context.Context, name string) (store.Player, error) {
 	time.Sleep(5 * time.Millisecond)
-	return store.Player{ID: 1, Name: name, PasswordHash: s.hash, SecretKind: store.SecretPassword, State: store.StateAccepted, Admin: strings.EqualFold(name, "Boss")}, nil
+	p := store.Player{ID: 1, Name: name, PasswordHash: s.hash, SecretKind: store.SecretPassword, State: store.StateAccepted, Admin: strings.EqualFold(name, "Boss")}
+	if name == "Stranger" {
+		p.State = store.StateWaiting
+	}
+	return p, nil
 }
 
-func (signInStore) CreateSession(context.Context, string, store.Player, time.Time) error { return nil }
+func (s signInStore) CreateSession(_ context.Context, token string, p store.Player, _ time.Time) error {
+	s.sessions.Store(token, p)
+	return nil
+}
+
+func (s signInStore) SessionByToken(_ context.Context, token string, _ time.Time) (store.Session, error) {
+	p, ok := s.sessions.Load(token)
+	if !ok {
+		return store.Session{}, store.ErrNotFound
+	}
+	return store.Session{Player: p.(store.Player)}, nil
+}
 
 // emptyTable has no saved game.
 type emptyTable struct{ table.Store }
@@ -49,6 +66,8 @@ func (emptyTable) LoadCurrent(context.Context) (int64, []byte, bool, error) {
 }
 
 func (emptyTable) LastGameID(context.Context) (int64, error) { return 0, nil }
+
+func (emptyTable) PlayerTheme(context.Context, int64) (string, error) { return "classic", nil }
 
 // noFlags has no changed feature flags.
 type noFlags struct{ feature.Store }
@@ -70,7 +89,7 @@ func newServer(t *testing.T, trustedProxies ...string) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := server.New(server.Options{Store: signInStore{hash: hash}, Table: tb, Features: flags, TrustedProxies: trustedProxies})
+	h, err := server.New(server.Options{Store: signInStore{hash: hash, sessions: &sync.Map{}}, Table: tb, Features: flags, TrustedProxies: trustedProxies})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,12 +98,16 @@ func newServer(t *testing.T, trustedProxies ...string) http.Handler {
 
 // signIn sends one sign-in through the proxy at 10.0.0.1 for client.
 func signIn(h http.Handler, client, name, pw string) int {
+	return signInAnswer(h, client, name, pw).Code
+}
+
+func signInAnswer(h http.Handler, client, name, pw string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, "/api/session", strings.NewReader(`{"name":"`+name+`","password":"`+pw+`"}`))
 	req.RemoteAddr = "10.0.0.1:50000"
 	req.Header.Set("X-Forwarded-For", client)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	return rec.Code
+	return rec
 }
 
 // SEC-001 (REQ-004-AC3): sign-ins sent at the same moment were all checked,
@@ -122,7 +145,7 @@ func TestParallelSignInsCannotPassTheLock(t *testing.T) {
 
 // SEC-002: the Compose stack did not pass on which proxy to trust, so 20 wrong
 // passwords from one player stopped everyone behind the proxy from signing in.
-func TestWrongPasswordsBehindProxyBlockOnlyTheirAddress(t *testing.T) {
+func TestWrongPasswordsBehindTheProxyBlockOnlyTheirAddress(t *testing.T) {
 	compose := readCompose(t)
 	trusted := regexp.MustCompile(`TRUSTED_PROXIES: ([\d.]+)\n`).FindStringSubmatch(compose)
 	proxy := regexp.MustCompile(`(?s)\n  proxy:\n.*?ipv4_address: ([\d.]+)\n`).FindStringSubmatch(compose)
@@ -140,6 +163,27 @@ func TestWrongPasswordsBehindProxyBlockOnlyTheirAddress(t *testing.T) {
 	}
 	if c := signIn(h, "203.0.113.2", "Maya", rightPassword); c != http.StatusOK {
 		t.Errorf("another address = %d, want 200", c)
+	}
+}
+
+// SEC-003 (REQ-011-AC2): anyone could sign up, join and hold the only table
+// for a day. Now a new player gets no seat until an admin accepts them.
+func TestStrangerCannotTakeASeatAtTheTable(t *testing.T) {
+	h := newServer(t)
+	session := signInAnswer(h, "203.0.113.1", "Stranger", rightPassword)
+	if session.Code != http.StatusOK {
+		t.Fatalf("sign-in = %d, want 200", session.Code)
+	}
+	for _, action := range []string{"join", "start", "pause"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/game/"+action, nil)
+		for _, c := range session.Result().Cookies() {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"not_accepted"`) {
+			t.Errorf("%s = %d %s, want 403 not_accepted", action, rec.Code, rec.Body)
+		}
 	}
 }
 
@@ -172,7 +216,7 @@ func readCompose(t *testing.T) string {
 
 // SEC-023 (REQ-004-AC13): anyone could keep an admin's name locked. Now wrong
 // passwords for an admin lock the name only for the address they came from.
-func TestStrangerCannotLockAdminOut(t *testing.T) {
+func TestStrangerCannotLockAnAdminOut(t *testing.T) {
 	h := newServer(t, "10.0.0.1")
 	const stranger, own = "203.0.113.1", "203.0.113.2"
 	for range 5 {

@@ -8,7 +8,7 @@ import (
 )
 
 // REQ-012-AC13
-func TestCreateAdmin(t *testing.T) {
+func TestNewAdminIsAcceptedAndRecorded(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	mustDo(t, s.CreateAdmin(ctx, "Admin", "hash"))
@@ -24,7 +24,7 @@ func TestCreateAdmin(t *testing.T) {
 }
 
 // REQ-014-AC1, AC4, AC5
-func TestSampleUsers(t *testing.T) {
+func TestSampleUsersNeverReplaceOrDeleteRealPlayers(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	real := signUp(t, s, "Sample Ben")

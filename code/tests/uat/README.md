@@ -1,6 +1,6 @@
 # User acceptance tests
 
-Tests of the [acceptance criteria](../../../requirements/README.md) through the HTTP API, with each criterion's ID (such as `REQ-001-AC1`) in a comment.
+Tests of the [acceptance criteria](../../../requirements/README.md) through the HTTP API. Each test is a scenario of named steps, and each step names its criterion, such as `REQ-001-AC1`.
 
 ## Run the tests
 
@@ -14,6 +14,6 @@ Run `scripts/test.sh uat`. The tests run against the server at `BASE_URL`, and s
 
 Start the stack with `SAMPLE_USERS=true`, or the test of the sample users is skipped.
 
-**Use a throwaway stack, never the game people play on.** The tests leave accounts behind, end games and switch features off and on.
+**Use a throwaway stack, never the game people play on.** The tests leave accounts and finished games behind, end games and switch features off and on.
 
 The suite sends 9 wrong passwords. A third run within 15 minutes meets the limit of 20 per address: restart the app to clear it.

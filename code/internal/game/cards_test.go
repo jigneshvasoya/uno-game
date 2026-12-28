@@ -7,7 +7,7 @@ import (
 )
 
 // REQ-009-AC1: the deck has the 108 cards listed in deck.json.
-func TestDeckMatchesDeckJSON(t *testing.T) {
+func TestDeckHasThe108CardsOfTheReferenceDeck(t *testing.T) {
 	raw, err := os.ReadFile("../../../knowledge-base/card-deck/deck.json")
 	if err != nil {
 		t.Fatalf("read deck.json: %v", err)
@@ -54,7 +54,7 @@ func TestDeckMatchesDeckJSON(t *testing.T) {
 }
 
 // REQ-009-AC21: card points.
-func TestPoints(t *testing.T) {
+func TestEachCardIsWorthItsPoints(t *testing.T) {
 	for c, want := range map[Card]int{
 		"red-0": 0, "blue-7": 7, "green-9": 9, "yellow-skip": 20,
 		"red-reverse": 20, "blue-draw-2": 20, Wild: 50, WildDrawFour: 50,
@@ -65,7 +65,7 @@ func TestPoints(t *testing.T) {
 	}
 }
 
-func TestInvalidCardsAndColors(t *testing.T) {
+func TestUnknownCardsAndColorsAreNotValid(t *testing.T) {
 	for _, c := range []Card{"", "red", "red-10", "purple-1", "wild-draw-2", "RED-1"} {
 		if c.Valid() {
 			t.Errorf("%q should not be valid", c)
@@ -78,7 +78,7 @@ func TestInvalidCardsAndColors(t *testing.T) {
 	}
 }
 
-func TestShuffleIsRepeatableAndKeepsCards(t *testing.T) {
+func TestShufflingNeverLosesACard(t *testing.T) {
 	a, b := NewDeck(), NewDeck()
 	Shuffle(a, seeded(1))
 	Shuffle(b, seeded(1))
@@ -98,7 +98,7 @@ func TestShuffleIsRepeatableAndKeepsCards(t *testing.T) {
 	}
 }
 
-func TestCryptoRandInRange(t *testing.T) {
+func TestRandomNumbersStayInRange(t *testing.T) {
 	for range 200 {
 		if v := CryptoRand.IntN(3); v < 0 || v >= 3 {
 			t.Fatalf("IntN(3) = %d", v)

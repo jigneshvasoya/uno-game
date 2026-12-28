@@ -59,7 +59,7 @@ func did(t *testing.T, s *Store) []string {
 
 // REQ-004-AC9, REQ-011-AC6: updating a database from before passwords keeps
 // the players, their results and a paused game, and signs everyone out.
-func TestMigrationFromPins(t *testing.T) {
+func TestUpdateFromPinsKeepsPlayersAndTheirHistory(t *testing.T) {
 	ctx := context.Background()
 	admin := openClean(t)
 	const name = "uno_migration_test"
@@ -140,7 +140,7 @@ func TestMigrationFromPins(t *testing.T) {
 }
 
 // REQ-011-AC1, AC4, AC5
-func TestAcceptAndDecline(t *testing.T) {
+func TestSignUpIsAcceptedOrDeclinedOnlyOnce(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	priya, ben := signUp(t, s, "Priya"), signUp(t, s, "Ben")
@@ -175,7 +175,7 @@ func TestAcceptAndDecline(t *testing.T) {
 }
 
 // REQ-012-AC7, AC9, AC10, AC12
-func TestBlockAndReset(t *testing.T) {
+func TestBlockAndPasswordResetSignThePlayerOut(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	arjun, maya := signUp(t, s, "Arjun"), signUp(t, s, "Maya")
@@ -216,40 +216,42 @@ func TestBlockAndReset(t *testing.T) {
 // REQ-004-AC8, REQ-012-AC7, AC9: a sign-in whose password was checked before a
 // change gets no session once the change is made, also when the change is not
 // committed yet as the session is created.
-func TestNoSessionAfterAccountChanged(t *testing.T) {
+func TestSignInFailsWhenTheAccountChangesMeanwhile(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	for name, change := range map[string]string{
-		"Password": `UPDATE players SET password_hash = 'new' WHERE id = $1`,
-		"Block":    `UPDATE players SET state = 'blocked' WHERE id = $1`,
-		"Decline":  `DELETE FROM players WHERE id = $1`,
+		"a new password": `UPDATE players SET password_hash = 'new' WHERE id = $1`,
+		"a block":        `UPDATE players SET state = 'blocked' WHERE id = $1`,
+		"a decline":      `DELETE FROM players WHERE id = $1`,
 	} {
-		p := signUp(t, s, name) // as the sign-in read it
-		tx, err := s.pool.Begin(ctx)
-		mustDo(t, err)
-		_, err = tx.Exec(ctx, change, p.ID)
-		mustDo(t, err)
-		created := make(chan error, 1)
-		go func() { created <- s.CreateSession(ctx, name, p, time.Now().Add(time.Hour)) }()
-		select {
-		case err := <-created:
-			t.Errorf("%s: the session did not wait for the change: %v", name, err)
-			created <- err
-		case <-time.After(200 * time.Millisecond):
-		}
-		mustDo(t, tx.Commit(ctx))
-		if err := <-created; !errors.Is(err, ErrChanged) {
-			t.Errorf("%s: %v, want ErrChanged", name, err)
-		}
-		if signedIn(s, name) {
-			t.Errorf("%s: signed in with the old account", name)
-		}
+		t.Run(name, func(t *testing.T) {
+			p := signUp(t, s, name) // as the sign-in read it
+			tx, err := s.pool.Begin(ctx)
+			mustDo(t, err)
+			_, err = tx.Exec(ctx, change, p.ID)
+			mustDo(t, err)
+			created := make(chan error, 1)
+			go func() { created <- s.CreateSession(ctx, name, p, time.Now().Add(time.Hour)) }()
+			select {
+			case err := <-created:
+				t.Errorf("the session did not wait for the change: %v", err)
+				created <- err
+			case <-time.After(200 * time.Millisecond):
+			}
+			mustDo(t, tx.Commit(ctx))
+			if err := <-created; !errors.Is(err, ErrChanged) {
+				t.Errorf("%v, want ErrChanged", err)
+			}
+			if signedIn(s, name) {
+				t.Error("signed in with the old account")
+			}
+		})
 	}
 }
 
 // DES-006, Failure handling: a change is undone when its activity entry
 // cannot be saved.
-func TestChangeNeedsItsActivityEntry(t *testing.T) {
+func TestAdminChangeIsUndoneWithoutItsActivityEntry(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	p := signUp(t, s, "Priya")
@@ -281,7 +283,7 @@ func TestChangeNeedsItsActivityEntry(t *testing.T) {
 }
 
 // REQ-012-AC1
-func TestAdmins(t *testing.T) {
+func TestAdminRoleCanBeGivenAndRemoved(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	p := signUp(t, s, "Maya")
@@ -307,7 +309,7 @@ func TestAdmins(t *testing.T) {
 }
 
 // REQ-004-AC8, AC10, REQ-012-AC5
-func TestSetPasswordAndAdminUntil(t *testing.T) {
+func TestNewPasswordEndsSignInsOnOtherDevices(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	p := signUp(t, s, "Maya")
@@ -341,7 +343,7 @@ func TestSetPasswordAndAdminUntil(t *testing.T) {
 }
 
 // REQ-012-AC6: waiting sign-ups first, oldest first, then by name.
-func TestUsersInPages(t *testing.T) {
+func TestUsersAreListedInPagesWithWaitingOnesFirst(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	for _, n := range []string{"zoe", "Ben", "Maya", "arjun", "Late", "Early_100%"} {
@@ -384,7 +386,7 @@ func TestUsersInPages(t *testing.T) {
 }
 
 // REQ-013-AC1, AC3, REQ-012-AC11, AC12
-func TestFlagsGameEndAndActivity(t *testing.T) {
+func TestFeatureChangesAndEndedGamesAreInTheActivity(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	at := time.Now().Truncate(time.Millisecond)

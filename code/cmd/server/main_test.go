@@ -4,10 +4,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 )
 
-func TestCheckHealth(t *testing.T) {
+func TestHealthCheckFailsUnlessTheServerIsHealthy(t *testing.T) {
 	for status, wantErr := range map[int]bool{http.StatusOK: false, http.StatusServiceUnavailable: true} {
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
 		err := checkHealth(ts.URL)
@@ -21,7 +22,14 @@ func TestCheckHealth(t *testing.T) {
 	}
 }
 
-func TestSplitList(t *testing.T) {
+func TestServerDoesNotStartWithoutADatabaseAddress(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+	if err := run("0"); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
+		t.Errorf("run = %v, want an error that names DATABASE_URL", err)
+	}
+}
+
+func TestTrustedProxyListIgnoresSpacesAndEmptyEntries(t *testing.T) {
 	got := splitList(" 10.0.0.1, ,172.16.0.0/12 ")
 	if want := []string{"10.0.0.1", "172.16.0.0/12"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("splitList = %q, want %q", got, want)

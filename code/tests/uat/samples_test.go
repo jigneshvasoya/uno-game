@@ -1,30 +1,52 @@
 package uat
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
 
 // REQ-014-AC1, AC3, AC4, on a stack started with SAMPLE_USERS=true. Leaving
 // them out and deleting them (AC2, AC5) are in the unit and store tests.
-func TestSampleUsersAcceptance(t *testing.T) {
-	base := baseURL(t)
-	admin := newAdmin(t, base)
+func TestSampleUsersAreReadyToTry(t *testing.T) {
+	s := newScenario(t)
+	admin := s.admin()
 	users := admin.want(200, "GET", "/api/admin/users?search=Sample", nil)["users"].([]any)
 	if len(users) == 0 {
 		t.Skip("the stack has no sample users: set SAMPLE_USERS=true")
 	}
-	states := map[string]int{}
-	for _, u := range users {
-		u := u.(map[string]any)
-		if !strings.HasPrefix(u["name"].(string), "Sample ") {
-			t.Errorf("name %v", u["name"])
+	s.step("there are three accepted and three waiting sample users (REQ-014-AC1, AC3)", func() {
+		states := map[string]int{}
+		for _, u := range users {
+			u := u.(map[string]any)
+			if !strings.HasPrefix(u["name"].(string), "Sample ") {
+				s.t.Errorf("name %v", u["name"])
+			}
+			states[u["state"].(string)]++
 		}
-		states[u["state"].(string)]++
+		if states["accepted"] != 3 || states["waiting"] != 3 {
+			s.t.Errorf("sample users by state: %v, want 3 accepted and 3 waiting", states)
+		}
+	})
+	const name = "Sample Asha"
+	visitor := s.player(name)
+	s.step("nobody can guess their way into a sample user (REQ-014-AC4)", func() {
+		visitor.wantCode(401, "wrong_password", "POST", "/api/session", login(name, "sample asha 42"))
+	})
+	var asha string
+	for _, u := range users {
+		if u := u.(map[string]any); u["name"] == name {
+			asha = fmt.Sprintf("/api/admin/users/%.0f/", u["id"])
+		}
 	}
-	if states["accepted"] != 3 || states["waiting"] != 3 {
-		t.Errorf("sample users by state: %v, want 3 accepted and 3 waiting", states)
-	}
-	visitor := newPlayer(t, base, "Sample Asha")
-	visitor.wantCode(401, "wrong_password", "POST", "/api/session", login("Sample Asha", "sample asha 42"))
+	s.step("an admin can block and unblock a sample user like any other (REQ-014-AC3)", func() {
+		admin.want(204, "POST", asha+"block", nil)
+		admin.want(204, "POST", asha+"unblock", nil)
+	})
+	s.step("after a reset, the temporary password signs in as the sample user (REQ-014-AC4)", func() {
+		temporary := admin.want(200, "POST", asha+"reset-password", nil)["password"].(string)
+		if out := visitor.want(200, "POST", "/api/session", login(name, temporary)); out["mustChoosePassword"] != true {
+			s.t.Fatalf("signed in as %v", out)
+		}
+	})
 }

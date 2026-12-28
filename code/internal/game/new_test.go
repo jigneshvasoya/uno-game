@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -15,7 +16,7 @@ func stacked(n int, up ...Card) []Card {
 
 // REQ-009-AC1: every player has 7 cards and the rest form the draw pile.
 // REQ-009-AC27: the dealer is picked at random.
-func TestNewDealsSevenEach(t *testing.T) {
+func TestNewGameDealsSevenCardsToEachPlayer(t *testing.T) {
 	for n := MinPlayers; n <= MaxPlayers; n++ {
 		s, err := New(n, DefaultSettings(), seeded(uint64(n)))
 		if err != nil {
@@ -36,7 +37,7 @@ func TestNewDealsSevenEach(t *testing.T) {
 }
 
 // REQ-009-AC27: the dealer comes from the random source.
-func TestNewDealerIsRandom(t *testing.T) {
+func TestDealerIsPickedAtRandom(t *testing.T) {
 	seen := map[int]bool{}
 	for seed := range uint64(60) {
 		s, err := New(4, DefaultSettings(), seeded(seed))
@@ -55,30 +56,33 @@ func TestNewDealerIsRandom(t *testing.T) {
 	}
 }
 
-func TestNewRejectsBadSetup(t *testing.T) {
+func TestGameNeedsTwoToTenPlayersAndKnownSettings(t *testing.T) {
 	for _, n := range []int{-1, 0, 1, 11} {
-		if _, err := New(n, DefaultSettings(), seeded(1)); !errors.Is(err, ErrInvalidSetup) {
-			t.Errorf("%d players: err %v", n, err)
-		}
+		t.Run(fmt.Sprintf("%d players are refused", n), func(t *testing.T) {
+			if _, err := New(n, DefaultSettings(), seeded(1)); !errors.Is(err, ErrInvalidSetup) {
+				t.Errorf("err %v", err)
+			}
+		})
 	}
-	bad := []func(*Settings){
-		func(s *Settings) { s.StartingWild = "x" },
-		func(s *Settings) { s.StartingDrawTwo = "" },
-		func(s *Settings) { s.TwoPlayerStartingReverse = "x" },
-		func(s *Settings) { s.AfterChallenge = "x" },
-		func(s *Settings) { s.ShortDraw = "x" },
-		func(s *Settings) { s.Dealer = "highest-card" },
-	}
-	for i, f := range bad {
-		st := DefaultSettings()
-		f(&st)
-		if _, err := New(4, st, seeded(1)); !errors.Is(err, ErrInvalidSetup) {
-			t.Errorf("bad setting %d: err %v", i, err)
-		}
+	for setting, spoil := range map[string]func(*Settings){
+		"starting Wild":                    func(s *Settings) { s.StartingWild = "x" },
+		"starting Draw 2":                  func(s *Settings) { s.StartingDrawTwo = "" },
+		"starting Reverse for two players": func(s *Settings) { s.TwoPlayerStartingReverse = "x" },
+		"turn after a challenge":           func(s *Settings) { s.AfterChallenge = "x" },
+		"too few cards to draw":            func(s *Settings) { s.ShortDraw = "x" },
+		"dealer":                           func(s *Settings) { s.Dealer = "highest-card" },
+	} {
+		t.Run("an unknown setting is refused for: "+setting, func(t *testing.T) {
+			st := DefaultSettings()
+			spoil(&st)
+			if _, err := New(4, st, seeded(1)); !errors.Is(err, ErrInvalidSetup) {
+				t.Errorf("err %v", err)
+			}
+		})
 	}
 }
 
-func TestStartingNumberCard(t *testing.T) {
+func TestPlayerLeftOfTheDealerStartsOnANumberCard(t *testing.T) {
 	s := deal(4, DefaultSettings(), stacked(4, "red-7"), 1, seeded(1))
 	wantTurn(t, s, 2, PhasePlay)
 	if s.Color != Red || s.Direction != 1 {
@@ -88,7 +92,7 @@ func TestStartingNumberCard(t *testing.T) {
 
 // REQ-009-AC15: the first player draws 2.
 // REQ-009-AC23: and then misses their turn.
-func TestStartingDrawTwo(t *testing.T) {
+func TestStartingDraw2MakesTheFirstPlayerDrawAndMissTheirTurn(t *testing.T) {
 	s := deal(4, DefaultSettings(), stacked(4, "red-draw-2"), 1, seeded(1))
 	wantHand(t, s, 2, 9)
 	wantTurn(t, s, 3, PhasePlay)
@@ -102,7 +106,7 @@ func TestStartingDrawTwo(t *testing.T) {
 
 // REQ-009-AC16: with three or more players, the player to the dealer's
 // right starts and play goes to the right.
-func TestStartingReverse(t *testing.T) {
+func TestStartingReverseSendsPlayToTheRight(t *testing.T) {
 	s := deal(4, DefaultSettings(), stacked(4, "red-reverse"), 1, seeded(1))
 	wantTurn(t, s, 0, PhasePlay)
 	if s.Direction != -1 {
@@ -116,7 +120,7 @@ func TestStartingReverse(t *testing.T) {
 
 // REQ-009-AC24: with two players, a starting Reverse acts as a Skip and the
 // dealer takes the first turn.
-func TestStartingReverseTwoPlayers(t *testing.T) {
+func TestStartingReverseWithTwoPlayersLetsTheDealerGoFirst(t *testing.T) {
 	s := deal(2, DefaultSettings(), stacked(2, "red-reverse"), 0, seeded(1))
 	wantTurn(t, s, 0, PhasePlay)
 	if s.Direction != 1 {
@@ -129,7 +133,7 @@ func TestStartingReverseTwoPlayers(t *testing.T) {
 }
 
 // REQ-009-AC17: the player to the dealer's left is skipped.
-func TestStartingSkip(t *testing.T) {
+func TestStartingSkipPassesOverTheFirstPlayer(t *testing.T) {
 	s := deal(4, DefaultSettings(), stacked(4, "red-skip"), 3, seeded(1))
 	wantTurn(t, s, 1, PhasePlay)
 	s = deal(2, DefaultSettings(), stacked(2, "red-skip"), 1, seeded(1))
@@ -138,7 +142,7 @@ func TestStartingSkip(t *testing.T) {
 
 // REQ-009-AC18: a Wild Draw 4 goes back into the deck and another card is
 // turned up.
-func TestStartingWildDrawFour(t *testing.T) {
+func TestStartingWildDraw4GoesBackIntoTheDeck(t *testing.T) {
 	s := deal(3, DefaultSettings(), stacked(3, WildDrawFour, WildDrawFour, "yellow-4"), 0, seeded(1))
 	if s.Top() != "yellow-4" || len(s.Discard) != 1 {
 		t.Fatalf("discard %v, want [yellow-4]", s.Discard)
@@ -160,7 +164,7 @@ func TestStartingWildDrawFour(t *testing.T) {
 
 // REQ-009-AC22: the first player chooses the color and then takes their
 // turn.
-func TestStartingWild(t *testing.T) {
+func TestStartingWildLetsTheFirstPlayerChooseTheColor(t *testing.T) {
 	s := deal(3, DefaultSettings(), stacked(3, Wild), 0, seeded(1))
 	wantTurn(t, s, 1, PhaseColor)
 	if s.Color != "" {

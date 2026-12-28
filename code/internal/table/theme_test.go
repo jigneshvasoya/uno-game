@@ -17,7 +17,7 @@ func holderOf(t *testing.T, tb *Table, viewer int64) int64 {
 }
 
 // REQ-010-AC2, AC3, AC4
-func TestThemeWhileWaiting(t *testing.T) {
+func TestOnlyTheStarterPicksTheThemeWhileWaiting(t *testing.T) {
 	tb, st, _ := newTable(t)
 	if v := tb.ViewFor(0); v.Theme != "classic" {
 		t.Fatalf("empty table theme %q, want classic", v.Theme)
@@ -49,7 +49,7 @@ func TestThemeWhileWaiting(t *testing.T) {
 }
 
 // REQ-010-AC5, AC12
-func TestThemeRemembered(t *testing.T) {
+func TestStarterGetsTheirLastThemeBack(t *testing.T) {
 	tb, st, _ := newTable(t)
 	st.themes = map[int64]string{maya.ID: "retro-comic", arjun.ID: "neon-night", sofia.ID: "gone-theme"}
 	seat(t, tb, maya, arjun)
@@ -74,7 +74,7 @@ func TestThemeRemembered(t *testing.T) {
 }
 
 // REQ-010-AC6, AC7, AC8, AC13, AC14
-func TestThemeDuringGame(t *testing.T) {
+func TestThemeChangesMidGameWithoutChangingTheGame(t *testing.T) {
 	tb, st, clock := newTable(t)
 	subs := seat(t, tb, maya, arjun, sofia)
 	must(t, tb.SetTheme(ctx, maya, "bold-pop"))
@@ -125,7 +125,7 @@ func TestThemeDuringGame(t *testing.T) {
 }
 
 // REQ-010-AC15
-func TestThemeHolderWhenStarterGone(t *testing.T) {
+func TestNextPlayerPicksTheThemeWhenTheStarterIsGone(t *testing.T) {
 	tb, _, _ := newTable(t)
 	subs := seat(t, tb, maya, arjun, sofia)
 	must(t, tb.Start(ctx, maya))
@@ -151,7 +151,7 @@ func TestThemeHolderWhenStarterGone(t *testing.T) {
 }
 
 // REQ-010-AC12: an unknown theme in a saved game shows as classic.
-func TestUnknownSavedTheme(t *testing.T) {
+func TestRemovedThemeInASavedGameShowsAsClassic(t *testing.T) {
 	tb, st, clock := newTable(t)
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))

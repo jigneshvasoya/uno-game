@@ -10,7 +10,7 @@ import (
 // is accepted.
 // REQ-002-AC3: a card the rules do not allow is refused with a reason and
 // the game does not change.
-func TestPlayMatching(t *testing.T) {
+func TestOnlyMatchingCardsAndWildsCanBePlayed(t *testing.T) {
 	hand := cards("red-2", "blue-7", "blue-skip", "green-3", Wild, WildDrawFour, "yellow-1")
 	s := table("red-7", Red, many("green-5", 5), hand, many("red-1", 5), many("red-1", 5))
 	for _, a := range []Action{
@@ -43,23 +43,31 @@ func TestPlayMatching(t *testing.T) {
 	}
 }
 
-func TestPlayRejectsBadInput(t *testing.T) {
+func TestImpossibleMovesAreRefused(t *testing.T) {
 	s := table("red-7", Red, nil, cards("red-2", Wild, "red-3"), many("red-1", 3))
-	mustFail(t, s, play(0, "purple-2"), ErrInvalidAction)
-	mustFail(t, s, playWild(0, "red-2", Blue), ErrInvalidAction)
-	mustFail(t, s, play(0, Wild), ErrIllegalMove) // no color chosen
-	mustFail(t, s, playWild(0, Wild, "black"), ErrIllegalMove)
-	mustFail(t, s, Action{Type: "shuffle", Player: 0}, ErrInvalidAction)
-	mustFail(t, s, play(5, "red-2"), ErrInvalidAction)
-	mustFail(t, s, play(-1, "red-2"), ErrInvalidAction)
-	mustFail(t, s, act(ActionPass, 0), ErrIllegalMove)
-	mustFail(t, s, act(ActionAccept, 0), ErrIllegalMove)
-	mustFail(t, s, act(ActionChallenge, 0), ErrIllegalMove)
+	for _, tc := range []struct {
+		name   string
+		action Action
+		want   error
+	}{
+		{"a card that does not exist", play(0, "purple-2"), ErrInvalidAction},
+		{"a color with a card that is not a Wild", playWild(0, "red-2", Blue), ErrInvalidAction},
+		{"a Wild without a color", play(0, Wild), ErrIllegalMove},
+		{"a Wild with an unknown color", playWild(0, Wild, "black"), ErrIllegalMove},
+		{"an unknown action", Action{Type: "shuffle", Player: 0}, ErrInvalidAction},
+		{"a player who is not in the game", play(5, "red-2"), ErrInvalidAction},
+		{"a negative player", play(-1, "red-2"), ErrInvalidAction},
+		{"keeping a card before drawing one", act(ActionPass, 0), ErrIllegalMove},
+		{"accepting when there is no Wild Draw 4", act(ActionAccept, 0), ErrIllegalMove},
+		{"challenging when there is no Wild Draw 4", act(ActionChallenge, 0), ErrIllegalMove},
+	} {
+		t.Run(tc.name, func(t *testing.T) { mustFail(t, s, tc.action, tc.want) })
+	}
 }
 
 // REQ-002-AC2: playing or drawing out of turn is refused and the game does
 // not change.
-func TestOutOfTurn(t *testing.T) {
+func TestPlayersCannotMoveOutOfTurn(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 3), many("red-1", 3), many("red-2", 3), many("red-3", 3))
 	mustFail(t, s, play(1, "red-2"), ErrNotYourTurn)
 	mustFail(t, s, act(ActionDraw, 2), ErrNotYourTurn)
@@ -68,7 +76,7 @@ func TestOutOfTurn(t *testing.T) {
 
 // REQ-009-AC3: the player draws one card, whether or not they could have
 // played, and may play only that card if it can be played.
-func TestDraw(t *testing.T) {
+func TestPlayerDrawsOneCardAndMayPlayOnlyThatCard(t *testing.T) {
 	// Could have played, draws a playable card anyway.
 	s := table("red-7", Red, cards("red-9", "green-1"), cards("red-2", "blue-4"), many("red-1", 3), many("red-1", 3))
 	s = mustApply(t, s, act(ActionDraw, 0))
@@ -93,7 +101,7 @@ func TestDraw(t *testing.T) {
 }
 
 // REQ-009-AC4: the next player draws 2 and misses their turn.
-func TestDrawTwo(t *testing.T) {
+func TestDraw2MakesTheNextPlayerDrawTwoAndMissTheirTurn(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 4), cards("red-draw-2", "blue-1", "blue-2"), many("red-1", 3), many("red-1", 3))
 	s = mustApply(t, s, play(0, "red-draw-2"))
 	wantHand(t, s, 1, 5)
@@ -101,7 +109,7 @@ func TestDrawTwo(t *testing.T) {
 }
 
 // REQ-009-AC5: with three or more players, Reverse changes direction.
-func TestReverse(t *testing.T) {
+func TestReverseChangesTheDirectionOfPlay(t *testing.T) {
 	s := table("red-7", Red, nil, cards("red-reverse", "blue-1"), many("red-1", 3), many("red-1", 3), many("red-1", 3))
 	s.Turn = 1
 	s.Players[1].Hand = cards("red-reverse", "blue-1")
@@ -116,7 +124,7 @@ func TestReverse(t *testing.T) {
 }
 
 // REQ-009-AC6: the next player misses their turn.
-func TestSkip(t *testing.T) {
+func TestSkipMakesTheNextPlayerMissTheirTurn(t *testing.T) {
 	s := table("red-7", Red, nil, cards("red-skip", "blue-1"), many("red-1", 3), many("red-1", 3))
 	s.Turn, s.Players[2].Hand = 2, cards("red-skip", "blue-1")
 	s = mustApply(t, s, play(2, "red-skip"))
@@ -124,7 +132,7 @@ func TestSkip(t *testing.T) {
 }
 
 // REQ-009-AC7: the player chooses the color, which may be the current one.
-func TestWild(t *testing.T) {
+func TestWildLetsThePlayerChooseAnyColor(t *testing.T) {
 	s := table("red-7", Red, nil, cards(Wild, "blue-1"), many("red-1", 3), many("red-1", 3))
 	for _, k := range Colors {
 		n := mustApply(t, s, playWild(0, Wild, k))
@@ -138,7 +146,7 @@ func TestWild(t *testing.T) {
 // REQ-009-AC8: when accepted, the next player draws 4 and misses their turn.
 // REQ-009-AC28: a player holding the color in play may still play it, and
 // the next player can challenge.
-func TestWildDrawFourAccepted(t *testing.T) {
+func TestAcceptedWildDraw4MakesTheNextPlayerDrawFour(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 6), cards(WildDrawFour, "red-1", "blue-1"), many("red-1", 3), many("red-1", 3))
 	if !s.HoldsColor(0) {
 		t.Fatal("seat 0 holds red")
@@ -164,7 +172,7 @@ func TestWildDrawFourAccepted(t *testing.T) {
 // REQ-009-AC11: only the challenger is shown that player's hand.
 // REQ-009-AC25: the chosen color stays and the challenger takes a normal
 // turn.
-func TestChallengeSucceeds(t *testing.T) {
+func TestRightChallengeMakesTheOtherPlayerDrawFour(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "red-1", "blue-1"), many("red-1", 3), many("red-1", 3))
 	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
 	s = mustApply(t, s, act(ActionChallenge, 1))
@@ -195,7 +203,7 @@ func TestChallengeSucceeds(t *testing.T) {
 // REQ-009-AC10: the player held no card of that color, so the challenger
 // draws 6 and misses their turn.
 // REQ-009-AC11: the challenger sees the hand.
-func TestChallengeFails(t *testing.T) {
+func TestWrongChallengeMakesTheChallengerDrawSix(t *testing.T) {
 	// A matching number in another color is fine.
 	s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "blue-7", "green-1"), many("red-1", 3), many("red-1", 3))
 	if s.HoldsColor(0) {
@@ -213,27 +221,49 @@ func TestChallengeFails(t *testing.T) {
 
 // REQ-009-AC12: with two players, Reverse, Skip, Draw 2 and an accepted Wild
 // Draw 4 let the same player go again.
-func TestTwoPlayersGoAgain(t *testing.T) {
-	for _, c := range []Card{"red-reverse", "red-skip", "red-draw-2", WildDrawFour} {
-		s := table("red-7", Red, many("green-5", 6), cards(c, "blue-1", "blue-2"), many("red-1", 3))
-		a := play(0, c)
-		if c.IsWild() {
-			a.Color = Blue
-		}
-		s = mustApply(t, s, a)
-		if c == WildDrawFour {
-			s = mustApply(t, s, act(ActionAccept, 1))
-		}
-		wantTurn(t, s, 0, PhasePlay)
-		if s.Direction != 1 {
-			t.Fatalf("%s: direction changed with two players", c)
-		}
+func TestActionCardsGiveAnotherTurnWithTwoPlayers(t *testing.T) {
+	for name, c := range map[string]Card{
+		"Reverse": "red-reverse", "Skip": "red-skip", "Draw 2": "red-draw-2", "accepted Wild Draw 4": WildDrawFour,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := table("red-7", Red, many("green-5", 6), cards(c, "blue-1", "blue-2"), many("red-1", 3))
+			a := play(0, c)
+			if c.IsWild() {
+				a.Color = Blue
+			}
+			s = mustApply(t, s, a)
+			if c == WildDrawFour {
+				s = mustApply(t, s, act(ActionAccept, 1))
+			}
+			wantTurn(t, s, 0, PhasePlay)
+			if s.Direction != 1 {
+				t.Fatal("direction changed with two players")
+			}
+		})
 	}
+}
+
+// REQ-009-AC9, AC10, AC25: challenges in a game of two.
+func TestChallengeWithTwoPlayersPassesTheTurnCorrectly(t *testing.T) {
+	t.Run("a right challenge gives the challenger a normal turn", func(t *testing.T) {
+		s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "red-1", "blue-1"), many("red-1", 3))
+		s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
+		s = mustApply(t, s, act(ActionChallenge, 1))
+		wantHand(t, s, 0, 6)
+		wantTurn(t, s, 1, PhasePlay)
+	})
+	t.Run("a wrong challenge gives the other player another turn", func(t *testing.T) {
+		s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "green-1", "blue-1"), many("red-1", 3))
+		s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
+		s = mustApply(t, s, act(ActionChallenge, 1))
+		wantHand(t, s, 1, 9)
+		wantTurn(t, s, 0, PhasePlay)
+	})
 }
 
 // REQ-009-AC13: a player with one card who has not called UNO draws 4 when
 // caught before the next player draws or plays.
-func TestCatchMissedUno(t *testing.T) {
+func TestPlayerWhoForgotUnoDrawsFourWhenCaught(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 8), cards("red-1", "blue-1"), many("red-2", 3), many("red-3", 3))
 	s = mustApply(t, s, play(0, "red-1"))
 	if s.Catchable != 0 {
@@ -269,8 +299,18 @@ func TestCatchMissedUno(t *testing.T) {
 	}
 }
 
+// REQ-009-AC13: catching ends as soon as the next player draws, not only when
+// they play.
+func TestCatchingIsTooLateOnceTheNextPlayerDraws(t *testing.T) {
+	s := table("red-7", Red, many("green-5", 8), cards("red-1", "blue-1"), many("red-2", 3), many("red-3", 3))
+	s = mustApply(t, s, play(0, "red-1"))
+	s = mustApply(t, s, act(ActionDraw, 1))
+	mustFail(t, s, Action{Type: ActionCatch, Player: 2, Target: 0}, ErrIllegalMove)
+	wantHand(t, s, 0, 1)
+}
+
 // REQ-009-AC14: a player who forgot to call can call before being caught.
-func TestCallUno(t *testing.T) {
+func TestCallingUnoInTimeAvoidsThePenalty(t *testing.T) {
 	// On time: before playing the second-to-last card.
 	s := table("red-7", Red, many("green-5", 8), cards("red-1", "blue-1"), many("red-2", 3), many("red-3", 3))
 	if !s.CanCallUno(0) || s.CanCallUno(1) {
@@ -305,7 +345,7 @@ func TestCallUno(t *testing.T) {
 
 // REQ-009-AC19: when the draw pile is empty, the discard pile except its top
 // card is shuffled into a new draw pile.
-func TestReshuffle(t *testing.T) {
+func TestEmptyDrawPileIsRefilledFromTheDiscardPile(t *testing.T) {
 	s := table("red-7", Red, nil, cards("blue-1", "blue-2"), many("red-2", 3))
 	s.Discard = cards("green-1", "green-2", "yellow-3", "red-7")
 	s = mustApply(t, s, act(ActionDraw, 0))
@@ -322,7 +362,7 @@ func TestReshuffle(t *testing.T) {
 
 // REQ-009-AC26: with too few cards left, the player draws what is available
 // and play moves on.
-func TestShortDraw(t *testing.T) {
+func TestPlayerDrawsWhatIsLeftWhenCardsRunOut(t *testing.T) {
 	s := table("red-7", Red, cards("blue-9"), cards(WildDrawFour, "blue-1", "blue-2"), many("red-2", 3), many("red-3", 3))
 	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
 	s = mustApply(t, s, act(ActionAccept, 1))
@@ -338,7 +378,7 @@ func TestShortDraw(t *testing.T) {
 
 // REQ-002-AC5, REQ-009-AC21: playing the last card ends the game; the
 // winner scores the cards in the other hands and the others score 0.
-func TestGameEndsAndScores(t *testing.T) {
+func TestLastCardEndsTheGameAndTheWinnerScoresTheOtherHands(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 4),
 		cards("red-1"),
 		cards("red-9", "blue-skip", Wild), // 9 + 20 + 50
@@ -359,7 +399,7 @@ func TestGameEndsAndScores(t *testing.T) {
 
 // REQ-009-AC20: a Draw 2 or Wild Draw 4 played as the last card makes the
 // next player draw before scoring.
-func TestLastCardDrawsCount(t *testing.T) {
+func TestDrawCardPlayedLastAddsToTheScore(t *testing.T) {
 	s := table("red-7", Red, cards("blue-3", "green-4", "red-5", "yellow-6"), cards("red-draw-2"), cards("red-1"), cards("red-2"))
 	s = mustApply(t, s, play(0, "red-draw-2"))
 	wantHand(t, s, 1, 3)
@@ -376,7 +416,7 @@ func TestLastCardDrawsCount(t *testing.T) {
 }
 
 // Apply never changes the state it is given, even when it succeeds.
-func TestApplyDoesNotChangeInput(t *testing.T) {
+func TestMoveLeavesThePreviousStateUntouched(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 4), cards("red-draw-2", "red-1", "blue-1"), many("red-2", 3), many("red-3", 3))
 	before := s.Clone()
 	_ = mustApply(t, s, play(0, "red-draw-2"))
@@ -386,7 +426,7 @@ func TestApplyDoesNotChangeInput(t *testing.T) {
 }
 
 // The state survives a JSON round trip, so it can be saved.
-func TestStateJSON(t *testing.T) {
+func TestSavedGameLoadsBackTheSame(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "red-1", "blue-1"), many("red-1", 3), many("red-1", 3))
 	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
 	s = mustApply(t, s, act(ActionChallenge, 1))
@@ -405,7 +445,7 @@ func TestStateJSON(t *testing.T) {
 
 // Random legal games never lose or invent cards, and always end or keep a
 // valid turn.
-func TestRandomGames(t *testing.T) {
+func TestHundredsOfRandomGamesEndWithoutLosingACard(t *testing.T) {
 	for seed := range uint64(300) {
 		rnd := seeded(seed)
 		n := 2 + int(seed%9)
@@ -484,7 +524,7 @@ func randomAction(s State, intn func(int) int) Action {
 
 // REQ-009-AC29: a Wild cancels a Wild Draw 4; nobody draws, the canceller
 // chooses the color and play moves on from them.
-func TestWildCancelsDrawFour(t *testing.T) {
+func TestWildCancelsAWildDraw4(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "red-1", "blue-1"), cards(Wild, "red-2", "red-3"), many("red-3", 3))
 	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
 	if !slices.Equal(s.Playable(1), cards(Wild)) {
@@ -515,7 +555,7 @@ func TestWildCancelsDrawFour(t *testing.T) {
 }
 
 // REQ-009-AC30: only a plain Wild can answer a Wild Draw 4.
-func TestOnlyWildCancelsDrawFour(t *testing.T) {
+func TestNoOtherCardCancelsAWildDraw4(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "red-1", "blue-1"), cards(WildDrawFour, "blue-2", "blue-3"), many("red-3", 3))
 	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
 	if s.Playable(1) != nil {
@@ -532,7 +572,7 @@ func TestOnlyWildCancelsDrawFour(t *testing.T) {
 
 // REQ-009-AC31: a Wild Draw 4 played as a last card can be cancelled with a
 // Wild, or drawn, but not challenged.
-func TestLastCardDrawFourCancel(t *testing.T) {
+func TestWildDraw4PlayedLastCanBeCancelledButNotChallenged(t *testing.T) {
 	start := table("red-7", Red, many("green-5", 8), cards(WildDrawFour), cards(Wild, "red-2"), cards("blue-3"))
 	s := mustApply(t, start, playWild(0, WildDrawFour, Red))
 	wantTurn(t, s, 1, PhaseChallenge)
