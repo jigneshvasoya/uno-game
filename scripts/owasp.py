@@ -13,7 +13,7 @@ code scanners between them. Needs Python 3.11 or later and nothing else.
 Only for a stack whose data can be thrown away: it signs up players, locks
 names and sends attacks. OWASP_THROWAWAY=yes confirms that.
 
-OWASP_URL           the game (default https://localhost:8443)
+OWASP_URL           the stack on this computer (default https://localhost:8443)
 UAT_ADMIN_NAME, UAT_ADMIN_PASSWORD  its admin (default from code/docker/.env)
 """
 import datetime
@@ -235,14 +235,16 @@ def admin_login():
 def refuse_real_players(admin):
     """Stops before anything is changed when people play on this game. The
     sample users and the test players of this scan and of the UAT suite, whose
-    names end in a long number, are not people."""
+    names end in a long number, are not people. Waiting ones do not count,
+    because the attacks of an earlier run leave some with odd names. So this
+    helps against a mistake, but cannot promise to notice every real game."""
     after = ""
     while True:
         a = must(send("GET", f"/api/admin/users?after={urllib.parse.quote(after)}", None, admin), 200, "the list of users").json()
         for u in a["users"]:
-            test = u["admin"] or re.match(r"Sample |Owasp", u["name"]) or re.search(r"\d{5,9}$", u["name"])
-            if u["state"] == "accepted" and not test:
-                raise RuntimeError("people play on this game: it has accepted players that no test made. The scan would harm it, so nothing was changed")
+            test = u["admin"] or re.match(r"Sample |Owasp", u["name"]) or re.search(r"\d{6,9}$", u["name"])
+            if u["state"] != "waiting" and not test:
+                raise RuntimeError("people play on this game: it has players that no test made. The scan would harm it, so nothing was changed")
         after = a.get("next") or ""
         if not after:
             return
@@ -592,6 +594,8 @@ def _(g):
 
 def app_log():
     """What the app wrote since it was started."""
+    if URL.hostname not in ("localhost", "127.0.0.1"):
+        raise RuntimeError("the log can be read only for the stack on this computer")
     files = os.environ.get("COMPOSE_FILE", "code/docker/compose.yaml")
     r = subprocess.run(["docker", "compose", "logs", "--no-log-prefix", "app"], cwd=ROOT, env=os.environ | {"COMPOSE_FILE": files},
                        capture_output=True, text=True)
@@ -726,28 +730,39 @@ def after(out):
 
 def clean(out):
     """Takes sessions, passwords and recorded answers out of the results, which
-    are published. ZAP's own report holds whole requests, so only the parts
-    the report needs are kept."""
-    state, raw, log = out / "state.json", out / "zap/zap.json", out / "zap.log"
-    values = list(json.loads(state.read_text())["secrets"].values()) if state.exists() else []
-    if raw.exists() and values:
-        data = json.loads(raw.read_text())
-        short = {"afPlanErrors": data.get("afPlanErrors"), "site": [
-            {"@name": site["@name"], "alerts": [
-                {k: a.get(k) for k in ("pluginid", "alert", "riskcode", "confidence", "tags")}
-                | {"instances": [{k: i[k] for k in ("method", "uri")} for i in a["instances"]]} for a in site["alerts"]]}
-            for site in data["site"]]}
+    are published. What cannot be cleaned is deleted, and the report then says
+    that it is missing."""
+    state, raw = out / "state.json", out / "zap/zap.json"
+    try:
+        values = list(json.loads(state.read_text())["secrets"].values())
+    except (OSError, ValueError, KeyError):
+        values = []
+    try:
+        short = shorten(json.loads(raw.read_text()))
+    except (OSError, ValueError, KeyError, TypeError):
+        short = None
+    for f in (state, raw, out / "zap/plan.yaml"):
+        f.unlink(missing_ok=True)
+    if short:
         (out / "zap.json").write_text(json.dumps(short, indent=1))
-    raw.unlink(missing_ok=True)
-    (out / "zap/plan.yaml").unlink(missing_ok=True)
-    if log.exists() and not values:
-        log.unlink()
-    for f in (p for p in out.rglob("*") if p.is_file() and p != state):
+    if not values:  # nothing to look for, so what may hold a session goes
+        for name in ("zap.json", "zap.log"):
+            (out / name).unlink(missing_ok=True)
+    for f in filter(Path.is_file, out.rglob("*")):
         text = f.read_text(errors="replace")
-        for v in values:
-            text = text.replace(v, "[REDACTED]")
-        f.write_text(text)
-    state.unlink(missing_ok=True)
+        if any(v in text for v in values):
+            for v in values:
+                text = text.replace(v, "[REDACTED]")
+            f.write_text(text)
+
+
+def shorten(zap):
+    """ZAP's results without the requests and answers it recorded."""
+    return {"afPlanErrors": zap.get("afPlanErrors"), "site": [
+        {"@name": site["@name"], "alerts": [
+            {k: a.get(k) for k in ("pluginid", "alert", "riskcode", "confidence", "tags")}
+            | {"instances": [{k: i[k] for k in ("method", "uri")} for i in a["instances"]]} for a in site["alerts"]]}
+        for site in zap["site"]]}
 
 
 # ---- The report

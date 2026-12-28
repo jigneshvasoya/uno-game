@@ -7,6 +7,7 @@ import tempfile
 import threading
 import types
 import unittest
+import unittest.mock
 import urllib.parse
 from pathlib import Path
 
@@ -60,6 +61,36 @@ class FindsFlaws(unittest.TestCase):
             if not c["after"] and c["id"] not in self.OTHER:
                 with self.subTest(c["id"]):
                     self.assertTrue(c["run"](game), "found nothing")
+
+
+class OnlyThrowawayStacks(unittest.TestCase):
+    def refused(self, *pages):
+        """Whether the scan stops for a game with these pages of users."""
+        def send(method, path, body, cookie):
+            page = int(path.partition("after=")[2] or 0)
+            users = [{"name": n, "state": state, "admin": admin} for n, state, admin in pages[page]]
+            return owasp.Answer(200, {}, json.dumps({"users": users, "next": str(page + 1) if page + 1 < len(pages) else ""}))
+        with unittest.mock.patch.object(owasp, "send", send):
+            try:
+                owasp.refuse_real_players("session")
+            except RuntimeError:
+                return True
+        return False
+
+    TESTS = [("Admin", "accepted", True), ("Sample Gita", "accepted", False), ("Owasp0a1b2c", "accepted", False),
+             ("Maya123456789", "blocked", False), ("' OR 1", "waiting", False)]
+
+    def test_a_game_with_real_players_is_refused(self):
+        self.assertTrue(self.refused([("Anna", "accepted", False)]))
+        self.assertTrue(self.refused([("Anna", "blocked", False)]))
+        self.assertTrue(self.refused(self.TESTS, [("Anna", "accepted", False)]), "on the second page")
+
+    def test_sample_and_test_players_are_allowed(self):
+        self.assertFalse(self.refused(self.TESTS, self.TESTS))
+
+    def test_the_scan_needs_a_confirmation(self):
+        with unittest.mock.patch.dict("os.environ", {"OWASP_THROWAWAY": ""}), self.assertRaises(RuntimeError):
+            owasp.probe(Path("unused"))
 
 
 class Judging(unittest.TestCase):
@@ -133,6 +164,20 @@ class Reporting(unittest.TestCase):
         left = self.zap()[2]
         self.assertIn("SQL Injection", left)
         self.assertNotIn("s3cret", left)
+
+    def test_a_damaged_result_leaves_no_session_and_never_passes(self):
+        for name, content in {"cut off": '{"site": [{"x": "s3cret', "no site": '{"x": "s3cret"}'}.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as d:
+                out = Path(d)
+                (out / "zap").mkdir()
+                for file, text in {"zap/zap.json": content, "zap/plan.yaml": "s3cret", "zap.log": self.LOG + "s3cret",
+                                   "state.json": '{"secrets": {"a session": "s3cret"}}'}.items():
+                    (out / file).write_text(text)
+                owasp.clean(out)
+                self.assertNotIn("s3cret", "".join(f.read_text() for f in out.rglob("*") if f.is_file()))
+                errors = []
+                owasp.zap_results(out, errors)
+                self.assertTrue(errors)
 
     def test_a_zap_scan_that_did_not_finish_never_passes(self):
         for name, args in {"no site": {"sites": []}, "another site": {"sites": [{"@name": "https://other", "alerts": []}]},
