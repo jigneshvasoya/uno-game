@@ -113,24 +113,26 @@ flowchart LR
 
 A rating combines how easy the attack is with how much it harms play or accounts. Each threat `Tn` is tracked as `SEC-0nn` in the [risk register](../risk-register.md).
 
-| ID | Threat | STRIDE | Rating | What the code does today |
-|---|---|---|---|---|
-| T1 | Guess a player's PIN by sending many sign-ins at once | Spoofing | **High** | [The lock is checked before the PIN and counted after it](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/internal/server/auth.go#L269-L292), so parallel requests all get through. **Tested:** 1,000 of 1,000 were checked, against a limit of 5. |
-| T2 | Block sign-in for everyone with 20 wrong PINs | Denial of service | **High** | [`compose.yaml`](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/docker/compose.yaml) does not pass `TRUSTED_PROXIES`, so all players behind a proxy share its address. **Tested:** a right PIN was refused after 20 wrong ones from another client. |
-| T3 | Hold the only table with two throwaway accounts | Denial of service | **High** | Anyone can sign up, start and pause. [Only the starter can resume or end](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/internal/table/table.go), and a pause lasts 24 hours. The owner has no command to clear the table. |
-| T4 | Read PINs and cookies on the network | Information disclosure | **High** | The stack serves plain HTTP and publishes its port on every network interface. The HTTPS proxy is planned but not provided. |
-| T5 | Create accounts without limit | Denial of service | Medium | Sign-up has no rate limit, and each one costs about 67 ms of processor time. **Tested:** 60 of 60 accounts created in 4 seconds. Names can be taken in bulk. |
-| T6 | Exhaust memory or connections | Denial of service | Medium | Visitors can open unlimited event streams, and a stalled request body never times out. The sign-in limiter never forgets a name: 1 million names kept 82 MB. **Tested.** |
-| T7 | Keep using a stolen PIN or session | Spoofing | Medium | Sessions last 90 days, and a new PIN hash does not end them. The [owner's PIN reset command is not built](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/design/traceability.md) (REQ-004-AC6). An open stream keeps showing the player's view after sign-out. **Tested.** |
-| T8 | Attack or cheat without leaving a trace | Repudiation | Medium | There is no log of sign-ins, lockouts, new accounts or moves, so T1 would go unnoticed. |
-| T9 | Lose the history | Denial of service | Medium | Results sit on one Docker volume, and no backup is set up. |
-| T10 | Play several seats, or farm the ranking | Tampering | Medium | One person can join with several accounts, see all their hands, and record wins against themselves. |
-| T11 | Lock a named player out for 15 minutes | Denial of service | Medium | Names are public and 5 wrong PINs lock one. [ADR-004](../../design/decisions/ADR-004-name-and-pin.md) accepts this. |
-| T12 | Recover PINs from a stolen database copy | Information disclosure | Low | PINs are bcrypt hashes, but there are only 1 million. Trying them all takes about 19 processor-hours per player. |
-| T13 | Exploit an outdated package | Elevation of privilege | Low | Several Go modules are behind their fixed versions. See the [static analysis report](../static-analysis/report.md) for which flaws the code can reach. |
-| T14 | Do more damage after a break-in | Elevation of privilege | Low | The app uses the database's superuser account. The containers have no memory, privilege or read-only limits. |
-| T15 | Pose as another player with a look-alike name | Spoofing | Low | Names accept letters from any alphabet, so a Cyrillic "А" passes for a Latin "A". |
-| T16 | Script injection or framing | Tampering | Low | No injection path was found. The server sends no security headers as a second line of defense. **Tested.** |
+**Fix by** follows the [vulnerability management policy](../soc2/policies/vulnerability-management.md): 30 days for High, 90 for Medium and 180 for Low, counted from 2026-12-28. Threats have no CVSS score, so the rating sets the deadline. T13 is the exception: it covers packages with published scores, and the highest is Critical, which gives 15 days.
+
+| ID | Threat | STRIDE | Rating | Fix by | What the code does today |
+|---|---|---|---|---|---|
+| T1 | Guess a player's PIN by sending many sign-ins at once | Spoofing | **High** | 2027-01-27 | [The lock is checked before the PIN and counted after it](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/internal/server/auth.go#L269-L292), so parallel requests all get through. **Tested:** 1,000 of 1,000 were checked, against a limit of 5. |
+| T2 | Block sign-in for everyone with 20 wrong PINs | Denial of service | **High** | 2027-01-27 | [`compose.yaml`](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/docker/compose.yaml) does not pass `TRUSTED_PROXIES`, so all players behind a proxy share its address. **Tested:** a right PIN was refused after 20 wrong ones from another client. |
+| T3 | Hold the only table with two throwaway accounts | Denial of service | **High** | 2027-01-27 | Anyone can sign up, start and pause. [Only the starter can resume or end](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/internal/table/table.go), and a pause lasts 24 hours. The owner has no command to clear the table. |
+| T4 | Read PINs and cookies on the network | Information disclosure | **High** | 2027-01-27 | The stack serves plain HTTP and publishes its port on every network interface. The HTTPS proxy is planned but not provided. |
+| T5 | Create accounts without limit | Denial of service | Medium | 2027-03-28 | Sign-up has no rate limit, and each one costs about 67 ms of processor time. **Tested:** 60 of 60 accounts created in 4 seconds. Names can be taken in bulk. |
+| T6 | Exhaust memory or connections | Denial of service | Medium | 2027-03-28 | Visitors can open unlimited event streams, and a stalled request body never times out. The sign-in limiter never forgets a name: 1 million names kept 82 MB. **Tested.** |
+| T7 | Keep using a stolen PIN or session | Spoofing | Medium | 2027-03-28 | Sessions last 90 days, and a new PIN hash does not end them. The [owner's PIN reset command is not built](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/design/traceability.md) (REQ-004-AC6). An open stream keeps showing the player's view after sign-out. **Tested.** |
+| T8 | Attack or cheat without leaving a trace | Repudiation | Medium | 2027-03-28 | There is no log of sign-ins, lockouts, new accounts or moves, so T1 would go unnoticed. |
+| T9 | Lose the history | Denial of service | Medium | 2027-03-28 | Results sit on one Docker volume, and no backup is set up. |
+| T10 | Play several seats, or farm the ranking | Tampering | Medium | 2027-03-28 | One person can join with several accounts, see all their hands, and record wins against themselves. |
+| T11 | Lock a named player out for 15 minutes | Denial of service | Medium | accepted | Names are public and 5 wrong PINs lock one. [ADR-004](../../design/decisions/ADR-004-name-and-pin.md) accepts this. |
+| T12 | Recover PINs from a stolen database copy | Information disclosure | Low | 2027-06-26 | PINs are bcrypt hashes, but there are only 1 million. Trying them all takes about 19 processor-hours per player. |
+| T13 | Exploit an outdated package | Elevation of privilege | Low | 2027-01-12 | Several Go modules are behind their fixed versions. See the [static analysis report](../static-analysis/report.md) for which flaws the code can reach. |
+| T14 | Do more damage after a break-in | Elevation of privilege | Low | 2027-06-26 | The app uses the database's superuser account. The containers have no memory, privilege or read-only limits. |
+| T15 | Pose as another player with a look-alike name | Spoofing | Low | 2027-06-26 | Names accept letters from any alphabet, so a Cyrillic "А" passes for a Latin "A". |
+| T16 | Script injection or framing | Tampering | Low | 2027-06-26 | No injection path was found. The server sends no security headers as a second line of defense. **Tested.** |
 
 ## Defenses that hold
 
@@ -142,7 +144,7 @@ A rating combines how easy the attack is with how much it harms play or accounts
 
 ## Recommended fixes, in order
 
-Fixes 1 to 4 should be done before the site is public. New rules go into a requirement or design and are approved before they are coded.
+Fixes 1 to 4 should be done before the site is public, or by 2027-01-27 if that comes first. New rules go into a requirement or design and are approved before they are coded.
 
 | Order | Fix | Covers | Approval needed first |
 |---|---|---|---|

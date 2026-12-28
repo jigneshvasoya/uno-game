@@ -22,7 +22,7 @@ The criteria are the AICPA's [2017 Trust Services Criteria, with revised points 
 | File | Holds |
 |---|---|
 | [`controls.md`](controls.md) | Each criterion, the control, its evidence and its status |
-| [`policies/`](policies/vulnerability-management.md) | Policy drafts. A policy applies once the owner approves it. |
+| [`policies/`](policies/vulnerability-management.md) | Policies, each showing what the owner has approved |
 
 ## Data inventory
 

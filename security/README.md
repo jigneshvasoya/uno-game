@@ -11,7 +11,7 @@ Threat models, scan reports and compliance records for the game. Five agents wor
 | [`static-analysis/`](static-analysis/report.md) | Latest scan of code, packages and git history, and the Go linter settings | `static-analysis-agent` |
 | [`image-scans/`](image-scans/report.md) | Latest scan of the Docker images, Dockerfile and Compose stack | `image-scan-agent` |
 | [`soc2/`](soc2/README.md) | SOC 2 scope, control matrix and policy drafts | `soc2-agent` |
-| [`known-vulnerabilities.txt`](known-vulnerabilities.txt) | Tracked package and image flaws that do not fail the scans until they expire | `static-analysis-agent`, `image-scan-agent` |
+| [`known-vulnerabilities.txt`](known-vulnerabilities.txt) | Tracked package and image flaws that do not fail the scans until their fix is due | `static-analysis-agent`, `image-scan-agent` |
 
 `review-agent` reads these records when it reviews a change, and writes nothing here.
 

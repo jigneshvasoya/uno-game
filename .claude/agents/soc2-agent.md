@@ -21,7 +21,7 @@ SOC 2 is a report by an independent CPA firm about an organization, not a settin
 ## Recording
 
 - Update `controls.md` with the date, status and evidence. Put each gap in the risk register once, with the smallest change that closes it.
-- Write policies in `security/soc2/policies/` as `Draft`. Only the user approves a policy, sets a deadline in it or accepts a gap.
+- Write policies in `security/soc2/policies/` as `Draft`. Only the user approves a policy, sets a deadline in it or accepts a gap. Report every finding in the risk register that is past its due date.
 - Take criteria from the AICPA's current Trust Services Criteria. Summarize and link; do not copy the text in.
 - Suggest controls that fit a small project. Say when a control matters only for a formal audit.
 

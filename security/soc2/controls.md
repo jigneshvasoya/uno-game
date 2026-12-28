@@ -22,10 +22,10 @@
 | CC3.2 | Risks identified and analyzed | [TM-001](../threat-model/TM-001-uno-game.md) and the risk register; the owner has not reviewed them yet | Partial |
 | CC3.3 | Fraud considered | Cheating covered by T3, T10 and T15 | Partial |
 | CC3.4 | Changes that affect risk | `threat-model-agent` runs on such changes; no run on record yet | Partial |
-| CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly; no run on record yet | Partial |
-| CC4.2 | Weaknesses reported and followed up | Risk register, with owners; no due dates | Partial |
+| CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly; [first full run passed](https://github.com/jigneshvasoya/uno-game/actions/runs/52218289088) on 2026-12-28 | Partial |
+| CC4.2 | Weaknesses reported and followed up | Risk register, with owners and due dates; none closed yet | Partial |
 | CC5.1, CC5.2 | Controls chosen, including technical ones | Scans, agents and stages chosen against the threat model | Partial |
-| CC5.3 | Policies put into practice | One policy draft, not approved (SEC-020) | Gap |
+| CC5.3 | Policies put into practice | One policy, with deadlines set by the owner and the rest in draft (SEC-020) | Gap |
 | CC6.1 | Logical access to data and systems | Name and PIN, hashed sessions, database not published. The PIN lock can be bypassed (SEC-001), and the app uses the superuser account (SEC-014). | Partial |
 | CC6.2 | Users registered and removed | Open sign-up, no removal (SEC-005) | Gap |
 | CC6.3 | Access by role, least privilege | No owner role in the game; PIN reset not built (SEC-007) | Gap |
@@ -34,7 +34,7 @@
 | CC6.6 | Protection from outside | `Origin` check, body limit, non-root image. No proxy yet (SEC-004). | Partial |
 | CC6.7 | Data protected in transit | Plain HTTP until a proxy is added (SEC-004) | Gap |
 | CC6.8 | Unauthorized software prevented | Pinned lock files, image scans, gitleaks; base images pinned by tag only (SEC-018) | Partial |
-| CC7.1 | New flaws detected | `scripts/security.sh`, weekly workflow, [known flaws](../known-vulnerabilities.txt) with expiry | Partial |
+| CC7.1 | New flaws detected | `scripts/security.sh`, weekly workflow, and [fix deadlines](policies/vulnerability-management.md) that the scans enforce through [known flaws](../known-vulnerabilities.txt) | Partial |
 | CC7.2 | Unusual activity monitored | No security log (SEC-008) | Gap |
 | CC7.3 | Events evaluated | No log to evaluate (SEC-008) | Gap |
 | CC7.4 | Incident response | No plan (SEC-020) | Gap |

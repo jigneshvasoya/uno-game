@@ -5,7 +5,7 @@
 
 ## Result
 
-No secrets and no new code flaws. Ten known flaws in outdated Go modules can be reached by the code; they are tracked as SEC-013 in the [risk register](../risk-register.md), so the scans pass until 2027-03-28.
+No secrets and no new code flaws. Ten known flaws in outdated Go modules can be reached by the code; they are tracked as SEC-013 in the [risk register](../risk-register.md), so the scans pass until they fall due: 2027-01-12 for the two Critical ones and 2027-01-27 for the rest.
 
 | Tool | Checks | Result |
 |---|---|---|
