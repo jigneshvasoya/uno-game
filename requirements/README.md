@@ -1,12 +1,18 @@
 # Requirements
 
+What the game must do. Each feature is one requirement with numbered acceptance criteria, and cites the [knowledge base](../knowledge-base/README.md) for game rules. Maintained by `requirements-agent`.
+
+## Contents
+
 | Path | Purpose |
 |---|---|
-| `inbox/` | Raw asks, in any form. Kept unchanged as the source. |
-| `features/` | One structured requirement per file |
-| `templates/requirement.md` | Starting point for a requirement |
+| [`inbox/`](inbox/README.md) | Raw asks, in any form. Kept unchanged as the source. |
+| [`features/`](features/README.md) | One structured requirement per file |
+| [`templates/requirement.md`](templates/requirement.md) | Starting point for a requirement |
 
-Status: `Draft` -> `Approved` -> `Implemented` -> `Verified` (or `Rejected`). Only the project owner approves.
+## Status
+
+`Draft` -> `Approved` -> `Implemented` -> `Verified` (or `Rejected`). Only the project owner approves.
 
 ## Index
 
@@ -25,3 +31,5 @@ Status: `Draft` -> `Approved` -> `Implemented` -> `Verified` (or `Rejected`). On
 | [REQ-011](features/REQ-011-sign-up-approval.md) | Approve new sign-ups | Must | Approved |
 | [REQ-012](features/REQ-012-admin-area.md) | Admin area and user management | Must | Approved |
 | [REQ-013](features/REQ-013-feature-flags.md) | Feature flags | Must | Approved |
+
+[Traceability](../design/traceability.md) maps every criterion to its design, code and tests.

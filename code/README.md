@@ -1,17 +1,22 @@
 # Code
 
+The Go server, the React client, their Docker files and their tests. To run the game, see the [main README](../README.md#run-the-game-with-docker-compose).
+
+## Contents
+
 | Path | Purpose |
 |---|---|
-| `cmd/server/` | Program entry point. `-healthcheck` checks a running server and exits. `admin` manages the admins, below. |
-| `internal/server/` | HTTP layer: Gin routes, event stream, serving the client. The only package that imports Gin. |
-| `internal/store/` | PostgreSQL access and schema migrations (`migrations/*.sql`). The only package that uses the database. |
-| `internal/game/` | Game rules, with no HTTP or storage code |
-| `internal/table/` | The site's one game: joining, starting, pausing, timers, times and each player's view |
-| `internal/password/` | Password rules, Argon2id hashes and temporary passwords ([sources of its word lists](internal/password/README.md)) |
-| `internal/feature/` | The feature flags that admins switch. Add a flag to the list in `feature.go`. |
-| `web/` | React client, built with Vite and embedded with the `client` build tag |
-| `docker/` | Dockerfiles and compose files |
-| `tests/` | Smoke, UAT and regression suites |
+| [`cmd/server/`](cmd/server/) | Program entry point. `-healthcheck` checks a running server and exits. `admin` manages the [admins](#admins). |
+| [`internal/server/`](internal/server/) | HTTP layer: Gin routes, event stream, serving the client. The only package that imports Gin. |
+| [`internal/store/`](internal/store/) | PostgreSQL access and schema migrations (`migrations/*.sql`). The only package that uses the database. |
+| [`internal/game/`](internal/game/README.md) | Game rules, with no HTTP or storage code |
+| [`internal/table/`](internal/table/) | The site's one game: joining, starting, pausing, timers, times and each player's view |
+| [`internal/password/`](internal/password/README.md) | Password rules, Argon2id hashes and temporary passwords |
+| [`internal/feature/`](internal/feature/) | The feature flags that admins switch. Add a flag to the list in `feature.go`. |
+| [`internal/theme/`](internal/theme/) | The list of card themes |
+| [`web/`](web/README.md) | React client, built with Vite and embedded with the `client` build tag |
+| [`docker/`](docker/README.md) | Dockerfiles and the Compose stack |
+| [`tests/`](tests/README.md) | Smoke, UAT and regression suites |
 
 ## Admins
 
@@ -40,3 +45,9 @@ Run `scripts/test.sh`, `scripts/security.sh code` and `scripts/security.sh deps`
 | `TRUSTED_PROXIES` | Comma-separated proxy addresses or CIDRs whose forwarding headers are trusted. Default none. |
 | `GIN_MODE` | `release` in production |
 | `TEST_DATABASE_URL` | A disposable database for the store tests, which are skipped without it |
+
+## Related documents
+
+- [System architecture](../design/architecture/DES-001-system-architecture.md) and [API reference](../design/api.md)
+- [Traceability](../design/traceability.md), from each requirement to its code and tests
+- [Scripts](../scripts/README.md) that build, run and test the code

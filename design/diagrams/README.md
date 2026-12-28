@@ -1,5 +1,9 @@
 # Diagrams
 
+How to draw and change the project's diagrams.
+
+## Two kinds
+
 Diagrams are drawn in one of two ways, so that GitHub displays them in light and dark mode:
 
 | Kind | Tool | Where it lives |

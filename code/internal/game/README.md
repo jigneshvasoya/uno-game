@@ -1,14 +1,16 @@
-# Game
+# Game rules
 
 Cards, deck, turns, rules and scoring for one round, per [REQ-009](../../../requirements/features/REQ-009-card-rules.md) and [DES-001](../../../design/architecture/DES-001-system-architecture.md). No HTTP, clock or storage code.
 
+## Contents
+
 | File | Contents |
 |---|---|
-| `cards.go` | Card IDs from `deck.json`, the 108-card deck, points, shuffling |
-| `settings.go` | The open points of Mattel 42001pr, with the approved values as `DefaultSettings()` |
-| `state.go` | `State`, dealing a new game (`New`), drawing and reshuffling, view helpers |
-| `actions.go` | `Apply`: one action in, new state or error out |
-| `errors.go` | Errors to match with `errors.Is` |
+| [`cards.go`](cards.go) | Card IDs from `deck.json`, the 108-card deck, points, shuffling |
+| [`settings.go`](settings.go) | The open points of Mattel 42001pr, with the approved values as `DefaultSettings()` |
+| [`state.go`](state.go) | `State`, dealing a new game (`New`), drawing and reshuffling, view helpers |
+| [`actions.go`](actions.go) | `Apply`: one action in, new state or error out |
+| [`errors.go`](errors.go) | Errors to match with `errors.Is` |
 
 ## Use
 

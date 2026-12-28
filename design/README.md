@@ -1,5 +1,7 @@
 # Design
 
+How the game is built and why: the designs, decision records and diagrams. Maintained by `design-agent`.
+
 ![The game table](features/screens/table.png)
 
 ## Index
@@ -26,18 +28,25 @@
 
 [API](api.md) lists every route of the server. [Traceability](traceability.md) links every requirement to its design, code and tests.
 
-## Layout
+## Contents
 
 | Path | Purpose |
 |---|---|
-| `architecture/` | System-wide design |
-| `features/` | One design per feature, and the screens |
-| `diagrams/` | Diagrams shared by several documents |
-| `decisions/` | Architecture decision records |
-| `templates/` | Starting points for designs and decisions |
-| `api.md` | Every route of the server, with its errors |
-| `traceability.md` | Requirement to design, code and tests |
+| [`architecture/`](architecture/README.md) | System-wide design |
+| [`features/`](features/README.md) | One design per feature, and the screens |
+| [`diagrams/`](diagrams/README.md) | Diagrams shared by several documents |
+| [`decisions/`](decisions/README.md) | Architecture decision records |
+| [`templates/`](templates/) | Starting points for designs and decisions |
+| [`api.md`](api.md) | Every route of the server, with its errors |
+| [`traceability.md`](traceability.md) | Requirement to design, code and tests |
 
 Documents are Markdown, so GitHub displays them and shows changes clearly. Diagrams are styled Mermaid, and the architecture picture is an editable draw.io SVG; see [Diagrams](diagrams/README.md) for how to draw and change them. The card artwork is in [`knowledge-base/card-deck/`](../knowledge-base/card-deck/).
 
-Status: `Draft` -> `Approved` -> `Superseded`. Decisions use `Proposed` -> `Accepted` -> `Superseded`. Only the project owner approves.
+## Status
+
+| Document | Moves through |
+|---|---|
+| Design | `Draft` -> `Approved` -> `Superseded` |
+| Decision | `Proposed` -> `Accepted` -> `Superseded` |
+
+Only the project owner approves.
