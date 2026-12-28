@@ -7,6 +7,21 @@ description: Cuts a GitHub release of the game. Checks that every stage and reco
 
 `release-agent` runs this. A release is a release candidate that passed everything, not a new build. The repository is public, so its releases and tags are too. Cut one only when the user asks.
 
+## Where each step runs
+
+| Step | Where |
+|---|---|
+| Build and test the candidate | A stack whose database can be thrown away, such as one in a cloud session. Never the owner's game on `jignesh-pc`. |
+| Push the candidate's tag, and publish the release | `jignesh-pc`, in the clone at `~/workspace/uno-game`, with the owner's GitHub sign-in |
+
+Cloud sessions cannot push tags or create releases: both calls answer 403. Do not try them there, and do not look for a way around it. From a cloud session, run the commands marked **On `jignesh-pc`** through a Remote Control session in that clone. If you cannot start one, give the user the commands.
+
+On `jignesh-pc`:
+
+- Run only the commands of these steps. They change no branch or file of the clone, and do not touch Docker, the running game or its database.
+- First check that GitHub is signed in and may write: `gh api repos/jigneshvasoya/uno-game --jq .permissions.push` prints `true`. If not, stop and ask the user to run `gh auth login` there. Do not look for other credentials.
+- If a command fails, stop and report its error.
+
 ## 1. Get every stage ready
 
 Do this on `main`, before the candidate, once the work meant for the release has merged. Each stage has an owner and a minimum it must meet:
@@ -36,9 +51,15 @@ Do this on `main`, before the candidate, once the work meant for the release has
 
 1. Confirm that `scripts/version.sh base` prints the version the user asked for. If not, change `VERSION` in a pull request first.
 2. Check out the latest `main` with no local changes, and run `scripts/stack.sh candidate`. It builds the next `X.Y.Z-rc.N`, starts it, and tags the commit and the images in this clone.
-3. Push only that tag: `git push origin vX.Y.Z-rc.N`. This keeps its number from being used again.
+3. **On `jignesh-pc`**, tag the same commit and push only that tag. This keeps its number from being used again.
 
-Test on a stack whose database can be thrown away: the UAT suite signs up players that stay in the rankings.
+   ```sh
+   git fetch --tags origin main
+   git tag -a vX.Y.Z-rc.N CANDIDATE_COMMIT -m "Release candidate X.Y.Z-rc.N"
+   git push origin vX.Y.Z-rc.N
+   ```
+
+The stack must have a database that can be thrown away: the UAT suite signs up players that stay in the rankings.
 
 ## 3. Test it
 
@@ -63,17 +84,26 @@ Write for someone who plays games and does not write software.
 - Say how to get and start the game, and state known limits plainly, such as that only the computer running it can open it.
 - End with one line on what was tested, the candidate it came from, and the date.
 
-## 5. Release the same commit
+## 5. Publish the same commit
 
-1. Confirm that the tag still points at the tested commit: `git ls-remote origin 'refs/tags/vX.Y.Z-rc.N^{}'`.
-2. Create the release on that commit:
+**On `jignesh-pc`**, once every check has passed. Being asked for the release covers publishing it from there.
+
+1. Confirm that the tag points at the tested commit, and that the version is not released yet: the first command prints the tested commit, and the second prints nothing.
+
+   ```sh
+   git ls-remote origin 'refs/tags/vX.Y.Z-rc.N^{}'
+   git ls-remote origin refs/tags/vX.Y.Z
+   ```
+
+2. Copy the description to a temporary file outside the clone. Compare its `sha256sum` with that of `var/release/notes.md` where you wrote it, and go on only when they are the same.
+3. Create the release on the tested commit, then delete the temporary file:
 
    ```sh
    gh api repos/jigneshvasoya/uno-game/releases -f tag_name=vX.Y.Z -f target_commitish=TESTED_COMMIT \
-     -f name="UNO X.Y.Z" -F body=@var/release/notes.md
+     -f name="UNO X.Y.Z" -F body=@NOTES_FILE --jq .html_url
    ```
 
-3. Read it back, and check that `vX.Y.Z` and the candidate's tag point at the same commit.
-4. Run `git fetch --tags`. Builds then count towards the next patch version.
+4. Read the release back, and check that `vX.Y.Z` and the candidate's tag point at the same commit.
+5. Run `git fetch --tags` in that clone and in the one that built the candidate. Builds then count towards the next patch version.
 
 **Report:** the release link, the candidate and commit it came from, the result of each check, and any known limits.
