@@ -25,7 +25,7 @@ How the game is built and why: the designs, decision records and diagrams. Maint
 | [ADR-009](decisions/ADR-009-name-and-password.md) | Identify players by name and password (supersedes ADR-004) | Accepted |
 | [ADR-010](decisions/ADR-010-built-in-feature-flags.md) | Keep feature flags in the game's own database | Accepted |
 | [ADR-011](decisions/ADR-011-admin-sign-in-lock.md) | Count wrong passwords for an admin by network address | Accepted |
-| [ADR-012](decisions/ADR-012-admin-from-env.md) | Create the admin from the settings file | Proposed |
+| [ADR-012](decisions/ADR-012-admin-from-env.md) | Create the admin from the settings file | Accepted |
 
 [API](api.md) lists every route of the server. [Traceability](traceability.md) links every requirement to its design, code and tests.
 

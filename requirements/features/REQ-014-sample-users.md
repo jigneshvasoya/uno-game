@@ -1,6 +1,6 @@
 # REQ-014: Sample users
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-from-env-approval.md)
 - **Priority:** Should
 - **Source:** [Admin from .env and sample users](../inbox/2026-12-28-admin-from-env-and-sample-users.md)
 - **Depends on:** REQ-011, REQ-012
