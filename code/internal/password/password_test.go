@@ -120,7 +120,8 @@ func TestTemporaryPasswordsAreFourRandomWords(t *testing.T) {
 	}
 }
 
-// DES-005, Cost of a check: a fifth check waits, and gives up in the end.
+// DES-005, Cost of a check: a check past the limit waits, and gives up in the end.
+// REQ-011-AC10: sign-ups and the rest do not wait for each other.
 func TestPasswordChecksWaitForAFreeSlot(t *testing.T) {
 	waitLimit = 20 * time.Millisecond
 	defer func() { waitLimit = maxWait }()
@@ -128,9 +129,20 @@ func TestPasswordChecksWaitForAFreeSlot(t *testing.T) {
 		slots <- struct{}{}
 	}
 	_, err := Hash(context.Background(), "anything")
+	if _, err := HashSignUp(context.Background(), "anything"); err != nil {
+		t.Errorf("a sign-up waited for the sign-ins: %v", err)
+	}
 	for range maxChecks {
 		<-slots
 	}
+	signUpSlots <- struct{}{}
+	if _, err := HashSignUp(context.Background(), "anything"); !errors.Is(err, ErrBusy) {
+		t.Errorf("a second sign-up at once: %v, want ErrBusy", err)
+	}
+	if ok, err := Check(context.Background(), "$2a$04$bad", "x"); ok || errors.Is(err, ErrBusy) {
+		t.Errorf("a sign-in waited for the sign-ups: %v", err)
+	}
+	<-signUpSlots
 	if !errors.Is(err, ErrBusy) {
 		t.Fatalf("with every slot taken: %v, want ErrBusy", err)
 	}

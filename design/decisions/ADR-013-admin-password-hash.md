@@ -1,6 +1,6 @@
 # ADR-013: Keep only a hash of the admin password in `.env`
 
-- **Status:** Proposed
+- **Status:** Accepted by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md)
 - **Date:** 2026-12-28
 - **Requirements:** REQ-012-AC20. Changes one part of [ADR-012](ADR-012-admin-from-env.md)
 

@@ -44,6 +44,9 @@ type Options struct {
 	Features *feature.Flags
 	// Now is the clock for sessions and sign-in limits; nil means time.Now.
 	Now func() time.Time
+	// SignUps is how many players may sign up from one address in an hour.
+	// Zero means DefaultSignUps.
+	SignUps int
 }
 
 // New returns the application's HTTP handler.
@@ -53,7 +56,7 @@ func New(opts Options) (http.Handler, error) {
 	}
 
 	r := gin.New()
-	r.Use(gin.Recovery(), limitBody(maxBodyBytes))
+	r.Use(gin.Recovery(), limitBody(maxBodyBytes), slowBody)
 	r.HandleMethodNotAllowed = true
 	if err := r.SetTrustedProxies(opts.TrustedProxies); err != nil {
 		return nil, err
@@ -63,6 +66,9 @@ func New(opts Options) (http.Handler, error) {
 
 	if opts.Now == nil {
 		opts.Now = time.Now
+	}
+	if opts.SignUps <= 0 {
+		opts.SignUps = DefaultSignUps
 	}
 	r.Use(checkOrigin)
 	group := r.Group("/api")
@@ -75,7 +81,8 @@ func New(opts Options) (http.Handler, error) {
 		a := &api{
 			store: opts.Store, table: opts.Table, features: opts.Features,
 			limits: newLimiter(opts.Now), adminLimits: newLimiter(opts.Now), streams: newHub(),
-			now: opts.Now, keepAlive: opts.KeepAlive,
+			signUps: newSignUps(opts.Now, opts.SignUps),
+			now:     opts.Now, keepAlive: opts.KeepAlive,
 		}
 
 		// Anyone.

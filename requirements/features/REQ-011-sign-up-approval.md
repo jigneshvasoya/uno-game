@@ -1,6 +1,6 @@
 # REQ-011: Approve new sign-ups
 
-- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); AC8 to AC10: draft
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); AC8 to AC10 approved [2026-12-28](../inbox/2026-12-28-medium-findings-approval.md)
 - **Priority:** Must
 - **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md), point 1; closes the open sign-up half of [SEC-003](../../security/risk-register.md); [medium findings](../inbox/2026-12-28-fix-medium-findings.md)
 - **Depends on:** REQ-001, REQ-004, REQ-012

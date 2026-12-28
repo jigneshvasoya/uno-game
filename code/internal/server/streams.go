@@ -5,6 +5,7 @@ import "sync"
 // stream is one open event stream.
 type stream struct {
 	token  string
+	addr   string
 	player int64
 	// closed is closed when the stream must end, because its account changed.
 	closed chan struct{}
@@ -17,23 +18,47 @@ type stream struct {
 type hub struct {
 	mu      sync.Mutex
 	streams map[*stream]struct{}
-	changed int // counts account changes
+	byAddr  map[string]int // open streams from each address
+	changed int            // counts account changes
 }
 
-func newHub() *hub { return &hub{streams: map[*stream]struct{}{}} }
+func newHub() *hub { return &hub{streams: map[*stream]struct{}{}, byAddr: map[string]int{}} }
 
-func (h *hub) open(token string) *stream {
-	st := &stream{token: token, closed: make(chan struct{}), features: make(chan struct{}, 1)}
+// open adds a stream, or returns nil when its address has too many.
+func (h *hub) open(token, addr string) *stream {
+	st := &stream{token: token, addr: addr, closed: make(chan struct{}), features: make(chan struct{}, 1)}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.byAddr[addr] >= maxStreamsPerAddress {
+		return nil
+	}
 	h.streams[st] = struct{}{}
+	h.byAddr[addr]++
 	return st
+}
+
+// count returns how many streams are open.
+func (h *hub) count() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.streams)
+}
+
+// drop forgets a stream once. The caller holds the lock.
+func (h *hub) drop(st *stream) {
+	if _, ok := h.streams[st]; !ok {
+		return
+	}
+	delete(h.streams, st)
+	if h.byAddr[st.addr]--; h.byAddr[st.addr] == 0 {
+		delete(h.byAddr, st.addr)
+	}
 }
 
 func (h *hub) remove(st *stream) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	delete(h.streams, st)
+	h.drop(st)
 }
 
 // changes returns a count to pass to attach.
@@ -71,7 +96,7 @@ func (h *hub) closeWhere(match func(*stream) bool) {
 	h.changed++
 	for st := range h.streams {
 		if match(st) {
-			delete(h.streams, st) // so it is closed once
+			h.drop(st) // so it is closed once
 			close(st.closed)
 		}
 	}

@@ -30,7 +30,7 @@ func (s *testServer) user(name, action string) string {
 
 var adminRoutes = []string{
 	"GET /users", "POST /users/1/accept", "POST /users/1/decline", "POST /users/1/block", "POST /users/1/unblock",
-	"POST /users/1/reset-password", "GET /game", "POST /game/end", "GET /features", "PUT /features/sign-ups", "GET /activity",
+	"POST /users/1/reset-password", "GET /game", "POST /game/end", "GET /features", "PUT /features/sign-ups", "GET /activity", "GET /security",
 }
 
 // REQ-012-AC2, AC3: every admin route refuses everyone but an admin who has
@@ -77,6 +77,15 @@ func TestAdminAreaClosesAfter30MinutesWithoutUse(t *testing.T) {
 	ts.clock.advance(30 * time.Minute)
 	b.wantCode(401, "admin_password_needed", "GET", "/api/admin/users", nil)
 	b.want(200, "GET", "/api/session", nil) // still signed in
+
+	// REQ-012-AC17: 4 hours after it was opened it closes, also in use.
+	b.want(204, "POST", "/api/admin/session", map[string]string{"password": testPassword})
+	for range 11 {
+		ts.clock.advance(20 * time.Minute)
+		b.want(200, "GET", "/api/admin/users", nil)
+	}
+	ts.clock.advance(20 * time.Minute)
+	b.wantCode(401, "admin_password_needed", "GET", "/api/admin/users", nil)
 }
 
 // REQ-012-AC4: the admin area has its own lock.

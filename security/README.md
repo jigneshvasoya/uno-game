@@ -40,15 +40,18 @@ Exit code 1 means a scan found something, and 2 means a scan could not run. The 
 
 The scan attacks the running stack: it signs up players, guesses passwords and sends harmful input to the routes in the [API list](../design/api.md). ZAP leaves out five of them, which the report names. **Never run it on the game people play on**, so not in the clone on the owner's computer: `scripts/stack.sh` there rebuilds the real game. Use another computer or a cloud session. The scan starts only when you confirm that the stack's data can be thrown away, and stops if it finds players that no test made. It takes about two minutes and needs Python 3.
 
+Set `SIGN_UPS_PER_HOUR=60` in the stack's `.env`. The scan needs a few sign-ups first, and then checks that they are stopped. Give it the admin's password, because `scripts/stack.sh` leaves only a hash of it in `.env`.
+
 ```sh
 scripts/stack.sh rebuild
+export UAT_ADMIN_NAME=Admin UAT_ADMIN_PASSWORD=...
 OWASP_THROWAWAY=yes scripts/security.sh owasp
 ```
 
 Open `var/security/owasp/index.html` for the report. It has a result for each category, every check, and every finding with its place in the risk register. Each run of the Security workflow makes one too: open the run and download `security-owasp`. Each release has the report of its own commit attached.
 
 - The scan fails on every Critical or High finding, and on any finding nobody has looked at. Fix it, or add it to the risk register and to [`known-findings.txt`](owasp/known-findings.txt). A known finding fails again when its fix is overdue.
-- When you run it again within 15 minutes, restart the app first (`docker compose -f code/docker/compose.yaml restart app`). The wrong passwords of the first run block sign-in from your address.
+- When you run it again within 15 minutes, restart the app first (`docker compose -f code/docker/compose.yaml restart app`). The wrong passwords of the first run block sign-in from your address, and its sign-ups count towards the limit.
 
 ## Stop secrets before they are committed
 

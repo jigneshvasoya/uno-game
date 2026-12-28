@@ -3,6 +3,8 @@ package table
 import (
 	"context"
 	"time"
+
+	"github.com/jigneshvasoya/uno-game/code/internal/store"
 )
 
 // What the admin area needs from the table (DES-006).
@@ -54,14 +56,18 @@ func (t *Table) ForAdmin() AdminGame {
 // AdminEnd ends the game that started at startedAt without a winner,
 // whether it is being played or paused (REQ-012-AC11). The start time keeps
 // a page left open from ending a later game.
-func (t *Table) AdminEnd(ctx context.Context, admin string, startedAt time.Time) error {
+func (t *Table) AdminEnd(ctx context.Context, admin Player, startedAt time.Time) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.s.State == StateWaiting || !t.s.StartedAt.Equal(startedAt) {
 		return refuse(409, "already_changed", "That game is already over.")
 	}
 	starter := t.s.nameOf(t.s.Starter)
-	return t.abandonWith(EndAdmin, 0, func() error { return t.store.EndGameByAdmin(ctx, admin, starter) })
+	if err := t.abandonWith(EndAdmin, 0, func() error { return t.store.EndGameByAdmin(ctx, admin.Name, starter) }); err != nil {
+		return err
+	}
+	t.log(ctx, store.EventGameEnded, admin.ID, admin.Name)
+	return nil
 }
 
 // Remove takes a blocked player off the table: out of the list while

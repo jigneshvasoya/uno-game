@@ -1,6 +1,6 @@
 # Data retention policy
 
-- **Status:** Draft, for the project owner to approve
+- **Status:** Approved by the project owner, [2026-12-28](../../../requirements/inbox/2026-12-28-medium-findings-approval.md)
 - **Criterion:** SOC 2 C1.1 and C1.2
 
 | Data | Kept |

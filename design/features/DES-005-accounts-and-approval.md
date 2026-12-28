@@ -1,6 +1,6 @@
 # DES-005: Accounts, passwords and sign-up approval
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the end of PINs and the admin lock approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); `is_sample` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md); [Limits against floods](#limits-against-floods), the new cookie, the end of PINs in migration 006 and the reserved name: draft
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the end of PINs and the admin lock approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); `is_sample` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md); [Limits against floods](#limits-against-floods), the new cookie, the end of PINs in migration 006 and the reserved name approved [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md)
 - **Requirements:** REQ-004, REQ-011
 - **Decisions:** [ADR-009](../decisions/ADR-009-name-and-password.md), [ADR-011](../decisions/ADR-011-admin-sign-in-lock.md)
 
@@ -266,7 +266,7 @@ All of these count in the server's memory and start again at a restart, except t
 | New players from one address | 10 an hour | `429 too_many_sign_ups`, before any password work |
 | Sign-ups waiting for an admin | 200, counted in the database | `403 sign_ups_full` |
 | Password work | Sign-ups have 1 place of their own, everything else the other 3 | A sign-up waits 5 seconds, then gets `503`. Sign-ins do not wait for sign-ups. |
-| Open event streams | 50 from one address, and 1,000 in all. An accepted player can still open one past the 1,000. | `429 too_many_streams`; the page tries again after 30 seconds |
+| Open event streams | 50 from one address, and 1,000 in all. An accepted player can still open one past the 1,000. | `429 too_many_streams`; the page tries again, at first after 3 seconds and then less and less often, down to every 30 seconds |
 | Sending a request body | 15 seconds | The connection is closed |
 | Taking a stream message | 15 seconds | The stream is closed, and the browser opens it again |
 | An idle connection | 2 minutes | Closed |

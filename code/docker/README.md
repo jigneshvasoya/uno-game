@@ -1,16 +1,17 @@
 # Docker
 
-The Docker images and the Compose stack that run the game: an HTTPS proxy, the server and PostgreSQL. Maintained by `build-agent`.
+The Docker images and the Compose stack that run the game: an HTTPS proxy, the server, PostgreSQL and a daily backup. Maintained by `build-agent`.
 
 ## Contents
 
 | File | Purpose |
 |---|---|
 | [`Dockerfile`](Dockerfile) | Builds the React client with Node, then the Go server with the client embedded, into a small non-root image. The build context is `code/`. |
-| [`db/Dockerfile`](db/Dockerfile) | The official PostgreSQL image with a fixed busybox and without `gosu` |
+| [`db/Dockerfile`](db/Dockerfile) | The official PostgreSQL image with a fixed busybox and without `gosu`, and the backup script |
+| [`db/backup.sh`](db/backup.sh) | Makes the [daily backups](#backups) |
 | [`proxy/Dockerfile`](proxy/Dockerfile) | Traefik from its official image, on a base without a shell |
 | [`Dockerfile.dockerignore`](Dockerfile.dockerignore) | Files kept out of that build context |
-| [`compose.yaml`](compose.yaml) | Runs the whole game: the HTTPS proxy, the server and PostgreSQL |
+| [`compose.yaml`](compose.yaml) | Runs the whole game: the HTTPS proxy, the server, PostgreSQL and the backups |
 | [`proxy/traefik.yaml`](proxy/traefik.yaml) | Sends the proxy's requests to the server, and names the certificate |
 | [`.env.example`](.env.example) | Settings for `compose.yaml`. Copy it to `.env`. |
 
@@ -25,7 +26,7 @@ scripts/stack.sh up
 
 Open <https://localhost:8443>. The script makes the certificate, starts the stack and waits until it answers. Without the certificate, `docker compose up` refuses to start the proxy.
 
-The server creates the [admin](../README.md#admins) with the password from `.env`. An admin has to accept each new player.
+The script replaces the admin password in `.env` with a hash of it. The server creates the [admin](../README.md#admins) with the password from `.env`. An admin has to accept each new player.
 
 Stop with `scripts/stack.sh down`. The database is kept.
 
@@ -38,6 +39,15 @@ Use one address to play. `http://localhost:8080` also answers, for checks and te
 | `proxy` | Built from `proxy/Dockerfile` | Ends HTTPS, on `HTTPS_PORT` (default 8443). Runs as you, without extra rights, and cannot reach the database. |
 | `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release`, `DATABASE_URL`, `TRUSTED_PROXIES`, and the [admin and sample user settings](../README.md#admins). Published on `PORT` (default 8080), without HTTPS. Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
 | `db` | Built from `db/Dockerfile` | Runs as the `postgres` user. Data in the `pgdata` volume. Not published to the host. The app starts once it is healthy. |
+| `backup` | The image of `db` | Makes the [daily backups](#backups). Runs as you, without extra rights. |
+
+`admin-hash` runs only for a moment, when `scripts/stack.sh` finds a new admin password in `.env`.
+
+## Backups
+
+The `backup` service saves the database in `var/backups/` once a day, and at the first start. It checks that the copy can be read, and keeps the newest three, together with the copies made at each release. Only your account can read them.
+
+`docker compose -f code/docker/compose.yaml logs backup` shows what it did. `scripts/stack.sh status` shows it as unhealthy when the last copy is more than a day old. The copies are on this computer only, so copy the folder elsewhere if losing the computer must not lose the games. They hold password hashes: keep them encrypted there.
 
 ## The certificate
 
@@ -76,5 +86,4 @@ docker run --rm -p 8080:8080 -e DATABASE_URL=postgres://... uno-game
 ## Not covered yet
 
 - **The internet:** see [Who can reach the game](#who-can-reach-the-game).
-- **Backups:** nothing backs up the `pgdata` volume by itself. The [release steps](../../.claude/skills/release/SKILL.md) save the owner's database with `pg_dump` at each final release and keep the newest three copies.
 - **Hardening:** container limits, a limited database account and images pinned by digest are open in the [risk register](../../security/risk-register.md) (SEC-014, SEC-018).

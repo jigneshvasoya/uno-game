@@ -177,6 +177,18 @@ export interface FeatureState {
   changedAt?: string;
 }
 
+/** An entry of the security log (REQ-012-AC18). */
+export interface SecurityEvent {
+  id: number;
+  at: string;
+  event: string;
+  /** 0 for nobody. */
+  playerId: number;
+  name: string;
+  /** Empty for games. */
+  address: string;
+}
+
 export interface Activity {
   id: number;
   at: string;

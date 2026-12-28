@@ -57,7 +57,7 @@ func TestOpeningTheDatabaseTwiceUpdatesItOnce(t *testing.T) {
 		if want, _ := loadMigrations(); n != len(want) {
 			t.Errorf("open %d: %d migrations recorded, want %d", i+1, n, len(want))
 		}
-		for _, table := range []string{"players", "sessions", "games", "results", "current_game", "feature_flags", "admin_activity"} {
+		for _, table := range []string{"players", "sessions", "games", "results", "current_game", "feature_flags", "admin_activity", "security_log"} {
 			var ok bool
 			if err := s.pool.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&ok); err != nil || !ok {
 				t.Errorf("table %s missing (err %v)", table, err)

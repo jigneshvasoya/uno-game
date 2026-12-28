@@ -1,4 +1,4 @@
-// The admin area (REQ-012, REQ-013; DES-006, Screens): its frame, its four
+// The admin area (REQ-012, REQ-013; DES-006, Screens): its frame, its five
 // pages, and the password dialog that opens over them.
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { adminApi, ApiError } from "../../api";
@@ -10,6 +10,7 @@ import { ActivityPage } from "./ActivityPage";
 import { FeaturesPage } from "./FeaturesPage";
 import { GamePage } from "./GamePage";
 import type { PageProps } from "./page";
+import { SecurityPage } from "./SecurityPage";
 import { UsersPage } from "./UsersPage";
 
 const pages: { path: string; name: string; Page: (p: PageProps) => React.ReactNode }[] = [
@@ -17,6 +18,7 @@ const pages: { path: string; name: string; Page: (p: PageProps) => React.ReactNo
   { path: "/admin/game", name: "Current game", Page: GamePage },
   { path: "/admin/features", name: "Features", Page: FeaturesPage },
   { path: "/admin/activity", name: "Activity", Page: ActivityPage },
+  { path: "/admin/security", name: "Security", Page: SecurityPage },
 ];
 
 export default function Admin({ path, me }: { path: string; me: Account }) {
@@ -105,7 +107,7 @@ function PasswordDialog({ name, onOpened, onCancel }: { name: string; onOpened: 
     <Dialog label="Enter your password" onCancel={onCancel}>
       <form onSubmit={submit} noValidate>
         <h2>Enter your password</h2>
-        <p>The admin area asks again after 30 minutes without use.</p>
+        <p>The admin area asks again after 30 minutes without use, and after 4 hours.</p>
         <div className="field">
           <label htmlFor="admin-password">Password for {name}</label>
           <input

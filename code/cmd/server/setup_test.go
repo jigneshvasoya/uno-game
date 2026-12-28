@@ -65,7 +65,7 @@ func TestAdminFromTheSettingsFileIsReadyAtStart(t *testing.T) {
 		t.Helper()
 		t.Run(what, func(t *testing.T) {
 			db.writes = 0
-			msg, err := setupAdmin(ctx, db, name, pw)
+			msg, err := setupAdmin(ctx, db, name, pw, "")
 			if err != nil || !strings.Contains(msg, want) || want == "" && msg != "" {
 				t.Errorf("setupAdmin(%q): %q, %v, want %q", name, msg, err, want)
 			}
@@ -105,8 +105,55 @@ func TestAdminFromTheSettingsFileIsReadyAtStart(t *testing.T) {
 	step("an admin who lost the role gets it back", "Maya", pw, "now with", 1) // right password, but no longer an admin
 
 	db.down = errors.New("database down")
-	if _, err := setupAdmin(ctx, db, "", pw); !errors.Is(err, db.down) {
+	if _, err := setupAdmin(ctx, db, "", pw, ""); !errors.Is(err, db.down) {
 		t.Errorf("with the database down: %v", err)
+	}
+}
+
+// REQ-012-AC20: the hash in the settings file does what the password did.
+func TestAdminPasswordHashWorksLikeThePassword(t *testing.T) {
+	ctx := context.Background()
+	const pw = "harbor mint 42"
+	env := func(name, pw string) func(string) string {
+		return func(k string) string { return map[string]string{"ADMIN_NAME": name, "ADMIN_PASSWORD": pw}[k] }
+	}
+	for what, tc := range map[string][3]string{
+		"a short password":           {"", "too short", "at least 12"},
+		"a password with the name":   {"Maya", "my maya words", "admin's name"},
+		"a name that is not allowed": {"no/slash", pw, "ADMIN_NAME"},
+	} {
+		if hash, err := hashAdminPassword(ctx, env(tc[0], tc[1])); hash != "" || err == nil || !strings.Contains(err.Error(), tc[2]) || strings.Contains(err.Error(), tc[1]) {
+			t.Errorf("%s: %q, %v", what, hash, err)
+		}
+	}
+	if hash, err := hashAdminPassword(ctx, env("", "")); hash != "" || err != nil {
+		t.Errorf("without a password: %q, %v", hash, err)
+	}
+	hash, err := hashAdminPassword(ctx, env("", pw))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	db := &fakeSetup{players: map[string]store.Player{}}
+	for i, tc := range []struct {
+		pw, hash, want string
+		writes         int
+	}{
+		{"", hash, "created the admin Admin", 1},
+		{"", hash, "Admin is the admin", 1},                        // unchanged, so nobody is signed out
+		{pw, hash, "Admin is the admin", 1},                        // the password counts, and is the same
+		{"copper lantern 7", hash, "now with the password", 2},     // a new password in the file
+		{"", hash, "now with the password", 3},                     // changed elsewhere: the file counts
+		{"", hash[:len(hash)-4], "cannot be used", 3},              // cut short
+		{"", "$2a$10$abcdefghijklmnopqrstuv", "cannot be used", 3}, // not Argon2id
+	} {
+		msg, err := setupAdmin(ctx, db, "", tc.pw, tc.hash)
+		if err != nil || !strings.Contains(msg, tc.want) || db.writes != tc.writes || strings.Contains(msg, tc.hash) {
+			t.Errorf("step %d: %q, %v, %d saves, want %q and %d", i, msg, err, db.writes, tc.want, tc.writes)
+		}
+	}
+	if ok, err := password.Check(ctx, db.players["admin"].PasswordHash, pw); !ok || err != nil {
+		t.Errorf("the password does not match the stored hash: %v", err)
 	}
 }
 

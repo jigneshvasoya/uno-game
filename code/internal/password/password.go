@@ -40,11 +40,14 @@ const (
 	keyBytes  = 32
 )
 
-// At most maxChecks hashes run at once, so that a burst of sign-ins cannot
-// use up the memory. Others wait up to maxWait for their turn.
+// At most maxChecks+maxSignUps hashes run at once, so that a burst cannot use
+// up the memory. Others wait up to maxWait for their turn. Sign-ups have
+// their own place, so that a flood of them cannot hold up sign-ins
+// (REQ-011-AC10).
 const (
-	maxChecks = 4
-	maxWait   = 5 * time.Second
+	maxChecks  = 3
+	maxSignUps = 1
+	maxWait    = 5 * time.Second
 )
 
 // ErrBusy means that too many passwords are being checked already.
@@ -52,12 +55,15 @@ var ErrBusy = errors.New("password: too many checks at once")
 
 var errFormat = errors.New("password: unknown hash format")
 
-var slots = make(chan struct{}, maxChecks)
+var (
+	slots       = make(chan struct{}, maxChecks)
+	signUpSlots = make(chan struct{}, maxSignUps)
+)
 
 // Hashes run in the foreground of a request, so tests can wait for less.
 var waitLimit = maxWait
 
-func acquire(ctx context.Context) error {
+func acquire(ctx context.Context, slots chan struct{}) error {
 	t := time.NewTimer(waitLimit)
 	defer t.Stop()
 	select {
@@ -70,17 +76,20 @@ func acquire(ctx context.Context) error {
 	}
 }
 
-func release() { <-slots }
-
 // normal gives text typed on different devices the same bytes.
 func normal(pw string) string { return norm.NFC.String(pw) }
 
 // Hash returns the Argon2id hash of pw in its standard encoded form.
-func Hash(ctx context.Context, pw string) (string, error) {
-	if err := acquire(ctx); err != nil {
+func Hash(ctx context.Context, pw string) (string, error) { return hashIn(ctx, slots, pw) }
+
+// HashSignUp is Hash for a sign-up, which waits only for other sign-ups.
+func HashSignUp(ctx context.Context, pw string) (string, error) { return hashIn(ctx, signUpSlots, pw) }
+
+func hashIn(ctx context.Context, slots chan struct{}, pw string) (string, error) {
+	if err := acquire(ctx, slots); err != nil {
 		return "", err
 	}
-	defer release()
+	defer func() { <-slots }()
 	salt := make([]byte, saltBytes)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
@@ -98,10 +107,10 @@ func b64(b []byte) string { return base64.RawStdEncoding.EncodeToString(b) }
 // Check reports whether pw matches hash, an Argon2id hash or the bcrypt hash
 // of an old PIN.
 func Check(ctx context.Context, hash, pw string) (bool, error) {
-	if err := acquire(ctx); err != nil {
+	if err := acquire(ctx, slots); err != nil {
 		return false, err
 	}
-	defer release()
+	defer func() { <-slots }()
 	if strings.HasPrefix(hash, "$2") {
 		err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw))
 		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
@@ -109,29 +118,47 @@ func Check(ctx context.Context, hash, pw string) (bool, error) {
 		}
 		return err == nil, err
 	}
+	h, err := parse(hash)
+	if err != nil {
+		return false, err
+	}
+	got := argon2.IDKey([]byte(normal(pw)), h.salt, h.t, h.m, h.p, keyBytes)
+	return subtle.ConstantTimeCompare(got, h.key) == 1, nil
+}
+
+type parsed struct {
+	m, t      uint32
+	p         uint8
+	salt, key []byte
+}
+
+// parse reads an Argon2id hash in its standard encoded form.
+func parse(hash string) (h parsed, err error) {
 	parts := strings.Split(hash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
-		return false, errFormat
+		return h, errFormat
 	}
 	var version int
-	var m, t uint32
-	var p uint8
 	if _, err := fmt.Sscanf(parts[2], "v=%d", &version); err != nil || version != argon2.Version {
-		return false, errFormat
+		return h, errFormat
 	}
-	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &m, &t, &p); err != nil || t == 0 || p == 0 {
-		return false, errFormat
+	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &h.m, &h.t, &h.p); err != nil || h.t == 0 || h.p == 0 {
+		return h, errFormat
 	}
-	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
-	if err != nil {
-		return false, errFormat
+	if h.salt, err = base64.RawStdEncoding.DecodeString(parts[4]); err != nil {
+		return h, errFormat
 	}
-	want, err := base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil || len(want) != keyBytes {
-		return false, errFormat
+	if h.key, err = base64.RawStdEncoding.DecodeString(parts[5]); err != nil || len(h.key) != keyBytes {
+		return h, errFormat
 	}
-	got := argon2.IDKey([]byte(normal(pw)), salt, t, m, p, keyBytes)
-	return subtle.ConstantTimeCompare(got, want) == 1, nil
+	return h, nil
+}
+
+// Usable reports whether hash is one that Hash could have made with its
+// settings of now, for a hash that comes from a file.
+func Usable(hash string) bool {
+	h, err := parse(hash)
+	return err == nil && len(h.salt) == saltBytes && !Outdated(hash)
 }
 
 // Outdated reports whether hash was made with other settings than Hash uses

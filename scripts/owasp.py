@@ -14,7 +14,7 @@ Only for a stack whose data can be thrown away: it signs up players, locks
 names and sends attacks. OWASP_THROWAWAY=yes confirms that.
 
 OWASP_URL           the stack on this computer (default https://localhost:8443)
-UAT_ADMIN_NAME, UAT_ADMIN_PASSWORD  its admin (default from code/docker/.env)
+UAT_ADMIN_NAME, UAT_ADMIN_PASSWORD  its admin
 """
 import datetime
 import html
@@ -223,12 +223,8 @@ class Game:
 
 def admin_login():
     name, pw = os.environ.get("UAT_ADMIN_NAME"), os.environ.get("UAT_ADMIN_PASSWORD")
-    env = ROOT / "code/docker/.env"
-    if not (name and pw) and env.exists():
-        found = dict(re.findall(r"^(ADMIN_\w+)=(.*)$", env.read_text(), re.M))
-        name, pw = (found.get(k, "").strip().strip("'\"") for k in ("ADMIN_NAME", "ADMIN_PASSWORD"))
     if not (name and pw):
-        raise RuntimeError("no admin: set UAT_ADMIN_NAME and UAT_ADMIN_PASSWORD, or ADMIN_PASSWORD in code/docker/.env")
+        raise RuntimeError("no admin: set UAT_ADMIN_NAME and UAT_ADMIN_PASSWORD. code/docker/.env holds only a hash of the password")
     return name, pw
 
 
@@ -521,11 +517,15 @@ def _(g):
     return [] if a.status in (400, 413) else [f"100 KB answered {a.status}"]
 
 
-@check("sign-up-limit", "Sign-ups from one address are limited", "Medium", "A06", "API4", "API6")
-def _(g):
-    # 30 quick sign-ups for a taken name, which cost the server little.
-    codes = [send("POST", "/api/players", {"name": g.player_name, "password": g.password}).status for _ in range(30)]
-    return [] if 429 in codes else ["30 sign-ups in a row were all answered"]
+@check("sign-up-limit", "Sign-ups from one address are limited", "Medium", "A06", "API4", "API6", after=True)
+def _(state):
+    # Last, because no check can sign up after it. The stacks for this scan
+    # allow more than the usual 10 an hour (SIGN_UPS_PER_HOUR).
+    for _ in range(100):
+        a = send("POST", "/api/players", {"name": "Owasp" + secrets.token_hex(5), "password": "harbor " + secrets.token_hex(6)})
+        if a.status != 201:
+            return [] if a.status == 429 else [f"a sign-up answered {a.status}, not 429"]
+    return ["100 sign-ups in a row were all accepted"]
 
 
 @check("weak-password", "Common and short passwords are refused", "High", "A07", "API2")
@@ -608,7 +608,15 @@ def app_log():
 
 @check("log-events", "Wrong passwords are written to a security log", "Medium", "A09", after=True)
 def _(state):
-    return [] if re.search(r"(?i)wrong password|sign-in (failed|refused)|locked", app_log()) else ["wrong passwords and a locked name left nothing in the log"]
+    must(send("POST", "/api/admin/session", {"password": admin_login()[1]}, state["cookie"]), 204, "opening the admin area")
+    seen, before = set(), 0
+    for _ in range(100):  # pages of 50: ZAP leaves many entries after ours
+        page = must(send("GET", "/api/admin/security" + (f"?before={before}" if before else ""), None, state["cookie"]), 200, "the security log").json()
+        seen |= {e["event"] for e in page["events"]}
+        if {"wrong-password", "locked"} <= seen or not page["more"]:
+            break
+        before = page["events"][-1]["id"]
+    return [f"the security log has no {e!r} entry" for e in ("wrong-password", "locked") if e not in seen]
 
 
 @check("log-secrets", "The log holds no password or session", "High", "A09", "A04", after=True)

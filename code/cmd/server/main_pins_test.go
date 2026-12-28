@@ -8,9 +8,11 @@ import (
 )
 
 type fakePins struct {
-	calls int
-	stop  context.CancelFunc
+	calls, trims int
+	stop         context.CancelFunc
 }
+
+func (f *fakePins) TrimSecurityLog(context.Context, time.Time) error { f.trims++; return nil }
 
 func (f *fakePins) EndPins(context.Context, time.Time) (int64, error) {
 	f.calls++
@@ -23,8 +25,8 @@ func (f *fakePins) EndPins(context.Context, time.Time) (int64, error) {
 func TestEndedPinsAreDeletedWhenTheServerStarts(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	f := &fakePins{stop: cancel}
-	endPins(ctx, f)
-	if f.calls != 1 {
-		t.Errorf("%d calls, want 1", f.calls)
+	cleanUp(ctx, f)
+	if f.calls != 1 || f.trims != 1 { // REQ-012-AC19
+		t.Errorf("%d and %d calls, want 1 each", f.calls, f.trims)
 	}
 }

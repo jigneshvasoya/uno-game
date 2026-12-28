@@ -19,12 +19,17 @@ import (
 // (REQ-012-AC5).
 const adminIdle = 30 * time.Minute
 
+// adminMax is how long it stays open at most (REQ-012-AC17).
+const adminMax = 4 * time.Hour
+
 // adminPage is the number of users or activity entries per page (DES-006).
 const adminPage = 50
 
 // AdminStore is what the admin area needs from internal/store.
 type AdminStore interface {
-	SetAdminUntil(ctx context.Context, tokenHash string, until time.Time) error
+	OpenAdmin(ctx context.Context, tokenHash string, until, ends time.Time) error
+	KeepAdmin(ctx context.Context, tokenHash string, until time.Time) error
+	CloseAdmin(ctx context.Context, tokenHash string) error
 	Users(ctx context.Context, search, after string, limit int) ([]store.User, string, error)
 	WaitingCount(ctx context.Context) (int, error)
 	Accept(ctx context.Context, id int64, actor string) error
@@ -62,14 +67,14 @@ func (a *api) requireAdmin(c *gin.Context) {
 
 // requireOpenArea is middleware for the admin routes that need the password
 // to have been entered. Each use keeps the area open for another 30 minutes
-// (REQ-012-AC3, AC5).
+// (REQ-012-AC3, AC5), but not past its 4 hours (AC17).
 func (a *api) requireOpenArea(c *gin.Context) {
 	s := sessionOf(c)
-	if !a.now().Before(s.AdminUntil) {
+	if now := a.now(); !now.Before(s.AdminUntil) || !now.Before(s.AdminEnds) {
 		writeError(c, http.StatusUnauthorized, "admin_password_needed", "Enter your password to open the admin area.")
 		return
 	}
-	if err := a.store.SetAdminUntil(c.Request.Context(), s.token, a.now().Add(adminIdle)); err != nil {
+	if err := a.store.KeepAdmin(c.Request.Context(), s.token, a.now().Add(adminIdle)); err != nil {
 		unavailable(c)
 		return
 	}
@@ -92,6 +97,7 @@ func (a *api) adminRoutes(g *gin.RouterGroup) {
 	g.GET("/features", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"features": a.features.States()}) })
 	g.PUT("/features/:id", a.setFeature)
 	g.GET("/activity", a.activity)
+	g.GET("/security", a.securityLog)
 }
 
 // openAdmin: POST /api/admin/session.
@@ -104,17 +110,21 @@ func (a *api) openAdmin(c *gin.Context) {
 		return
 	}
 	s := sessionOf(c)
-	if !a.checkPassword(c, a.adminLimits, s.Player.Name, s.Player, req.Password, "That is not your password. Try again.") {
+	if !a.checkPassword(c, a.adminLimits, s.Player.Name, s.Player, req.Password, store.EventAdminWrongPassword, "That is not your password. Try again.") {
 		return
 	}
-	a.setAdminUntil(c, a.now().Add(adminIdle))
+	now := a.now()
+	if err := a.store.OpenAdmin(c.Request.Context(), s.token, now.Add(adminIdle), now.Add(adminMax)); err != nil {
+		unavailable(c)
+		return
+	}
+	a.logSecurity(c, store.EventAdminOpened, s.Player)
+	c.Status(http.StatusNoContent)
 }
 
 // closeAdmin: DELETE /api/admin/session.
-func (a *api) closeAdmin(c *gin.Context) { a.setAdminUntil(c, time.Time{}) }
-
-func (a *api) setAdminUntil(c *gin.Context, until time.Time) {
-	if err := a.store.SetAdminUntil(c.Request.Context(), sessionOf(c).token, until); err != nil {
+func (a *api) closeAdmin(c *gin.Context) {
+	if err := a.store.CloseAdmin(c.Request.Context(), sessionOf(c).token); err != nil {
 		unavailable(c)
 		return
 	}
@@ -217,7 +227,7 @@ func (a *api) endGame(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "invalid_request", "The request could not be read.")
 		return
 	}
-	if err := a.table.AdminEnd(c.Request.Context(), sessionOf(c).Player.Name, req.StartedAt); err != nil {
+	if err := a.table.AdminEnd(c.Request.Context(), playerOf(c), req.StartedAt); err != nil {
 		writeTableError(c, err)
 		return
 	}
@@ -250,16 +260,39 @@ func (a *api) setFeature(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// beforeEntry reads the before parameter of a list, 0 when there is none.
+func beforeEntry(c *gin.Context) (int64, bool) {
+	b := c.Query("before")
+	if b == "" {
+		return 0, true
+	}
+	v, err := strconv.ParseInt(b, 10, 64)
+	if err != nil || v <= 0 {
+		writeError(c, http.StatusBadRequest, "invalid_request", "before must be an entry number.")
+		return 0, false
+	}
+	return v, true
+}
+
+// securityLog: GET /api/admin/security?before=ID (REQ-012-AC18).
+func (a *api) securityLog(c *gin.Context) {
+	before, ok := beforeEntry(c)
+	if !ok {
+		return
+	}
+	list, more, err := a.store.SecurityLog(c.Request.Context(), before, adminPage)
+	if err != nil {
+		unavailable(c)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"events": list, "more": more})
+}
+
 // activity: GET /api/admin/activity?before=ID.
 func (a *api) activity(c *gin.Context) {
-	var before int64
-	if b := c.Query("before"); b != "" {
-		v, err := strconv.ParseInt(b, 10, 64)
-		if err != nil || v <= 0 {
-			writeError(c, http.StatusBadRequest, "invalid_request", "before must be an entry number.")
-			return
-		}
-		before = v
+	before, ok := beforeEntry(c)
+	if !ok {
+		return
 	}
 	list, more, err := a.store.AdminActivity(c.Request.Context(), before, adminPage)
 	if err != nil {

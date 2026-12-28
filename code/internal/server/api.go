@@ -29,6 +29,7 @@ type api struct {
 	// that tries on the public sign-in form cannot lock it (DES-006).
 	adminLimits *limiter
 	streams     *hub
+	signUps     *signUps
 	now         func() time.Time
 	keepAlive   time.Duration
 }
@@ -116,7 +117,11 @@ func (a *api) setTheme(c *gin.Context) {
 // The stream ends when the viewer's account changes. The browser opens it
 // again by itself and gets the new account.
 func (a *api) events(c *gin.Context) {
-	st := a.streams.open(tokenOf(c))
+	st := a.streams.open(tokenOf(c), addressOf(c))
+	if st == nil {
+		tooManyStreams(c)
+		return
+	}
 	defer a.streams.remove(st)
 	acc, err := a.attach(c, st)
 	if err != nil {
@@ -127,6 +132,17 @@ func (a *api) events(c *gin.Context) {
 	if acc != nil && acc.State == store.StateAccepted && !acc.MustChoosePassword {
 		viewer = acc.ID
 	}
+	if viewer == 0 && a.streams.count() > maxStreams {
+		tooManyStreams(c)
+		return
+	}
+
+	// A browser that stops taking messages loses its stream after a while. The
+	// time is set again for each message, and cleared for the next request.
+	send := http.NewResponseController(c.Writer)
+	defer send.SetWriteDeadline(time.Time{}) //nolint:errcheck
+	inTime := func() { _ = send.SetWriteDeadline(time.Now().Add(slowLimit)) }
+	inTime()
 
 	h := c.Writer.Header()
 	h.Set("Content-Type", "text/event-stream")
@@ -153,10 +169,12 @@ func (a *api) events(c *gin.Context) {
 		case <-st.closed:
 			return
 		case <-st.features:
+			inTime()
 			if !sendEvent(c, "features", a.features.Values()) {
 				return
 			}
 		case view := <-sub.C:
+			inTime()
 			if !sendRaw(c, "view", view) {
 				return
 			}
@@ -165,12 +183,17 @@ func (a *api) events(c *gin.Context) {
 			if now, err := a.readAccount(c); err == nil && !sameAccount(now, acc) {
 				return
 			}
+			inTime()
 			if _, err := fmt.Fprint(c.Writer, ": keep-alive\n\n"); err != nil {
 				return
 			}
 			c.Writer.Flush()
 		}
 	}
+}
+
+func tooManyStreams(c *gin.Context) {
+	writeError(c, http.StatusTooManyRequests, "too_many_streams", "Too many pages are open. Close some, then try again.")
 }
 
 // attach reads the account for a stream. When any account changed while it

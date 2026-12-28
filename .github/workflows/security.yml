@@ -40,15 +40,24 @@ jobs:
       - name: Start a throwaway stack
         if: matrix.suite == 'owasp'
         run: |
+          # The script takes the password out of .env, so keep it for the run.
+          password="$(openssl rand -hex 16)"
+          (umask 077 && echo "$password" > "$RUNNER_TEMP/admin-password")
           {
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
             echo "ADMIN_NAME=Admin"
-            echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
+            echo "ADMIN_PASSWORD=$password"
             echo "SAMPLE_USERS=true"
+            echo "SIGN_UPS_PER_HOUR=60" # the scan signs up a few, then tries to pass this
           } > code/docker/.env
           scripts/stack.sh rebuild
       - name: Scan
-        run: scripts/security.sh "$SUITE"
+        run: |
+          if [[ $SUITE == owasp ]]; then
+            export UAT_ADMIN_NAME=Admin UAT_ADMIN_PASSWORD
+            UAT_ADMIN_PASSWORD="$(cat "$RUNNER_TEMP/admin-password")"
+          fi
+          scripts/security.sh "$SUITE"
         env:
           SUITE: ${{ matrix.suite }}
           OWASP_THROWAWAY: "yes"

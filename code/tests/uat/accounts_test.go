@@ -1,6 +1,7 @@
 package uat
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -28,6 +29,9 @@ func TestPlayersManageTheirPasswords(t *testing.T) {
 			maya.wantCode(400, "weak_password", "POST", "/api/players", login(maya.name, weak.password))
 		})
 	}
+	s.step("nobody signs up as the server computer (REQ-004-AC14)", func() {
+		maya.wantCode(400, "invalid_name", "POST", "/api/players", login("server COMPUTER", password))
+	})
 	s.step("a name can be taken only once, in capitals or not", func() {
 		maya.want(201, "POST", "/api/players", login(maya.name, password))
 		admin.want(204, "POST", maya.user("accept"), nil)
@@ -45,6 +49,11 @@ func TestPlayersManageTheirPasswords(t *testing.T) {
 		maya.wantCode(401, "wrong_password", "PUT", "/api/session/password", map[string]string{"current": wrongPassword, "new": changed})
 	})
 	s.step("a changed password signs out the other devices only (REQ-004-AC8)", func() {
+		site, _ := url.Parse(s.base)
+		copied := s.player(maya.name)
+		copied.c.Jar.SetCookies(site, maya.c.Jar.Cookies(site))
+		copied.want(200, "GET", "/api/session", nil)
+		defer copied.wantCode(401, "no_session", "GET", "/api/session", nil)
 		maya.want(204, "PUT", "/api/session/password", map[string]string{"current": password, "new": changed})
 		maya.want(200, "GET", "/api/session", nil)
 		phone.wantCode(401, "no_session", "GET", "/api/session", nil)

@@ -51,7 +51,7 @@ func TestSampleUsersNeverReplaceOrDeleteRealPlayers(t *testing.T) {
 	mustDo(t, s.ResetPassword(ctx, asha.ID, "temporary", "Admin"))
 	session(t, s, "asha", asha.ID)
 	mustDo(t, s.ResetPassword(ctx, chloe.ID, "temporary", "Admin"))
-	mustDo(t, s.SetPassword(ctx, chloe.ID, "temporary", "chosen", ""))
+	mustDo(t, s.SetPassword(ctx, chloe.ID, "temporary", "chosen", NewToken{}))
 	mustDo(t, s.SetAdmin(ctx, "Sample Elena", "new"))
 	if n, err := s.DeleteSampleUsers(ctx); n != 2 || err != nil {
 		t.Errorf("deleted %d, %v, want 2", n, err)

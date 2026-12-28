@@ -102,10 +102,11 @@ func TestUpdateFromPinsKeepsPlayersAndTheirHistory(t *testing.T) {
 		p.State != StateAccepted || p.Admin || p.SecretEndsAt == nil {
 		t.Errorf("Maya after the update: %+v", p)
 	}
-	// REQ-004-AC12: the PIN ends 30 days after the update, and is then deleted.
-	end := time.Now().Add(30 * 24 * time.Hour)
-	if d := p.SecretEndsAt.Sub(end); d < -time.Minute || d > time.Minute {
-		t.Errorf("Maya's PIN ends at %v, want about %v", p.SecretEndsAt, end)
+	// REQ-004-AC12: the PIN ended with the update, and the clean-up at the same
+	// start deletes it.
+	end := time.Now()
+	if !p.PinEnded(end) {
+		t.Errorf("Maya's PIN ends at %v, want it to have ended", p.SecretEndsAt)
 	}
 	if signedIn(s, "tok") {
 		t.Error("a session from before the update still works")
@@ -121,7 +122,7 @@ func TestUpdateFromPinsKeepsPlayersAndTheirHistory(t *testing.T) {
 	if n, err := s.EndPins(ctx, p.SecretEndsAt.Add(-time.Second)); n != 0 || err != nil || !signedIn(s, "maya") {
 		t.Errorf("before the end: %d PINs deleted, %v", n, err)
 	}
-	if n, err := s.EndPins(ctx, *p.SecretEndsAt); n != 1 || err != nil {
+	if n, err := s.EndPins(ctx, end); n != 1 || err != nil {
 		t.Errorf("at the end: %d PINs deleted, %v", n, err)
 	}
 	if p := byName(t, s, "Maya"); p.PasswordHash != "" || p.SecretKind != SecretNone || !p.PinEnded(time.Now()) || signedIn(s, "maya") {
@@ -316,29 +317,74 @@ func TestNewPasswordEndsSignInsOnOtherDevices(t *testing.T) {
 	mustDo(t, s.ResetPassword(ctx, p.ID, "temporary", "Admin"))
 	session(t, s, "here", p.ID)
 	session(t, s, "there", p.ID)
-	if err := s.SetPassword(ctx, p.ID, "out of date", "new", "here"); !errors.Is(err, ErrChanged) || !signedIn(s, "there") {
+	swap := NewToken{Old: "here", New: "here2", Expires: time.Now().Add(time.Hour)}
+	if err := s.SetPassword(ctx, p.ID, "out of date", "new", swap); !errors.Is(err, ErrChanged) || !signedIn(s, "there") {
 		t.Errorf("changing from an old hash: %v", err)
 	}
-	mustDo(t, s.SetPassword(ctx, p.ID, "temporary", "new", "here"))
+	mustDo(t, s.SetPassword(ctx, p.ID, "temporary", "new", swap))
 	if got := byName(t, s, "Maya"); got.PasswordHash != "new" || got.MustChoosePassword() {
 		t.Errorf("after choosing: %+v", got)
 	}
-	if !signedIn(s, "here") || signedIn(s, "there") {
-		t.Error("want only the session that changed the password kept")
+	if !signedIn(s, "here2") || signedIn(s, "here") || signedIn(s, "there") {
+		t.Error("want only the session that changed the password kept, with its new token")
 	}
 	mustDo(t, s.RehashPassword(ctx, p.ID, "new", "newer"))
-	if got := byName(t, s, "Maya"); got.PasswordHash != "newer" || !signedIn(s, "here") {
+	if got := byName(t, s, "Maya"); got.PasswordHash != "newer" || !signedIn(s, "here2") {
 		t.Errorf("after rehash: %+v", got)
 	}
 
-	until := time.Now().Add(30 * time.Minute).Truncate(time.Millisecond)
-	mustDo(t, s.SetAdminUntil(ctx, "here", until))
-	if got, _ := s.SessionByToken(ctx, "here", time.Now()); !got.AdminUntil.Equal(until) {
-		t.Errorf("AdminUntil %v, want %v", got.AdminUntil, until)
+	// REQ-012-AC5, AC17: use keeps the admin area open, but not past its end,
+	// and does not open one that is closed.
+	now := time.Now().Truncate(time.Millisecond)
+	check := func(what string, until, ends time.Time) {
+		t.Helper()
+		got, err := s.SessionByToken(ctx, "here2", time.Now())
+		if err != nil || !got.AdminUntil.Equal(until) || !got.AdminEnds.Equal(ends) {
+			t.Errorf("%s: until %v, ends %v, %v; want %v, %v", what, got.AdminUntil, got.AdminEnds, err, until, ends)
+		}
 	}
-	mustDo(t, s.SetAdminUntil(ctx, "here", time.Time{}))
-	if got, _ := s.SessionByToken(ctx, "here", time.Now()); !got.AdminUntil.IsZero() {
-		t.Errorf("AdminUntil %v after closing", got.AdminUntil)
+	mustDo(t, s.KeepAdmin(ctx, "here2", now.Add(time.Hour)))
+	check("kept while closed", time.Time{}, time.Time{})
+	ends := now.Add(4 * time.Hour)
+	mustDo(t, s.OpenAdmin(ctx, "here2", now.Add(30*time.Minute), ends))
+	check("opened", now.Add(30*time.Minute), ends)
+	mustDo(t, s.KeepAdmin(ctx, "here2", now.Add(time.Hour)))
+	check("used", now.Add(time.Hour), ends)
+	mustDo(t, s.KeepAdmin(ctx, "here2", now.Add(5*time.Hour)))
+	check("used near its end", ends, ends)
+	mustDo(t, s.CloseAdmin(ctx, "here2"))
+	check("closed", time.Time{}, time.Time{})
+}
+
+// REQ-012-AC18, AC19
+func TestSecurityLogKeepsEntriesFor90Days(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	p := signUp(t, s, "Priya")
+	for _, e := range []SecurityEvent{
+		{Event: EventSignUp, PlayerID: p.ID, Name: "Priya", Address: "203.0.113.9"},
+		{Event: EventGameEnded}, // by nobody: 24 hours passed
+		{Event: EventSignIn, PlayerID: p.ID, Name: "Priya", Address: "2001:db8:1:2::/64"},
+	} {
+		mustDo(t, s.LogSecurity(ctx, e))
+	}
+	mustDo(t, s.Decline(ctx, p.ID, "Maya")) // the log outlives the account
+	page, more, err := s.SecurityLog(ctx, 0, 2)
+	if err != nil || !more || len(page) != 2 || page[0].Event != EventSignIn || page[0].Address != "2001:db8:1:2::/64" ||
+		page[0].PlayerID != p.ID || page[1].Event != EventGameEnded || page[1].PlayerID != 0 || page[1].Address != "" {
+		t.Fatalf("first page %+v, %v, %v", page, more, err)
+	}
+	rest, more, err := s.SecurityLog(ctx, page[1].ID, 2)
+	if err != nil || more || len(rest) != 1 || rest[0].Name != "Priya" || rest[0].At.IsZero() {
+		t.Fatalf("second page %+v, %v, %v", rest, more, err)
+	}
+	mustDo(t, s.TrimSecurityLog(ctx, time.Now().AddDate(0, 0, 89)))
+	if left, _, _ := s.SecurityLog(ctx, 0, 5); len(left) != 3 {
+		t.Errorf("after 89 days %d entries are left, want 3", len(left))
+	}
+	mustDo(t, s.TrimSecurityLog(ctx, time.Now().AddDate(0, 0, 91)))
+	if left, _, _ := s.SecurityLog(ctx, 0, 5); len(left) != 0 {
+		t.Errorf("after 91 days %d entries are left, want none", len(left))
 	}
 }
 

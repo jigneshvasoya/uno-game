@@ -1,6 +1,6 @@
 # REQ-012: Admin area and user management
 
-- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); REQ-012-AC13 to AC16 approved [2026-12-28](../inbox/2026-12-28-admin-from-env-approval.md); AC17 to AC20: draft
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); REQ-012-AC13 to AC16 approved [2026-12-28](../inbox/2026-12-28-admin-from-env-approval.md); AC17 to AC20 approved [2026-12-28](../inbox/2026-12-28-medium-findings-approval.md)
 - **Priority:** Must
 - **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md); [passwords](../inbox/2026-12-28-passwords.md); the owner's PIN reset from REQ-004-AC6; clearing the table from [SEC-003](../../security/risk-register.md); [the admin from .env](../inbox/2026-12-28-admin-from-env-and-sample-users.md); [medium findings](../inbox/2026-12-28-fix-medium-findings.md)
 - **Depends on:** REQ-004, REQ-007

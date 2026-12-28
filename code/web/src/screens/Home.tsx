@@ -184,7 +184,7 @@ export function Home({
             {features["public-history"] ? "anyone who visits this site" : "the players of this site"}.
             <br />
             <br />
-            Still have a PIN? Enter it as your password once, then choose a password. {text.forgotPassword}
+            {text.forgotPassword}
           </small>
         )}
       </form>

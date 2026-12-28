@@ -1,6 +1,6 @@
 # Incident response policy
 
-- **Status:** Draft, for the project owner to approve
+- **Status:** Approved by the project owner, [2026-12-28](../../../requirements/inbox/2026-12-28-medium-findings-approval.md)
 - **Criterion:** SOC 2 CC7.3 to CC7.5
 
 An incident is anything that lets someone in who should not be, changes or loses data, or stops the game: a stolen password, a leaked secret, a player acting as someone else, or a lost database.

@@ -9,6 +9,7 @@ import type {
   GameSummary,
   PlayerSummary,
   RankedPlayer,
+  SecurityEvent,
   UserPage,
 } from "./types";
 
@@ -83,4 +84,6 @@ export const adminApi = {
   setFeature: (id: string, on: boolean) => request<void>("PUT", `/api/admin/features/${id}`, { on }),
   activity: (before?: number) =>
     request<{ activity: Activity[]; more: boolean }>("GET", "/api/admin/activity" + (before ? `?before=${before}` : "")),
+  security: (before?: number) =>
+    request<{ events: SecurityEvent[]; more: boolean }>("GET", "/api/admin/security" + (before ? `?before=${before}` : "")),
 };

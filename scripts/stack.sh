@@ -4,7 +4,8 @@
 #
 #   scripts/stack.sh up       start the stack, building the images only if one is missing
 #   scripts/stack.sh rebuild  rebuild the images from the current checkout and restart the app
-#                             (both also make or renew the HTTPS certificate)
+#                             (both also make or renew the HTTPS certificate, and replace
+#                             a new admin password in code/docker/.env with its hash)
 #   scripts/stack.sh candidate  rebuild as the next release candidate, such as 1.0.1-rc.1, and
 #                             tag the commit and the images with it. Needs a clean checkout of
 #                             a commit that is on main. Pushes nothing.
@@ -23,7 +24,10 @@ cd "$root"
 export COMPOSE_FILE="${COMPOSE_FILE:-code/docker/compose.yaml}"
 state="var/stack"
 certs="var/certs"
-# The proxy runs as the owner of the certificate's key.
+backups="var/backups"
+env_file="code/docker/.env"
+# The proxy runs as the owner of the certificate's key, and the backups as the
+# owner of their folder.
 PROXY_UID="$(id -u)"
 export PROXY_UID
 
@@ -77,6 +81,49 @@ show_setup() {
     echo "could not read the server's log: see scripts/stack.sh logs" >&2
 }
 
+# Replaces ADMIN_PASSWORD in .env with its hash, so that copies of the file and
+# the app's settings do not hold it (ADR-013). A password set in the shell is
+# left alone, because it is not in the file.
+hash_admin_password() {
+  local hash new
+  if [[ -n "${ADMIN_PASSWORD:-}" ]] || ! grep -qE '^[[:space:]]*(export[[:space:]]+)?ADMIN_PASSWORD[[:space:]]*=[[:space:]]*[^[:space:]]' "$env_file"; then
+    return 0
+  fi
+  mkdir -p "$state"
+  if ! hash="$(docker compose run --rm -T admin-hash 2>"$state/admin-hash.log")"; then
+    tail -1 "$state/admin-hash.log" >&2
+    echo "ADMIN_PASSWORD was left in $env_file as it is" >&2
+    return 0
+  fi
+  [[ -n $hash ]] || return 0
+  if [[ ! $hash =~ ^\$argon2id\$[A-Za-z0-9=,+/$]+$ ]]; then
+    echo "unexpected answer instead of a hash: ADMIN_PASSWORD was left in $env_file as it is" >&2
+    return 0
+  fi
+  new="$(mktemp "$state/env.XXXXXX")" # ignored by git, and readable by its owner only
+  if HASH="$hash" awk '
+    /^[[:space:]]*(export[[:space:]]+)?ADMIN_PASSWORD_HASH[[:space:]]*=/ { next }
+    /^[[:space:]]*(export[[:space:]]+)?ADMIN_PASSWORD[[:space:]]*=/ {
+      if (!done++) printf "ADMIN_PASSWORD=\nADMIN_PASSWORD_HASH=\047%s\047\n", ENVIRON["HASH"]
+      next
+    }
+    { print }' "$env_file" >"$new"; then
+    mv "$new" "$env_file"
+    echo "replaced the admin password in $env_file with its hash"
+  else
+    rm -f "$new"
+    echo "could not rewrite $env_file: ADMIN_PASSWORD was left in it" >&2
+  fi
+}
+
+# Starts the daily backup. The game runs without it, so a failure here only
+# warns.
+start_backup() {
+  mkdir -p "$backups" && chmod 700 "$backups" &&
+    docker compose up -d --no-deps --wait backup ||
+    echo "WARNING: the daily backup is not working: see docker compose -f code/docker/compose.yaml logs backup" >&2
+}
+
 # Makes the self-signed certificate for localhost, or a new one in the last 30
 # days of its year. It is not a certificate authority, so trusting it cannot
 # make a browser trust anything else.
@@ -120,11 +167,13 @@ build_images() {
 
 restart_app() {
   docker compose up -d --wait db
+  hash_admin_password
   docker compose up -d --no-deps --force-recreate app
   wait_healthy
   show_setup
   record_build
   start_proxy
+  start_backup
 }
 
 # A candidate must be exactly a commit on main, so that the release cut from it
@@ -163,16 +212,19 @@ case "${1:-status}" in
   up)
     ensure_cert
     if docker image inspect uno-game:local uno-game-db:local uno-game-proxy:local >/dev/null 2>&1; then
+      hash_admin_password
       docker compose up -d app
     else
       version="$(scripts/version.sh next)"
       build_images "$version"
+      hash_admin_password
       docker compose up -d app
       record_build
     fi
     wait_healthy
     show_setup
-    start_proxy ;;
+    start_proxy
+    start_backup ;;
   rebuild)
     ensure_cert
     version="$(scripts/version.sh next)"

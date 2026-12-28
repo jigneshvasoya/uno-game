@@ -1,6 +1,6 @@
 # DES-001: System architecture
 
-- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture); accounts, passwords and admin changes approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the `proxy` and `db` images in [Deployment](#deployment) approved 2026-12-28 with [PR 28](https://github.com/jigneshvasoya/uno-game/pull/28); the first admin from `.env` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md); the limits, the security log and the 4 hours in [Security](#security): draft
+- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture); accounts, passwords and admin changes approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the `proxy` and `db` images in [Deployment](#deployment) approved 2026-12-28 with [PR 28](https://github.com/jigneshvasoya/uno-game/pull/28); the first admin from `.env` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md); the limits, the security log and the 4 hours in [Security](#security), and the daily copies in [Deployment](#deployment), approved [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md)
 - **Requirements:** REQ-001 to REQ-009 and REQ-011 to REQ-013; REQ-010 is in [DES-004](../features/DES-004-card-themes.md)
 - **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-009](../decisions/ADR-009-name-and-password.md) (replaces [ADR-004](../decisions/ADR-004-name-and-pin.md)), [ADR-005](../decisions/ADR-005-gin-server.md), [ADR-008](../decisions/ADR-008-https-proxy.md)
 
@@ -334,9 +334,12 @@ flowchart LR
     APP[app<br>Go server and client]
     DB[(db<br>PostgreSQL)]
     VOL[[volume: pgdata]]
+    BAK[backup<br>once a day]
     APP -- "DATABASE_URL" --> DB
     DB --- VOL
+    DB --> BAK
   end
+  BAK --> COPIES[[var/backups<br>on the computer]]
 
   classDef client fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
   classDef proxy fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#334155
@@ -346,8 +349,8 @@ flowchart LR
   class P client
   class PROXY proxy
   class APP app
-  class DB db
-  class VOL volume
+  class DB,BAK db
+  class VOL,COPIES volume
   style Compose fill:#F8FAFC,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:6 4,color:#334155
 ```
 
@@ -356,6 +359,7 @@ flowchart LR
 | `proxy` | The Traefik program from its official image, pinned to a major version, on the same small base as `app` | Publishes `HTTPS_PORT` (default 8443) on `127.0.0.1`. Ends HTTPS and passes every request to `app`. Starts once `app` is healthy. Health check: `traefik healthcheck`. |
 | `app` | Built from the project's Dockerfile, with the client embedded | Publishes `PORT` (default 8080) on `127.0.0.1`, for checks and tests on the same computer. Starts once `db` is healthy. Restarts unless stopped. Health check: the server binary run with `-healthcheck`, which calls `/healthz` and exits 0 or 1, because the image has no shell or `curl`. |
 | `db` | Built from the official `postgres` image, pinned to a major version, with security fixes it does not have yet | Runs as the `postgres` user, not root. Not published to the host. Data on the named volume `pgdata`. Health check: `pg_isready`. |
+| `backup` | The `db` image | Copies the database to `var/backups` once a day, as the computer's user, and keeps the newest three copies there, release copies included. A copy counts only once `pg_restore` can read it. Not published. Healthy while the last daily copy is at most 25 hours old. |
 
 | Setting | Used by | Default |
 |---|---|---|
@@ -363,10 +367,10 @@ flowchart LR
 | `PORT` | `app` | `8080` |
 | `TRUSTED_PROXIES` | `app` | The proxy's fixed address on the network it shares with `app` |
 | `DATABASE_URL` | `app` | Built from the settings below: `postgres://USER:PASSWORD@db:5432/DB?sslmode=disable`. TLS is not used inside the Compose network. |
-| `POSTGRES_DB`, `POSTGRES_USER` | `db`, `app` | `uno`, `uno`; can be changed in `.env` |
-| `POSTGRES_PASSWORD` | `db`, `app` | None. Set in `.env`, which Git ignores; Compose refuses to start without it. |
+| `POSTGRES_DB`, `POSTGRES_USER` | `db`, `app`, `backup` | `uno`, `uno`; can be changed in `.env` |
+| `POSTGRES_PASSWORD` | `db`, `app`, `backup` | None. Set in `.env`, which Git ignores; Compose refuses to start without it. |
 
-- Stopping or rebuilding the stack keeps the data; only removing the volume loses it.
+- Stopping or rebuilding the stack keeps the data; only removing the volume loses it. The daily copies then still hold the games up to a day before. They are on the same computer, so losing that loses both.
 - **Certificate:** `scripts/stack.sh` makes a self-signed certificate for `localhost` when there is none, or when it is about to expire. It lasts a year. It cannot sign other certificates, and Git ignores it and its key. Browsers show a warning until the owner accepts or trusts it.
 - **Addresses:** players use `https://localhost:8443`. A sign-in there does not carry over to `http://localhost:8080`, because browsers keep `Secure` cookies away from plain HTTP.
 - **Opening to the internet** is a later change to this design. It needs a domain name, a public certificate, which Traefik can fetch and renew by itself, and the High findings in the [risk register](../../security/risk-register.md) closed.

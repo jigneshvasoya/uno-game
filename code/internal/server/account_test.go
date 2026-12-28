@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -122,6 +123,10 @@ func TestPinSignInMustChooseAPasswordFirst(t *testing.T) {
 		t.Fatalf("signed in with a PIN: %v", out)
 	}
 	other.want(200, "POST", "/api/session", pin)
+	copied := newBrowser(t, ts)
+	home, _ := url.Parse(ts.URL)
+	copied.c.Jar.SetCookies(home, b.c.Jar.Cookies(home))
+	copied.want(200, "GET", "/api/session", nil)
 	b.wantNoGame(403, "must_choose_password")
 	b.wantCode(403, "must_choose_password", "GET", "/api/admin/users", nil)
 	next := b.events(ctx)
@@ -146,7 +151,9 @@ func TestPinSignInMustChooseAPasswordFirst(t *testing.T) {
 		t.Fatalf("after choosing: %v", out)
 	}
 	b.want(204, "POST", "/api/game/join", nil)
-	// REQ-004-AC8: the other device must sign in again.
+	// REQ-004-AC8: the other device must sign in again, and a copy of the old
+	// cookie is worth nothing.
+	copied.wantCode(401, "no_session", "GET", "/api/session", nil)
 	other.wantCode(401, "no_session", "GET", "/api/session", nil)
 	other.wantCode(401, "wrong_password", "POST", "/api/session", pin)
 	other.want(200, "POST", "/api/session", login("Arjun"))
@@ -234,7 +241,7 @@ func TestSigningInUpgradesAnOldPasswordHash(t *testing.T) {
 // An account that changes while its stream opens is read again.
 func TestAccountChangeWhileAPageOpensIsNotMissed(t *testing.T) {
 	h := newHub()
-	st := h.open("tok")
+	st := h.open("tok", "")
 	seen := h.changes()
 	h.closePlayer(7)
 	if h.attach(st, 7, seen) {

@@ -18,7 +18,8 @@ import (
 const adminUsage = `usage:
   uno-server admin set NAME      make a signed-up player an admin, or change an admin's password
   uno-server admin remove NAME   make an admin an ordinary player
-  uno-server admin list          list the admins`
+  uno-server admin list          list the admins
+  uno-server admin hash          print the hash of ADMIN_PASSWORD, for scripts/stack.sh`
 
 // adminStore is what the admin command needs from internal/store.
 type adminStore interface {
@@ -29,10 +30,18 @@ type adminStore interface {
 }
 
 // runAdmin makes and removes admins (REQ-012-AC1; DES-006, Making an admin).
-// The only other way to make one is setupAdmin. It works on the database, so it needs DATABASE_URL.
+// The only other way to make one is setupAdmin. All but hash work
+// on the database, so they need DATABASE_URL.
 func runAdmin(ctx context.Context, args []string) error {
 	if !validAdminArgs(args) {
 		return errors.New(adminUsage)
+	}
+	if args[0] == "hash" {
+		hash, err := hashAdminPassword(ctx, os.Getenv)
+		if err == nil && hash != "" {
+			_, err = fmt.Println(hash)
+		}
+		return err
 	}
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
@@ -49,7 +58,7 @@ func runAdmin(ctx context.Context, args []string) error {
 func validAdminArgs(args []string) bool {
 	switch {
 	case len(args) == 1:
-		return args[0] == "list"
+		return args[0] == "list" || args[0] == "hash"
 	case len(args) == 2:
 		return args[0] == "set" || args[0] == "remove"
 	}
