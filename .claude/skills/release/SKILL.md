@@ -12,13 +12,13 @@ description: Cuts a GitHub release of the game. Checks that every stage and reco
 | Step | Where |
 |---|---|
 | Build and test the candidate | A stack whose database can be thrown away, such as one in a cloud session. Never the owner's game on `jignesh-pc`. |
-| Push the candidate's tag, publish the release, and back up the game's database | `jignesh-pc`, in the clone at `~/workspace/uno-game`, with the owner's GitHub sign-in |
+| Push the candidate's tag, publish the release, back up the game's database, and update the owner's game to the release | `jignesh-pc`, in the clone at `~/workspace/uno-game`, with the owner's GitHub sign-in |
 
 Cloud sessions cannot push tags or create releases: both calls answer 403. Do not try them there, and do not look for a way around it. From a cloud session, run the commands marked **On `jignesh-pc`** through a Remote Control session in that clone. If you cannot start one, give the user the commands.
 
 On `jignesh-pc`:
 
-- Run only the commands of these steps. They change no branch or tracked file of the clone, and do not rebuild, stop or change the running game. Only the backup reads its database.
+- Run only the commands of these steps. Until step 7 they change no branch or tracked file of the clone, and do not rebuild, stop or change the running game. Only the backup and the counts in step 7 read its database.
 - First check that GitHub is signed in and may write: `gh api repos/jigneshvasoya/uno-game --jq .permissions.push` prints `true`. If not, stop and ask the user to run `gh auth login` there. Do not look for other credentials.
 - If a command fails, stop and report its error.
 
@@ -145,6 +145,45 @@ Write for someone who plays games and does not write software.
 
    Delete each listed file by its exact name, never with a wildcard. Leave everything else in the folder alone.
 
-If the backup fails, delete only the unfinished `.part` file. The release stands: report the error to the user.
+If the backup fails, delete only the unfinished `.part` file. The release stands: report the error to the user, and do not go on to step 7 until there is a good backup.
 
-**Report:** the release link, the candidate and commit it came from, the attached test report, the result of each check, the backup made and the ones deleted, and any known limits.
+## 7. Update the owner's game
+
+**On `jignesh-pc`**, once the backup is made. Every final release ends with the owner's game running it. Being asked for the release covers this too. A release candidate never goes there.
+
+1. Check that the clone is on `main` without changed files, that `var/stack/dns-workaround.yaml` exists, and that nobody is playing:
+
+   ```sh
+   git status -sb
+   ls -l var/stack/dns-workaround.yaml
+   curl -sN -m 3 http://localhost:8080/api/events | grep -o '"state":"[a-z]*"'
+   ```
+
+   `playing` means that a game is going on. The update would pause it, so ask the user first. A `paused` or `waiting` game is kept.
+
+2. Count what is stored:
+
+   ```sh
+   docker compose -f code/docker/compose.yaml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select (select count(*) from players), (select count(*) from games), (select count(*) from results), (select count(*) from current_game)"'
+   ```
+
+3. Move the clone to the release and rebuild:
+
+   ```sh
+   git fetch --tags origin main && git merge --ff-only vX.Y.Z
+   git rev-parse HEAD    # prints the released commit
+   COMPOSE_FILE=code/docker/compose.yaml:var/stack/dns-workaround.yaml scripts/stack.sh rebuild
+   ```
+
+   It must say `built version: X.Y.Z`. A number with `-dev` means that the clone is not exactly the release.
+
+4. Check it: `scripts/stack.sh status` shows three healthy containers and the new version, the counts are the same as before, and the smoke suite passes. Never run the UAT suite here.
+
+   ```sh
+   docker run --rm --network host -e BASE_URL=http://localhost:8080 -v "$PWD/code:/src:ro" \
+     -v go-mod-cache:/go/pkg/mod -w /src golang:1.27-alpine go test -count=1 ./tests/smoke/...
+   ```
+
+If a step fails, stop and report it. When the build fails, the old version keeps running. Never reset the clone, delete the database volume or restore a backup without asking the user. The release stands, but it is not finished until the owner's game runs it or the user decides otherwise.
+
+**Report:** the release link, the candidate and commit it came from, the attached test report, the result of each check, the backup made and the ones deleted, the version the owner's game ran before and runs now, and any known limits.

@@ -60,7 +60,7 @@ Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one need
 
 ## Releases
 
-`release-agent` runs releases with `.claude/skills/release/SKILL.md`. Every stage and record must be up to date before the candidate is built. A release is cut only from a release candidate that passed every test and security scan, and only when the user asks for it. Tags are pushed and releases published from `jignesh-pc`, because cloud sessions cannot do either. Each release has the test report of its commit attached, from the Tests workflow.
+`release-agent` runs releases with `.claude/skills/release/SKILL.md`. Every stage and record must be up to date before the candidate is built. A release is cut only from a release candidate that passed every test and security scan, and only when the user asks for it. Tags are pushed and releases published from `jignesh-pc`, because cloud sessions cannot do either. Each release has the test report of its commit attached, from the Tests workflow. Every final release ends with the owner's game on `jignesh-pc` updated to it, after the backup.
 
 ## Commands
 

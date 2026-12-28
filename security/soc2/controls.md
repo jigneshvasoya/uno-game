@@ -39,7 +39,7 @@
 | CC7.3 | Events evaluated | No log to evaluate (SEC-008) | Gap |
 | CC7.4 | Incident response | No plan (SEC-020) | Gap |
 | CC7.5 | Recovery from incidents | No recovery plan (SEC-009, SEC-020) | Gap |
-| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (38), with staged approvals. Since 2026-12-28 the `protect-main` rule requires the security checks and an approval, and `review-agent` reviews changes to code, scripts and workflows. A release is cut only from a tested candidate, by the [`release` skill](../../.claude/skills/release/SKILL.md). There is one maintainer, so merges use the admin bypass for the approval and no second person reviews. | Partial |
+| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (38), with staged approvals. Since 2026-12-28 the `protect-main` rule requires the tests, the security checks and an approval, and `review-agent` reviews changes to code, scripts and workflows. A release is cut only from a tested candidate, by the [`release` skill](../../.claude/skills/release/SKILL.md). There is one maintainer, so merges use the admin bypass for the approval and no second person reviews. | Partial |
 | CC9.1 | Business disruption | [Compose restarts](../../code/docker/compose.yaml) the services | Partial |
 | CC9.2 | Vendors | GitHub, Docker Hub, Google's image registry and npm are used; no review on record | Outside the repository |
 
