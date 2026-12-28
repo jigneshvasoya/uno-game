@@ -57,11 +57,16 @@ The project owner runs the stack on `jignesh-pc` (Ubuntu, arm64, Docker) from `~
 
 Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one needs an assignee and a label, plus `SECURITY` when it is security-related. Commit as the owner, without a Claude signature. Never merge without the user's explicit ask, and ask again if a commit lands after they asked.
 
+## Releases
+
+Follow `.claude/skills/release/SKILL.md`. A release is cut only from a release candidate that passed every test and security scan, and only when the user asks for it.
+
 ## Commands
 
 - `scripts/build.sh`: compile to `code/bin/`
 - `scripts/run.sh`: run locally (`PORT`, default 8080)
-- `scripts/stack.sh [up|rebuild|status|logs|down]`: the Docker Compose stack (HTTPS proxy, server and PostgreSQL). `build-agent` keeps it running and rebuilds it after final code changes; `test-agent` tests every build.
+- `scripts/stack.sh [up|rebuild|candidate|status|logs|down]`: the Docker Compose stack (HTTPS proxy, server and PostgreSQL). `build-agent` keeps it running and rebuilds it after final code changes; `test-agent` tests every build.
+- `scripts/version.sh [base|next|rc]`: the version number, which goes up on each build. `VERSION` holds the release being worked towards.
 - `scripts/test.sh [unit|smoke|uat|regression|full]`: run tests (default `full`)
 - `scripts/security.sh [secrets|staged|code|deps|image|lint|full]`: run the security scans in Docker (default `full`)
 

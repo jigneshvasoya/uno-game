@@ -52,6 +52,8 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
+      labels:
+        org.opencontainers.image.version: ${APP_VERSION:-unversioned} # set by scripts/stack.sh
     image: uno-game:local
     restart: unless-stopped
     environment:

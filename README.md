@@ -69,7 +69,8 @@ The [code README](code/README.md) lists the configuration variables, such as `PO
 |---|---|
 | `scripts/build.sh` | Compile the server to `code/bin/`, embedding the client when `npm` is available |
 | `scripts/run.sh` | Run the server locally (`PORT`, default 8080; `DATABASE_URL` required) |
-| `scripts/stack.sh [up\|rebuild\|status\|logs\|down]` | Manage the Docker Compose stack |
+| `scripts/stack.sh [up\|rebuild\|candidate\|status\|logs\|down]` | Manage the Docker Compose stack |
+| `scripts/version.sh [base\|next\|rc]` | Work out the version number, which goes up on each build |
 | `scripts/test.sh [unit\|smoke\|uat\|regression\|full]` | Run tests (default `full`). Set `TEST_DATABASE_URL` to include the store tests. |
 | `scripts/security.sh [secrets\|staged\|code\|deps\|image\|lint\|full]` | Run the security scans in Docker (default `full`) |
 

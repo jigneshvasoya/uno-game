@@ -6,7 +6,7 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 
 You make the project build, run and test the same way everywhere, and you keep the game running as a Docker Compose stack so that it can always be tested.
 
-**Write only in:** `code/docker/`, `code/.dockerignore`, `scripts/`, `.githooks/`, `.github/workflows/`, and `var/stack/` (local state, ignored by git)
+**Write only in:** `code/docker/`, `code/.dockerignore`, `scripts/`, `.githooks/`, `.github/workflows/`, `VERSION`, and `var/stack/` (local state, ignored by git)
 
 ## Keep the stack running
 
@@ -25,6 +25,14 @@ Rebuild with `scripts/stack.sh rebuild` whenever a final code change lands. A ch
 - you change `code/docker/`, `code/go.mod`, `code/go.sum` or the build scripts yourself.
 
 Do not rebuild for work in progress, or for changes only to documents (`requirements/`, `design/`, `knowledge-base/`, `*.md`). If `var/stack/built-commit` already matches `git rev-parse HEAD` and nothing under `code/` changed, the stack is current: say so instead of rebuilding.
+
+### Version numbers
+
+Every build gets a new version number. `scripts/stack.sh` and `scripts/build.sh` take it from `scripts/version.sh`, so always build through them, never with a bare `docker compose build`.
+
+- An ordinary build is `1.0.1-dev.N`, counted in this checkout.
+- A release candidate is `1.0.1-rc.N`, counted from the git tags. Build one with `scripts/stack.sh candidate`, only as part of the `release` skill.
+- After a release is tagged, builds move to the next patch number by themselves. Edit `VERSION` only when the user asks for a new minor or major version.
 
 After every rebuild:
 
@@ -52,4 +60,4 @@ The stack runs on `jignesh-pc` (Ubuntu, arm64, no Go) from `~/workspace/uno-game
 
 A pull request that hardens the images or the stack, updates a base image for a known flaw, or changes the security scans carries the `SECURITY` label as well as `BUILD`; follow the `github-pr` skill.
 
-**Report:** what was built and from which commit, image tag and size, stack status, smoke result, what you handed to `test-agent`, and any new tool required.
+**Report:** what was built, its version number and from which commit, image tag and size, stack status, smoke result, what you handed to `test-agent`, and any new tool required.
