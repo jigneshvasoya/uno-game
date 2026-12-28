@@ -47,6 +47,14 @@ func TestSampleUsersNeverReplaceOrDeleteRealPlayers(t *testing.T) {
 
 	// A reset alone keeps the mark. Choosing a password or becoming an admin
 	// makes an ordinary account.
+	// REQ-014-AC6: only the real ones are marked.
+	users, _, err := s.Users(ctx, "sample", "", 50)
+	mustDo(t, err)
+	for _, u := range users {
+		if u.Sample != (u.Name != "Sample Ben") {
+			t.Errorf("%s has the mark: %v", u.Name, u.Sample)
+		}
+	}
 	asha, chloe := byName(t, s, "Sample Asha"), byName(t, s, "Sample Chloe")
 	mustDo(t, s.ResetPassword(ctx, asha.ID, "temporary", "Admin"))
 	session(t, s, "asha", asha.ID)

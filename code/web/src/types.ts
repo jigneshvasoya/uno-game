@@ -148,6 +148,8 @@ export interface ActionRequest {
 export interface User extends Player {
   state: Account["state"];
   admin: boolean;
+  /** Added by the server to try the admin area with (REQ-014-AC6). */
+  sample: boolean;
   createdAt: string;
 }
 

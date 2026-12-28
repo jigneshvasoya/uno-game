@@ -1,6 +1,6 @@
 # REQ-014: Sample users
 
-- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-from-env-approval.md); AC6 proposed 2026-12-28, not yet approved
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-from-env-approval.md); AC6 approved [2026-12-28](../inbox/2026-12-28-low-findings-approval.md)
 - **Priority:** Should
 - **Source:** [Admin from .env and sample users](../inbox/2026-12-28-admin-from-env-and-sample-users.md), [low findings](../inbox/2026-12-28-fix-low-findings.md)
 - **Depends on:** REQ-011, REQ-012

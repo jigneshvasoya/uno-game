@@ -107,8 +107,20 @@ func loadMigrations() ([]string, error) {
 	return out, nil
 }
 
+// version returns how many migrations the database has, which must not be more
+// than newest.
+func version(ctx context.Context, conn *pgxpool.Conn, newest int) (done int, err error) {
+	err = conn.QueryRow(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&done)
+	if err == nil && done > newest {
+		err = fmt.Errorf("database is at schema version %d, newer than this program (%d)", done, newest)
+	}
+	return done, err
+}
+
 // migrate applies the migrations not yet recorded in schema_migrations.
-// An advisory lock keeps two starting servers from migrating at once.
+// An advisory lock keeps two starting servers from migrating at once. A
+// database that is up to date needs no right to change it, which the app's own
+// account does not have (ADR-014).
 func (s *Store) migrate(ctx context.Context) error {
 	migrations, err := loadMigrations()
 	if err != nil {
@@ -119,6 +131,21 @@ func (s *Store) migrate(ctx context.Context) error {
 		return err
 	}
 	defer conn.Release()
+
+	var exists, may bool
+	if err := conn.QueryRow(ctx, `SELECT to_regclass('schema_migrations') IS NOT NULL,
+		has_schema_privilege('public', 'CREATE')`).Scan(&exists, &may); err != nil {
+		return err
+	}
+	if exists {
+		done, err := version(ctx, conn, len(migrations))
+		if err != nil || done == len(migrations) {
+			return err
+		}
+	}
+	if !may {
+		return errors.New("the database is older than this program, and this account may not change it: run uno-server migrate with the owner's account")
+	}
 
 	const lockID = 7_420_011 // arbitrary, fixed for this application
 	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, lockID); err != nil {
@@ -132,12 +159,10 @@ func (s *Store) migrate(ctx context.Context) error {
 	)`); err != nil {
 		return err
 	}
-	var done int
-	if err := conn.QueryRow(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&done); err != nil {
+	// Another server may have applied them while this one waited.
+	done, err := version(ctx, conn, len(migrations))
+	if err != nil {
 		return err
-	}
-	if done > len(migrations) {
-		return fmt.Errorf("database is at schema version %d, newer than this program (%d)", done, len(migrations))
 	}
 	for i := done; i < len(migrations); i++ {
 		tx, err := conn.Begin(ctx)

@@ -56,7 +56,8 @@ Run `scripts/test.sh`, `scripts/security.sh code` and `scripts/security.sh deps`
 | Variable | Purpose |
 |---|---|
 | `PORT` | Port to listen on, default 8080 |
-| `DATABASE_URL` | PostgreSQL connection string. Required. The server retries for 30 seconds at start-up, then applies migrations. |
+| `DATABASE_URL` | PostgreSQL connection string. Required. The server retries for 30 seconds at start-up, then applies the migrations if the account may change tables. The Compose stack does that in its [`migrate` step](docker/README.md#services) instead. |
+| `APP_DB_PASSWORD` | For `uno-server migrate` only: the password that it gives the limited account `uno_app` |
 | `TRUSTED_PROXIES` | Comma-separated proxy addresses or CIDRs whose forwarding headers are trusted. Default none. |
 | `ADMIN_NAME`, `ADMIN_PASSWORD`, `ADMIN_PASSWORD_HASH` | The [admin](#admins) to set up at start. The password counts when both are set. Without either, none is set up. |
 | `SIGN_UPS_PER_HOUR` | New players one address may sign up in an hour, default 10. Raise it only for tests. |

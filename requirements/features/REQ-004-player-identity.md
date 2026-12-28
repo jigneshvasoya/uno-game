@@ -1,6 +1,6 @@
 # REQ-004: Recognize returning players
 
-- **Status:** Approved by the project owner, 2026-12-15; passwords in place of PINs and AC5 to AC11 approved [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); AC12 and AC13 approved [2026-12-28](../inbox/2026-12-28-pin-end-approval.md); the changes to AC8 and AC12, AC14 and the network addresses in the security log approved [2026-12-28](../inbox/2026-12-28-medium-findings-approval.md); AC15 to AC17 proposed 2026-12-28, not yet approved
+- **Status:** Approved by the project owner, 2026-12-15; passwords in place of PINs and AC5 to AC11 approved [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); AC12 and AC13 approved [2026-12-28](../inbox/2026-12-28-pin-end-approval.md); the changes to AC8 and AC12, AC14 and the network addresses in the security log approved [2026-12-28](../inbox/2026-12-28-medium-findings-approval.md); AC15 to AC17 approved [2026-12-28](../inbox/2026-12-28-low-findings-approval.md)
 - **Priority:** Must
 - **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md), [admin ask](../inbox/2026-12-28-admin-and-sign-up-approval.md), [passwords](../inbox/2026-12-28-passwords.md), [threat model answers](../inbox/2026-12-28-threat-model-answers.md), [medium findings](../inbox/2026-12-28-fix-medium-findings.md), [low findings](../inbox/2026-12-28-fix-low-findings.md). Implied by ranks and history
 - **Depends on:** none

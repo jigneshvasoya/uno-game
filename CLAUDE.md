@@ -43,7 +43,7 @@ Use the `uno-rules` skill to look up rules and the `uno-card-deck` skill for car
 
 - Go server (Gin) with a React client in `code/web/`, built into the image by a Node stage of `code/docker/Dockerfile` (DES-003).
 - PostgreSQL through `pgx`, reached with `DATABASE_URL` ([ADR-006](design/decisions/ADR-006-postgres-storage.md); it superseded SQLite in ADR-001).
-- The game runs as a Docker Compose stack of four services: `proxy` (Traefik, HTTPS with a self-signed certificate), `app`, `db` and `backup` (a daily copy of the database) ([ADR-008](design/decisions/ADR-008-https-proxy.md)). Ports are published on `127.0.0.1` only.
+- The game runs as a Docker Compose stack of four services: `proxy` (Traefik, HTTPS with a self-signed certificate), `app`, `db` and `backup` (a daily copy of the database) ([ADR-008](design/decisions/ADR-008-https-proxy.md)). A `migrate` step runs before the app: it updates the database as its owner and sets up the limited account `uno_app`, which is all the app gets ([ADR-014](design/decisions/ADR-014-limited-database-account.md)). A new table needs its rights in `appRights` (`internal/store/account.go`). Ports are published on `127.0.0.1` only.
 - Diagrams follow `design/diagrams/README.md`: styled Mermaid with the shared theme, and draw.io `.drawio.svg` for the architecture picture.
 
 ## The owner's machine

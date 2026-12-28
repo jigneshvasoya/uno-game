@@ -43,7 +43,8 @@ type Player struct {
 	Name         string
 	PasswordHash string
 	SecretKind   string
-	// SecretEndsAt is when a PIN stops working, or nil (REQ-004-AC12).
+	// SecretEndsAt is when a PIN or a temporary password stops working, or nil
+	// (REQ-004-AC12, AC17).
 	SecretEndsAt *time.Time
 	State        string
 	Admin        bool
@@ -57,8 +58,22 @@ func (p Player) MustChoosePassword() bool { return p.SecretKind != SecretPasswor
 // PinEnded reports whether the player had a PIN that no longer works. It is
 // true from the moment the PIN ends, also before EndPins has deleted it.
 func (p Player) PinEnded(now time.Time) bool {
-	return p.SecretKind == SecretNone || p.SecretEndsAt != nil && !now.Before(*p.SecretEndsAt)
+	return p.SecretKind == SecretNone || p.SecretKind == SecretPin && p.ended(now)
 }
+
+// TemporaryEnded reports whether the player has a temporary password that no
+// longer works (REQ-004-AC17).
+func (p Player) TemporaryEnded(now time.Time) bool {
+	return p.SecretKind == SecretTemporary && p.ended(now)
+}
+
+func (p Player) ended(now time.Time) bool {
+	return p.SecretEndsAt != nil && !now.Before(*p.SecretEndsAt)
+}
+
+// TemporaryDays is how long a temporary password works. Migration 007 gave
+// the same time to those that existed.
+const TemporaryDays = 3
 
 const playerColumns = `p.id, p.name, p.password_hash, p.secret_kind, p.secret_ends_at, p.state, p.is_admin, p.created_at`
 
@@ -88,6 +103,15 @@ func (s *Store) PlayerByName(ctx context.Context, name string) (Player, error) {
 		return Player{}, ErrNotFound
 	}
 	return p, err
+}
+
+// Names lists the names of all players, for finding ones that look alike.
+func (s *Store) Names(ctx context.Context) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT name FROM players`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // NewToken replaces the token of a session, by their hashes.

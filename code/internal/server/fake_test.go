@@ -17,8 +17,11 @@ import (
 type fakeStore struct {
 	onCreate func() // runs in CreatePlayer, without the lock
 	onTheme  func() // runs in PlayerTheme, without the lock
+	onCount  func() // runs in WaitingCount, without the lock
 	onCheck  func() // runs in CreateSession, without the lock
+	now      func() time.Time
 	mu       sync.Mutex
+	samples  map[int64]bool // the players who are sample users
 	nextID   int64
 	players  map[int64]store.Player
 	sessions map[string]fakeSession
@@ -47,6 +50,7 @@ func newFakeStore() *fakeStore {
 	return &fakeStore{
 		players: map[int64]store.Player{}, sessions: map[string]fakeSession{},
 		flags: map[string]feature.Change{}, themes: map[int64]string{},
+		now: time.Now, samples: map[int64]bool{},
 	}
 }
 
@@ -78,6 +82,15 @@ func (f *fakeStore) PlayerByName(_ context.Context, name string) (store.Player, 
 		}
 	}
 	return store.Player{}, store.ErrNotFound
+}
+
+func (f *fakeStore) Names(context.Context) ([]string, error) {
+	defer f.lock()()
+	names := []string{}
+	for _, p := range f.players {
+		names = append(names, p.Name)
+	}
+	return names, nil
 }
 
 // set changes a player directly, as the server command or an older release
@@ -202,13 +215,16 @@ func (f *fakeStore) Users(_ context.Context, search, after string, _ int) ([]sto
 	out := []store.User{}
 	for id := int64(1); id <= f.nextID; id++ {
 		if p, ok := f.players[id]; ok && strings.Contains(strings.ToLower(p.Name), strings.ToLower(search)) {
-			out = append(out, store.User{ID: p.ID, Name: p.Name, State: p.State, Admin: p.Admin})
+			out = append(out, store.User{ID: p.ID, Name: p.Name, State: p.State, Admin: p.Admin, Sample: f.samples[p.ID]})
 		}
 	}
 	return out, "", nil
 }
 
 func (f *fakeStore) WaitingCount(context.Context) (int, error) {
+	if f.onCount != nil {
+		f.onCount()
+	}
 	defer f.lock()()
 	n := 0
 	for _, p := range f.players {
@@ -266,7 +282,8 @@ func (f *fakeStore) Unblock(_ context.Context, id int64, actor string) error {
 
 func (f *fakeStore) ResetPassword(_ context.Context, id int64, hash, actor string) error {
 	return f.change(id, actor, store.ActionResetPassword, "", func(p *store.Player) {
-		p.PasswordHash, p.SecretKind, p.SecretEndsAt = hash, store.SecretTemporary, nil
+		end := f.now().AddDate(0, 0, store.TemporaryDays)
+		p.PasswordHash, p.SecretKind, p.SecretEndsAt = hash, store.SecretTemporary, &end
 		f.endSessions(id, "")
 	})
 }

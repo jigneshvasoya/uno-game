@@ -140,6 +140,26 @@ func TestUpdateFromPinsKeepsPlayersAndTheirHistory(t *testing.T) {
 	}
 }
 
+// REQ-004-AC17: temporary passwords from before they had an end get 3 days.
+func TestOldTemporaryPasswordsGetAnEnd(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	maya, ben := signUp(t, s, "Maya"), signUp(t, s, "Ben")
+	mustDo(t, s.ResetPassword(ctx, maya.ID, "temporary", "Admin"))
+	_, err := s.pool.Exec(ctx, `UPDATE players SET secret_ends_at = NULL`)
+	mustDo(t, err)
+	all, err := loadMigrations()
+	mustDo(t, err)
+	_, err = s.pool.Exec(ctx, all[6])
+	mustDo(t, err)
+	if p := byName(t, s, "Maya"); p.SecretEndsAt == nil || time.Until(*p.SecretEndsAt).Round(time.Hour) != 72*time.Hour {
+		t.Errorf("Maya's temporary password ends at %v, want in 3 days", p.SecretEndsAt)
+	}
+	if p := byName(t, s, ben.Name); p.SecretEndsAt != nil {
+		t.Errorf("Ben's own password ends at %v", p.SecretEndsAt)
+	}
+}
+
 // REQ-011-AC1, AC4, AC5
 func TestSignUpIsAcceptedOrDeclinedOnlyOnce(t *testing.T) {
 	s := openClean(t)
@@ -198,6 +218,10 @@ func TestBlockAndPasswordResetSignThePlayerOut(t *testing.T) {
 	}
 	session(t, s, "a", arjun.ID)
 	mustDo(t, s.ResetPassword(ctx, arjun.ID, "temporary", "Maya"))
+	// REQ-004-AC17
+	if p := byName(t, s, "Arjun"); p.SecretEndsAt == nil || p.TemporaryEnded(p.CreatedAt.AddDate(0, 0, 3)) || !p.TemporaryEnded(time.Now().AddDate(0, 0, 3).Add(time.Minute)) {
+		t.Errorf("the temporary password ends at %v", p.SecretEndsAt)
+	}
 	if p := byName(t, s, "Arjun"); p.PasswordHash != "temporary" || !p.MustChoosePassword() || p.State != StateAccepted || signedIn(s, "a") {
 		t.Errorf("after a reset: %+v", p)
 	}
@@ -322,7 +346,7 @@ func TestNewPasswordEndsSignInsOnOtherDevices(t *testing.T) {
 		t.Errorf("changing from an old hash: %v", err)
 	}
 	mustDo(t, s.SetPassword(ctx, p.ID, "temporary", "new", swap))
-	if got := byName(t, s, "Maya"); got.PasswordHash != "new" || got.MustChoosePassword() {
+	if got := byName(t, s, "Maya"); got.PasswordHash != "new" || got.MustChoosePassword() || got.SecretEndsAt != nil {
 		t.Errorf("after choosing: %+v", got)
 	}
 	if !signedIn(s, "here2") || signedIn(s, "here") || signedIn(s, "there") {

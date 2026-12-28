@@ -349,8 +349,19 @@ header_check("header-frame", "Other websites cannot put the game in a frame", "M
              else ["neither frame-ancestors nor X-Frame-Options is set"])
 header_check("header-nosniff", "Browsers may not guess file types (X-Content-Type-Options)", "Low",
              lambda a: [] if a.header("X-Content-Type-Options") == "nosniff" else ["the header is missing"])
-header_check("header-hsts", "Browsers keep to HTTPS (Strict-Transport-Security)", "Low",
-             lambda a: [] if a.header("Strict-Transport-Security") else ["the header is missing"])
+
+# The server leaves the header out for localhost, where it would also force HTTPS
+# on every other program of the computer (DES-001, Security).
+@check("header-hsts", "Browsers keep to HTTPS (Strict-Transport-Security)", "Low", "A02", "API8")
+def _(g):
+    problems = []
+    if not send("GET", "/", headers={"Host": "uno.example"}).header("Strict-Transport-Security"):
+        problems.append("the header is missing for a domain name")
+    if send("GET", "/").header("Strict-Transport-Security"):
+        problems.append("the header is sent for localhost")
+    return problems
+
+
 header_check("header-referrer", "Addresses of the game are not sent to other websites (Referrer-Policy)", "Low",
              lambda a: [] if a.header("Referrer-Policy") else ["the header is missing"])
 header_check("header-version", "Answers do not name the server software", "Low",

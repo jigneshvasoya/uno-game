@@ -14,8 +14,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -43,6 +41,7 @@ type Store interface {
 	AdminStore
 	CreatePlayer(ctx context.Context, name, passwordHash string) (store.Player, error)
 	PlayerByName(ctx context.Context, name string) (store.Player, error)
+	Names(ctx context.Context) ([]string, error)
 	CreateSession(ctx context.Context, tokenHash string, p store.Player, expires time.Time) error
 	SessionByToken(ctx context.Context, tokenHash string, now time.Time) (store.Session, error)
 	DeleteSession(ctx context.Context, tokenHash string, now time.Time) error
@@ -73,22 +72,6 @@ type account struct {
 
 func accountOf(p store.Player) account {
 	return account{ID: p.ID, Name: p.Name, State: p.State, MustChoosePassword: p.MustChoosePassword(), Admin: p.Admin}
-}
-
-// CheckName trims a name and checks it: 1 to 20 characters, letters,
-// digits, spaces and simple punctuation, no control characters.
-func CheckName(name string) (string, bool) {
-	name = strings.Join(strings.Fields(name), " ")
-	n := utf8.RuneCountInString(name)
-	if n == 0 || n > maxNameRunes {
-		return "", false
-	}
-	for _, r := range name {
-		if !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == ' ' || strings.ContainsRune("-_.'", r)) {
-			return "", false
-		}
-	}
-	return name, true
 }
 
 func readCredentials(c *gin.Context) (credentials, bool) {
@@ -284,10 +267,9 @@ func (a *api) startSession(c *gin.Context, p store.Player) bool {
 }
 
 func setCookie(c *gin.Context, token string, maxAge int) {
-	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name: sessionCookie, Value: token, Path: "/", MaxAge: maxAge,
-		HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: overHTTPS(c), SameSite: http.SameSiteLaxMode,
 	})
 }
 
@@ -426,6 +408,10 @@ func (a *api) createPlayer(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "invalid_name", "That name can't be used. Choose another.")
 		return
 	}
+	if problem := newNameProblem(cr.Name); problem != "" {
+		writeError(c, http.StatusBadRequest, "invalid_name", problem)
+		return
+	}
 	if problem := password.Problem(cr.Password, cr.Name, false); problem != "" {
 		writeError(c, http.StatusBadRequest, "weak_password", problem)
 		return
@@ -438,6 +424,9 @@ func (a *api) createPlayer(c *gin.Context) {
 		return
 	case !errors.Is(err, store.ErrNotFound):
 		unavailable(c)
+		return
+	}
+	if a.nameTooSimilar(c, cr.Name) {
 		return
 	}
 	cancel, ok := a.signUps.begin(addressOf(c))
@@ -461,7 +450,7 @@ func (a *api) createPlayer(c *gin.Context) {
 	}
 	// Counted again, because others may have come in while this one waited for
 	// its password work, which is done for one sign-up at a time.
-	if a.waitingListFull(c) {
+	if a.waitingListFull(c) || a.nameTooSimilar(c, cr.Name) {
 		return
 	}
 	p, err := a.store.CreatePlayer(ctx, cr.Name, hash)
@@ -493,6 +482,24 @@ func (a *api) waitingListFull(c *gin.Context) bool {
 		return false
 	}
 	return true
+}
+
+// nameTooSimilar refuses a sign-up whose name looks like another player's
+// (REQ-004-AC16), or when that cannot be checked. The same name is left to
+// CreatePlayer.
+func (a *api) nameTooSimilar(c *gin.Context, name string) bool {
+	names, err := a.store.Names(c.Request.Context())
+	if err != nil {
+		unavailable(c)
+		return true
+	}
+	for _, n := range names {
+		if !strings.EqualFold(n, name) && looksAlike(n, name) {
+			writeError(c, http.StatusConflict, "name_too_similar", "That name looks too much like one that is taken. Choose another.")
+			return true
+		}
+	}
+	return false
 }
 
 func nameTaken(c *gin.Context) {
@@ -544,6 +551,10 @@ func (a *api) signIn(c *gin.Context) {
 		return
 	}
 	try.right()
+	if p.TemporaryEnded(a.now()) {
+		temporaryEnded(c)
+		return
+	}
 	a.logSecurity(c, store.EventSignIn, p)
 	if p.State == store.StateBlocked { // REQ-012-AC7
 		writeError(c, http.StatusForbidden, "blocked", blockedText)
@@ -572,6 +583,13 @@ func (a *api) rehash(ctx context.Context, p store.Player, pw string) {
 
 func pinEnded(c *gin.Context) {
 	writeError(c, http.StatusForbidden, "pin_ended", "The PIN for this name has ended. Ask an admin for a new password.")
+}
+
+// temporaryEnded answers the right temporary password after its end. A wrong
+// one gets the usual answer, so that nobody learns who was reset
+// (REQ-004-AC17).
+func temporaryEnded(c *gin.Context) {
+	writeError(c, http.StatusForbidden, "password_ended", "This temporary password has ended. Ask an admin for a new one.")
 }
 
 func tooMany(c *gin.Context) {
@@ -605,6 +623,10 @@ func (a *api) choosePassword(c *gin.Context) {
 		return
 	}
 	if !a.checkPassword(c, a.limits, limitName(p, addressOf(c)), p, req.Current, store.EventWrongPassword, "That is not your current password. Try again.") {
+		return
+	}
+	if p.TemporaryEnded(a.now()) {
+		temporaryEnded(c)
 		return
 	}
 	hash, err := password.Hash(ctx, req.New)

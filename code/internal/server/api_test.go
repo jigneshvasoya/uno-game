@@ -126,6 +126,7 @@ func newTestServer(t *testing.T, keepAlive time.Duration) *testServer {
 func newLimitedServer(t *testing.T, opts Options) *testServer {
 	t.Helper()
 	s := &testServer{store: newFakeStore(), clock: &testClock{now: time.Now()}}
+	s.store.now = s.clock.Now
 	var err error
 	if s.table, err = table.New(context.Background(), s.store, table.RealClock{}, rand.New(rand.NewPCG(5, 6)), game.DefaultSettings()); err != nil {
 		t.Fatal(err)

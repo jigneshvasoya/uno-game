@@ -18,6 +18,9 @@
 // the server on localhost:PORT and exits 0 on 200, 1 otherwise. Container
 // images without curl use it as their health check.
 //
+// "migrate" updates the database and sets up the app's own account in it, with
+// APP_DB_PASSWORD, and exits. Its DATABASE_URL names the owner (ADR-014).
+//
 // "admin set NAME", "admin remove NAME", "admin list" and "admin hash"
 // manage the admins and exit (DES-006, Making an admin).
 package main
@@ -49,10 +52,7 @@ func main() {
 	flag.Parse()
 
 	if args := flag.Args(); len(args) > 0 {
-		if args[0] != "admin" {
-			log.Fatalf("unknown command %q\n%s", args[0], adminUsage)
-		}
-		if err := runAdmin(context.Background(), args[1:]); err != nil {
+		if err := runCommand(context.Background(), args); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -73,6 +73,35 @@ func main() {
 	if err := run(port); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func runCommand(ctx context.Context, args []string) error {
+	switch {
+	case args[0] == "admin":
+		return runAdmin(ctx, args[1:])
+	case args[0] == "migrate" && len(args) == 1:
+		return runMigrate(ctx, os.Getenv)
+	}
+	return fmt.Errorf("unknown command %q\n%s\n  uno-server migrate             update the database, as its owner", strings.Join(args, " "), adminUsage)
+}
+
+// runMigrate updates the database and sets up the account that the server
+// uses, so that the server never needs the owner's password (ADR-014).
+func runMigrate(ctx context.Context, getenv func(string) string) error {
+	url, password := getenv("DATABASE_URL"), getenv("APP_DB_PASSWORD")
+	if url == "" || password == "" {
+		return errors.New("migrate needs DATABASE_URL, for the database's owner, and APP_DB_PASSWORD, for the app's account")
+	}
+	db, err := store.Open(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := db.SetUpAccount(ctx, store.AppAccount, password); err != nil {
+		return err
+	}
+	log.Printf("the database is up to date, and %s has its rights", store.AppAccount)
+	return nil
 }
 
 // checkHealth returns nil only when url answers 200.

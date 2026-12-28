@@ -1,6 +1,6 @@
 # ADR-014: Run the app with a limited database account
 
-- **Status:** Proposed
+- **Status:** Accepted by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-low-findings-approval.md)
 - **Date:** 2026-12-28
 - **Requirements:** none; closes [SEC-014](../../security/risk-register.md). Adds to [ADR-006](ADR-006-postgres-storage.md)
 

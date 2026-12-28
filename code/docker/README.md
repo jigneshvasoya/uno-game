@@ -37,11 +37,16 @@ Use one address to play. `http://localhost:8080` also answers, for checks and te
 | Service | Image | Notes |
 |---|---|---|
 | `proxy` | Built from `proxy/Dockerfile` | Ends HTTPS, on `HTTPS_PORT` (default 8443). Runs as you, without extra rights, and cannot reach the database. |
-| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release`, `DATABASE_URL`, `TRUSTED_PROXIES`, and the [admin and sample user settings](../README.md#admins). Published on `PORT` (default 8080), without HTTPS. Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
-| `db` | Built from `db/Dockerfile` | Runs as the `postgres` user. Data in the `pgdata` volume. Not published to the host. The app starts once it is healthy. |
+| `migrate` | The image of `app` | Updates the database before the app starts, sets up the account `uno_app`, and ends. It alone, `db` and `backup` get the password of the database's owner ([ADR-014](../../design/decisions/ADR-014-limited-database-account.md)). |
+| `app` | Built from `Dockerfile` | Signs in to the database as `uno_app`, which can play the game but not change tables or the logs. Gets `PORT`, `GIN_MODE=release`, `DATABASE_URL`, `TRUSTED_PROXIES`, and the [admin and sample user settings](../README.md#admins). Published on `PORT` (default 8080), without HTTPS. Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
+| `db` | Built from `db/Dockerfile` | Runs as the `postgres` user. Data in the `pgdata` volume. Not published to the host. `migrate` and the app start once it is healthy. |
 | `backup` | The image of `db` | Makes the [daily backups](#backups). Runs as you, without extra rights. |
 
 `admin-hash` runs only for a moment, when `scripts/stack.sh` finds a new admin password in `.env`.
+
+Every service runs without root, Linux capabilities or a way to gain rights, on a read-only file system, and with a limit on its memory and processes. `docker stats` shows what each one uses.
+
+`scripts/stack.sh` writes a random `APP_DB_PASSWORD` for `uno_app` to `.env` when there is none. To change it, delete that line and run `scripts/stack.sh rebuild`. Without the script, `docker compose` refuses to start until you set one, of letters and digits only.
 
 ## Backups
 
@@ -52,6 +57,8 @@ When the database holds fewer finished games than the last copy, something was l
 A copy made at a release goes after three daily ones. To be able to go back to an older version later than that, copy it elsewhere.
 
 `docker compose -f code/docker/compose.yaml logs backup` shows what it did. `scripts/stack.sh status` shows it as unhealthy when the last copy is more than a day old. The copies are on this computer only, so copy the folder elsewhere if losing the computer must not lose the games. They hold password hashes: keep them encrypted there.
+
+A copy names the account `uno_app`. Restoring one with `pg_restore --no-privileges` works on a server that does not have that account yet, and the `migrate` step then gives it its rights.
 
 ## The certificate
 
@@ -85,9 +92,23 @@ docker run --rm -p 8080:8080 -e DATABASE_URL=postgres://... uno-game
 
 ## Scan the images
 
-`scripts/security.sh image` checks the three Dockerfiles and their images. Build the stack first. A rebuild reuses layers built earlier; to pick up newer base images and packages, run `docker compose -f code/docker/compose.yaml build --pull --no-cache` before `scripts/stack.sh rebuild`. The latest result is in the [image scan report](../../security/image-scans/report.md).
+`scripts/security.sh image` checks the three Dockerfiles and their images. Build the stack first. The latest result is in the [image scan report](../../security/image-scans/report.md).
+
+## Move to newer base images
+
+The Dockerfiles name each base image by tag and by digest, its exact contents. A build therefore never changes by itself, and gets no fixes by itself either. When the weekly scan reports a flaw in one, or before a release:
+
+1. Print the digest that the tag has now, for example for `node:24-alpine`:
+
+   ```sh
+   docker buildx imagetools inspect node:24-alpine --format '{{.Manifest.Digest}}'
+   ```
+
+2. Replace the digest after the `@` in the Dockerfile. `static-debian13` is in two of them. The digest covers all processor types, so it also fits the owner's arm64 computer.
+3. Run `scripts/stack.sh rebuild` on a throwaway stack, the tests and `scripts/security.sh image`, and open a pull request.
+
+Only the fixed busybox in `db/Dockerfile` still comes from Alpine's package server at build time. Remove that step once the official image has the fix.
 
 ## Not covered yet
 
 - **The internet:** see [Who can reach the game](#who-can-reach-the-game).
-- **Hardening:** container limits, a limited database account and images pinned by digest are open in the [risk register](../../security/risk-register.md) (SEC-014, SEC-018).

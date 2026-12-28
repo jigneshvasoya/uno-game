@@ -123,6 +123,8 @@ func TestWebClientOpensOnEveryPageAddress(t *testing.T) {
 		"/":              "<p>app</p>",
 		"/assets/app.js": "console.log(1)",
 		"/history":       "<p>app</p>", // client-side route falls back to index.html
+		// SEC-032: a folder does not list its files.
+		"/assets/": "<p>app</p>", "/assets": "<p>app</p>", "/assets/../assets/": "<p>app</p>",
 	} {
 		rec := do(h, http.MethodGet, path, nil)
 		if rec.Code != http.StatusOK || rec.Body.String() != want {

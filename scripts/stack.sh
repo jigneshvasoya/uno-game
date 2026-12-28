@@ -5,7 +5,8 @@
 #   scripts/stack.sh up       start the stack, building the images only if one is missing
 #   scripts/stack.sh rebuild  rebuild the images from the current checkout and restart the app
 #                             (both also make or renew the HTTPS certificate, and replace
-#                             a new admin password in code/docker/.env with its hash)
+#                             a new admin password in code/docker/.env with its hash and,
+#                             if there is none, write a random APP_DB_PASSWORD there)
 #   scripts/stack.sh candidate  rebuild as the next release candidate, such as 1.0.1-rc.1, and
 #                             tag the commit and the images with it. Needs a clean checkout of
 #                             a commit that is on main. Pushes nothing.
@@ -42,6 +43,16 @@ fi
 if [[ -n "$(find code/docker/.env -perm /077)" ]]; then
   chmod 600 code/docker/.env
   echo "code/docker/.env can now be read only by its owner"
+fi
+
+# The app's own database account needs a password that nobody has to know, so
+# the script makes one (ADR-014). The migrate service gives it to the account
+# at each start. Compose reads the file, so this comes before any use of it.
+if [[ -z "${APP_DB_PASSWORD:-}" ]] && ! grep -qE '^[[:space:]]*(export[[:space:]]+)?APP_DB_PASSWORD[[:space:]]*=[[:space:]]*[^[:space:]]' "$env_file"; then
+  app_password="$(openssl rand -hex 24)" || { echo "openssl is needed to make the app's database password" >&2; exit 1; }
+  printf '\n# For the database account of the app, made by scripts/stack.sh\nAPP_DB_PASSWORD=%s\n' "$app_password" >>"$env_file"
+  unset app_password
+  echo "wrote a random APP_DB_PASSWORD to $env_file"
 fi
 
 # The published port of a running service, whether set in the shell or in .env.
@@ -170,6 +181,8 @@ build_images() {
 restart_app() {
   docker compose up -d --wait db
   hash_admin_password
+  # The old app keeps running until the database is ready for the new one.
+  docker compose run --rm --no-deps -T migrate
   docker compose up -d --no-deps --force-recreate app
   wait_healthy
   show_setup
