@@ -1,39 +1,41 @@
 # Image scan report
 
-- **Scanned:** 2026-12-28, app image built from the code of PR 26 on amd64. The owner's arm64 images of PR 24 passed the same scan.
+- **Scanned:** 2026-12-28, the three images built from PR 27 on amd64. The owner's arm64 images of PR 26 passed the scan of that day.
 - **Tools:** Trivy 0.77.0, hadolint 2.18.0
 - **Kept by:** `image-scan-agent`, with `scripts/security.sh image`
 
 ## Result
 
-The scan passes, because its one open flaw is tracked in the [risk register](../risk-register.md).
+The scan passes with no exceptions: no image has a High or Critical flaw that has a fix.
 
-| Checked | High or Critical, with a fix | Notes |
+| Checked | High or Critical, with a fix | Before PR 27 |
 |---|---|---|
-| Dockerfile | none | hadolint: one informational note, `USER` by name instead of number |
-| App image, Debian 13.8 base | none | No secrets, no failed image settings |
-| App image, Go program | none | 23 before the module update (SEC-013) |
-| `postgres:18-alpine`, Alpine 3.25.1 | 1 High | SEC-017 |
-| `traefik:v3`, Alpine and Go program | 1 High | SEC-017, the same busybox flaw |
-| `postgres:18-alpine`, `gosu` | 30: 1 Critical, 29 High | Not usable here; skipped by the scan. See below. |
+| Three Dockerfiles | hadolint: informational notes only, `USER` by name instead of number | the same |
+| `uno-game:local`, the app | none, no secrets | none; 23 before PR 23 (SEC-013) |
+| `uno-game-db:local`, PostgreSQL | none, no secrets | 1 High in busybox; 1 Critical and 29 High in `gosu` |
+| `uno-game-proxy:local`, Traefik | none, no secrets | 1 High in busybox |
 
 The bill of materials for the app image is written to `var/security/app.cdx.json` (CycloneDX) by each scan.
 
-| Image | Digest |
+| Base image | Digest |
 |---|---|
-| `gcr.io/distroless/static-debian13:nonroot` | Base of the app image; pulled by tag at build time |
+| `gcr.io/distroless/static-debian13:nonroot` | Base of the app and the proxy; pulled by tag at build time |
 | `postgres:18-alpine` | `sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5` |
+| `traefik:v3` | `sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09`, version 3.8.3; only its program is used |
 
-## Triage
+## How SEC-017 was fixed
 
-- **busybox (SEC-017), CVE-2026-124747:** a flaw in resuming FTP downloads with `wget`. Neither the database nor the proxy container runs it. It clears when the official image is rebuilt on a newer Alpine package.
-- **`gosu`:** the flaws are in the Go library built into it, mostly in TLS, certificates and HTTP. `gosu` only switches from root to the `postgres` user at start-up and uses none of these.
+The official images did not have these fixes yet, so the stack builds its own from them:
+
+- **busybox in the database image, CVE-2026-124747:** updated from Alpine's package server.
+- **`gosu` in the database image:** removed. It only switched from root to the `postgres` user at start-up, and the container now starts as `postgres`. Earlier scans skipped it.
+- **busybox in the proxy image:** gone. Only the Traefik program is copied, onto the same base as the app.
 
 ## Settings, checked by reading
 
 | Setting | State |
 |---|---|
-| Non-root user, no shell or package manager in the app image | Good |
+| Non-root user in all three images; no shell or package manager in the app and proxy | Good |
 | No `.env` or source in the final image | Good |
 | Database port not published | Good |
 | No privileged mode, host network or Docker socket | Good |

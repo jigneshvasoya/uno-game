@@ -5,6 +5,3 @@
 # expires on its deadline from security/soc2/policies/vulnerability-management.md;
 # from that day the scan fails again.
 # Remove a line as soon as its fix lands.
-
-# SEC-017: busybox in the postgres:18-alpine image.
-CVE-2026-124747 exp:2027-01-27

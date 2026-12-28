@@ -118,36 +118,26 @@ trivy() {
 # Images are scanned as saved files, so that no scanner gets the Docker socket,
 # which would give it control of the whole machine.
 image() {
-  local app="${IMAGE:-uno-game:local}" db proxy
-  run "${repo[@]}" "$HADOLINT" hadolint --failure-threshold warning code/docker/Dockerfile
-  result "hadolint: Dockerfile" $? 1
-  if ! docker save "$app" -o "$out/app.tar"; then
-    echo "cannot read image $app: run scripts/stack.sh rebuild, or set IMAGE" >&2
-    result "trivy: app image" 125 1
-  else
-    trivy image --scanners vuln,secret --image-config-scanners misconfig,secret --input "$out/app.tar"
-    result "trivy: app image" $? 1
-    run "${repo[@]}" -v uno-security-trivy:/root/.cache/trivy "$TRIVY" image --quiet --disable-telemetry --skip-version-check \
-      --format cyclonedx --input "$out/app.tar" >"$out/app.cdx.json"
-    result "trivy: app bill of materials ($out/app.cdx.json)" $? 1
-  fi
-  db="$(sed -n 's/^ *image: \(postgres:.*\)/\1/p' code/docker/compose.yaml)"
-  if ! { docker pull -q "$db" && docker save "$db" -o "$out/db.tar"; }; then
-    result "trivy: database image ($db)" 125 1
-  else
-    # gosu only drops root before PostgreSQL starts: it takes no input and opens
-    # no connection, so flaws in the Go library built into it cannot be used.
-    trivy image --scanners vuln --skip-files usr/local/bin/gosu --input "$out/db.tar"
-    result "trivy: database image ($db)" $? 1
-  fi
-  proxy="$(sed -n 's/^ *image: \(traefik:.*\)/\1/p' code/docker/compose.yaml)"
-  if ! { docker pull -q "$proxy" && docker save "$proxy" -o "$out/proxy.tar"; }; then
-    result "trivy: proxy image ($proxy)" 125 1
-  else
-    trivy image --scanners vuln --input "$out/proxy.tar"
-    result "trivy: proxy image ($proxy)" $? 1
-  fi
-  rm -f "$out/app.tar" "$out/db.tar" "$out/proxy.tar"
+  local name tar
+  run "${repo[@]}" "$HADOLINT" hadolint --failure-threshold warning \
+    code/docker/Dockerfile code/docker/db/Dockerfile code/docker/proxy/Dockerfile
+  result "hadolint: Dockerfiles" $? 1
+  for name in "${IMAGE:-uno-game:local}" uno-game-db:local uno-game-proxy:local; do
+    tar="$out/${name//[:\/]/_}.tar"
+    if ! docker save "$name" -o "$tar"; then
+      echo "cannot read image $name: run scripts/stack.sh rebuild first" >&2
+      result "trivy: image $name" 125 1
+      continue
+    fi
+    trivy image --scanners vuln,secret --image-config-scanners misconfig,secret --input "$tar"
+    result "trivy: image $name" $? 1
+    if [[ $name == "${IMAGE:-uno-game:local}" ]]; then
+      run "${repo[@]}" -v uno-security-trivy:/root/.cache/trivy "$TRIVY" image --quiet --disable-telemetry --skip-version-check \
+        --format cyclonedx --input "$tar" >"$out/app.cdx.json"
+      result "trivy: app bill of materials ($out/app.cdx.json)" $? 1
+    fi
+    rm -f "$tar"
+  done
 }
 
 lint() {
