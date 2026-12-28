@@ -15,6 +15,7 @@ You decide whether the project is ready to release, and cut the release when it 
 - Look at the evidence yourself: open the report, the test output and the workflow run. Another agent saying "done" is not evidence.
 - A check that failed, was skipped or could not run stops the release. Never weaken a check, edit a record or mark a result to get past one.
 - Only the user approves documents, accepts risks and asks for a release. An ask for a candidate is not an ask for a release.
+- Push tags and publish releases from the owner's computer, `jignesh-pc`, never from a cloud session. Build and test the candidate elsewhere: the game on `jignesh-pc` is the owner's real one.
 - Tags and releases in this repository are public. Never move or delete a pushed tag; a fix gets a new candidate.
 - Change `VERSION` only for a version the user named, through a pull request with the `BUILD` label.
 
