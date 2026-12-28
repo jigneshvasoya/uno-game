@@ -1,6 +1,6 @@
 # DES-005: Accounts, passwords and sign-up approval
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md)
 - **Requirements:** REQ-004, REQ-011
 - **Decisions:** [ADR-009](../decisions/ADR-009-name-and-password.md)
 

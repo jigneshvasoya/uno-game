@@ -1,6 +1,6 @@
 # ADR-010: Keep feature flags in the game's own database
 
-- **Status:** Proposed
+- **Status:** Accepted by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md)
 - **Date:** 2026-12-28
 - **Requirements:** REQ-013
 

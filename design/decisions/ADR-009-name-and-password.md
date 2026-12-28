@@ -1,6 +1,6 @@
 # ADR-009: Identify players by name and password
 
-- **Status:** Proposed. Supersedes [ADR-004](ADR-004-name-and-pin.md) once accepted
+- **Status:** Accepted by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md). Supersedes [ADR-004](ADR-004-name-and-pin.md)
 - **Date:** 2026-12-28
 - **Requirements:** REQ-004, REQ-012
 

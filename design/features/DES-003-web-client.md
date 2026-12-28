@@ -1,6 +1,6 @@
 # DES-003: Web client
 
-- **Status:** Approved by the project owner, 2026-12-16; password and account changes pending approval
+- **Status:** Approved by the project owner, 2026-12-16; password and account changes approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md)
 - **Requirements:** REQ-001 to REQ-008, and REQ-009 where a rule shows on screen
 - **Decisions:** [ADR-003](../decisions/ADR-003-react-client.md), [ADR-002](../decisions/ADR-002-server-sent-events.md)
 
