@@ -1,6 +1,6 @@
 # Image scan report
 
-- **Scanned:** 2026-12-28, the three images built at commit [`225c249`](https://github.com/jigneshvasoya/uno-game/commit/225c249) on amd64, by the [Security workflow](https://github.com/jigneshvasoya/uno-game/actions/runs/52332352071). The owner's arm64 images were last scanned from PR 26, and passed.
+- **Scanned:** 2026-12-28, the three images built at commit [`e8edad6`](https://github.com/jigneshvasoya/uno-game/commit/e8edad6) on amd64, by the [Security workflow](https://github.com/jigneshvasoya/uno-game/actions/runs/52353999583). The owner's arm64 images were last scanned from PR 26, and passed.
 - **Tools:** Trivy 0.77.0, hadolint 2.18.0
 - **Kept by:** `image-scan-agent`, with `scripts/security.sh image`
 

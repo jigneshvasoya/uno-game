@@ -1,6 +1,6 @@
 # SOC 2 control matrix
 
-- **Checked:** 2026-12-28, at commit [`225c249`](https://github.com/jigneshvasoya/uno-game/commit/225c249)
+- **Checked:** 2026-12-28, at commit [`e8edad6`](https://github.com/jigneshvasoya/uno-game/commit/e8edad6)
 - **Status:** `Met` has evidence today. `Partial` has some. `Gap` has none. `Outside the repository` needs the owner's answer.
 
 | Status | Criteria |
@@ -21,8 +21,8 @@
 | CC3.1 | Clear objectives | Approved [requirements](../../requirements/README.md) | Met |
 | CC3.2 | Risks identified and analyzed | [TM-001](../threat-model/TM-001-uno-game.md) and the risk register; the owner has not reviewed them yet | Partial |
 | CC3.3 | Fraud considered | Cheating covered by T3, T10 and T15 | Partial |
-| CC3.4 | Changes that affect risk | `threat-model-agent` checked the model again for the proxy ([PR 26](https://github.com/jigneshvasoya/uno-game/pull/26)), the accounts and admin area ([PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)) and the admin from `.env` ([PR 36](https://github.com/jigneshvasoya/uno-game/pull/36)). The later changes up to this commit changed only tests, workflows, the license and guides. They were compared with the model for each release, without a new run of that agent | Met |
-| CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly, and [Tests workflow](../../.github/workflows/tests.yml), on every pull request. The [scans](https://github.com/jigneshvasoya/uno-game/actions/runs/52332352071) and the [tests](https://github.com/jigneshvasoya/uno-game/actions/runs/52332071969) passed on this commit | Partial |
+| CC3.4 | Changes that affect risk | `threat-model-agent` checked the model again for the proxy ([PR 26](https://github.com/jigneshvasoya/uno-game/pull/26)), the accounts and admin area ([PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)) and the admin from `.env` ([PR 36](https://github.com/jigneshvasoya/uno-game/pull/36)). The later changes up to this commit changed only tests, scans, workflows, the license and guides. They were compared with the model for each release, without a new run of that agent | Met |
+| CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly, and [Tests workflow](../../.github/workflows/tests.yml), on every pull request. The [scans](https://github.com/jigneshvasoya/uno-game/actions/runs/52353999583) and the [tests](https://github.com/jigneshvasoya/uno-game/actions/runs/52353999587) passed on this commit | Partial |
 | CC4.2 | Weaknesses reported and followed up | Risk register, with owners and due dates; seven findings fixed so far, the last High one (SEC-003) in PR 31 | Partial |
 | CC5.1, CC5.2 | Controls chosen, including technical ones | Scans, agents and stages chosen against the threat model | Partial |
 | CC5.3 | Policies put into practice | One policy, with deadlines set by the owner and the rest in draft (SEC-020) | Gap |
@@ -34,12 +34,12 @@
 | CC6.6 | Protection from outside | `Origin` check, body limit, non-root images. Published on the owner's computer only, behind a proxy. | Partial |
 | CC6.7 | Data protected in transit | HTTPS through the [proxy](../../design/decisions/ADR-008-https-proxy.md), with a self-signed certificate. A public one is needed before the internet. | Partial |
 | CC6.8 | Unauthorized software prevented | Pinned lock files, image scans, gitleaks; base images pinned by tag only (SEC-018) | Partial |
-| CC7.1 | New flaws detected | `scripts/security.sh`, weekly workflow, and [fix deadlines](policies/vulnerability-management.md) that the scans enforce through [known flaws](../known-vulnerabilities.txt) | Partial |
+| CC7.1 | New flaws detected | `scripts/security.sh`, weekly workflow, and [fix deadlines](policies/vulnerability-management.md) that the scans enforce through [known flaws](../known-vulnerabilities.txt). The running game is scanned for the [OWASP Top 10](../owasp/report.md). | Partial |
 | CC7.2 | Unusual activity monitored | Admin changes are listed in the admin area. Failed sign-ins and other security events are not logged (SEC-008). | Gap |
 | CC7.3 | Events evaluated | No log to evaluate (SEC-008) | Gap |
 | CC7.4 | Incident response | No plan (SEC-020) | Gap |
 | CC7.5 | Recovery from incidents | No recovery plan (SEC-009, SEC-020) | Gap |
-| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (42), with staged approvals. Since 2026-12-28 the `protect-main` rule requires the tests, the security checks and an approval, and `review-agent` reviews changes to code, scripts and workflows. A release is cut only from a tested candidate, by the [`release` skill](../../.claude/skills/release/SKILL.md). There is one maintainer, so merges use the admin bypass for the approval and no second person reviews. | Partial |
+| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (43), with staged approvals. Since 2026-12-28 the `protect-main` rule requires the tests, the security checks and an approval, and `review-agent` reviews changes to code, scripts and workflows. A release is cut only from a tested candidate, by the [`release` skill](../../.claude/skills/release/SKILL.md). There is one maintainer, so merges use the admin bypass for the approval and no second person reviews. | Partial |
 | CC9.1 | Business disruption | [Compose restarts](../../code/docker/compose.yaml) the services | Partial |
 | CC9.2 | Vendors | GitHub, Docker Hub, Google's image registry and npm are used; no review on record | Outside the repository |
 
