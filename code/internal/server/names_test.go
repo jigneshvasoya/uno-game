@@ -14,7 +14,7 @@ func TestNewNamesUseOrdinaryLettersOfOneAlphabet(t *testing.T) {
 	for name, want := range map[string]string{
 		"Maya": "", "José 2": "", "O'Neil-Smith Jr.": "", "Đặng Thùy": "", "Łukasz": "", "İpek Işık": "",
 		"Мария": "", "Γιώργος": "", "Արամ": "", "محمد": "", "דוד": "",
-		"田中さくら": "", "マリー": "", "김민준": "", "金민준": "", "小明ㄅ": "", "007": "",
+		"田中さくら": "", "マリー": "", "김민준": "", "金민준": "", "小明ㄅ": "", "007": "", "Məmməd": "", "Əli": "", "〆木": "",
 		"Mаya":       alphabet, // with a Cyrillic а
 		"Αlex":       alphabet, // with a Greek Α
 		"Maya明":      alphabet,
@@ -47,6 +47,7 @@ func TestNamesThatLookTheSameAreFound(t *testing.T) {
 		{"Ian", "lan"}, {"Ian", "1an"}, {"Ian", "ian."}, {"Ian", "ıan"}, {"Lia", "lia."}, {"BILL", "BlLL"},
 		{"Bob0", "BobO"}, {"Bob0", "bobo"}, {"Otto", "0tt0"}, {"Oskar", "оѕкаr"}, {"Sample Gita", "SampleGita"},
 		{"Anton", "аntоn"}, {"noon", "ոօօո"}, {"José", "JОSÉ"}, {"Вова", "BOBA"}, {"Zoë", "zoё"},
+		{"Νίκος", "Νίκοσ"}, {"Вова", "\u1C80ова"}, {"Đan", "Ðan"}, {"Ian", "Ɩan"}, {"Əli", "Әli"},
 	} {
 		if !looksAlike(pair[0], pair[1]) || !looksAlike(pair[1], pair[0]) {
 			t.Errorf("%q and %q look different", pair[0], pair[1])
@@ -61,12 +62,12 @@ func TestNamesThatLookTheSameAreFound(t *testing.T) {
 		}
 	}
 	for r := range capitalLooks {
-		if l := capitalLooks[r]; l == 0 || l > 0x24F {
+		if l := capitalLooks[r]; l == 0 || l > 0x24F && l != 'ə' {
 			t.Errorf("%q looks like %q", r, l)
 		}
 	}
 	for r := range smallLooks {
-		if l := smallLooks[r]; l == 0 || l > 0x24F {
+		if l := smallLooks[r]; l == 0 || l > 0x24F && l != 'ə' {
 			t.Errorf("%q looks like %q", r, l)
 		}
 	}
@@ -88,6 +89,10 @@ func TestLookAlikeNamesCannotSignUp(t *testing.T) {
 	b.want(201, "POST", "/api/players", login("Old"))
 	ts.store.set("Old", func(p *store.Player) { p.Name = "Ilyа" })
 	b.want(200, "POST", "/api/session", login("Ilyа"))
+
+	// PostgreSQL takes these two for different names.
+	b.want(201, "POST", "/api/players", login("Νίκος"))
+	b.wantCode(409, "name_too_similar", "POST", "/api/players", login("Νίκοσ"))
 
 	created := false
 	ts.store.onCount = func() { // runs once before the password work and once after

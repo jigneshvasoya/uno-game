@@ -48,7 +48,7 @@ fi
 # The app's own database account needs a password that nobody has to know, so
 # the script makes one (ADR-014). The migrate service gives it to the account
 # at each start. Compose reads the file, so this comes before any use of it.
-if [[ -z "${APP_DB_PASSWORD:-}" ]] && ! grep -qE '^[[:space:]]*(export[[:space:]]+)?APP_DB_PASSWORD[[:space:]]*=[[:space:]]*[^[:space:]]' "$env_file"; then
+if [[ -z "${APP_DB_PASSWORD:-}" ]] && ! grep -qE '^[[:space:]]*(export[[:space:]]+)?APP_DB_PASSWORD[[:space:]]*=[[:space:]]*["'\'']?[[:alnum:]]' "$env_file"; then
   app_password="$(openssl rand -hex 24)" || { echo "openssl is needed to make the app's database password" >&2; exit 1; }
   printf '\n# For the database account of the app, made by scripts/stack.sh\nAPP_DB_PASSWORD=%s\n' "$app_password" >>"$env_file"
   unset app_password
@@ -178,6 +178,13 @@ build_images() {
   docker compose build
 }
 
+start_app() {
+  if ! docker compose up -d app; then
+    echo "the app did not start. If the code is newer than the images, run scripts/stack.sh rebuild" >&2
+    return 1
+  fi
+}
+
 restart_app() {
   docker compose up -d --wait db
   hash_admin_password
@@ -228,12 +235,12 @@ case "${1:-status}" in
     ensure_cert
     if docker image inspect uno-game:local uno-game-db:local uno-game-proxy:local >/dev/null 2>&1; then
       hash_admin_password
-      docker compose up -d app
+      start_app
     else
       version="$(scripts/version.sh next)"
       build_images "$version"
       hash_admin_password
-      docker compose up -d app
+      start_app
       record_build
     fi
     wait_healthy

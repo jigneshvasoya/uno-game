@@ -148,6 +148,9 @@ func TestOldTemporaryPasswordsGetAnEnd(t *testing.T) {
 	mustDo(t, s.ResetPassword(ctx, maya.ID, "temporary", "Admin"))
 	_, err := s.pool.Exec(ctx, `UPDATE players SET secret_ends_at = NULL`)
 	mustDo(t, err)
+	if !byName(t, s, "Maya").TemporaryEnded(time.Now()) || byName(t, s, "Ben").TemporaryEnded(time.Now()) {
+		t.Error("only a temporary password without an end counts as ended")
+	}
 	all, err := loadMigrations()
 	mustDo(t, err)
 	_, err = s.pool.Exec(ctx, all[6])

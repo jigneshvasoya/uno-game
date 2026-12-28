@@ -485,8 +485,8 @@ func (a *api) waitingListFull(c *gin.Context) bool {
 }
 
 // nameTooSimilar refuses a sign-up whose name looks like another player's
-// (REQ-004-AC16), or when that cannot be checked. The same name is left to
-// CreatePlayer.
+// (REQ-004-AC16), or when that cannot be checked. It also finds names that the
+// database takes for different ones, because it knows fewer capital letters.
 func (a *api) nameTooSimilar(c *gin.Context, name string) bool {
 	names, err := a.store.Names(c.Request.Context())
 	if err != nil {
@@ -494,10 +494,15 @@ func (a *api) nameTooSimilar(c *gin.Context, name string) bool {
 		return true
 	}
 	for _, n := range names {
-		if !strings.EqualFold(n, name) && looksAlike(n, name) {
-			writeError(c, http.StatusConflict, "name_too_similar", "That name looks too much like one that is taken. Choose another.")
-			return true
+		if !looksAlike(n, name) {
+			continue
 		}
+		if strings.ToLower(n) == strings.ToLower(name) { // by a sign-up at the same moment
+			nameTaken(c)
+		} else {
+			writeError(c, http.StatusConflict, "name_too_similar", "That name looks too much like one that is taken. Choose another.")
+		}
+		return true
 	}
 	return false
 }

@@ -64,7 +64,7 @@ func (f *fakeStore) CreatePlayer(_ context.Context, name, hash string) (store.Pl
 	}
 	defer f.lock()()
 	for _, p := range f.players {
-		if strings.EqualFold(p.Name, name) {
+		if strings.ToLower(p.Name) == strings.ToLower(name) { // as the database compares
 			return store.Player{}, store.ErrNameTaken
 		}
 	}
@@ -77,7 +77,7 @@ func (f *fakeStore) CreatePlayer(_ context.Context, name, hash string) (store.Pl
 func (f *fakeStore) PlayerByName(_ context.Context, name string) (store.Player, error) {
 	defer f.lock()()
 	for _, p := range f.players {
-		if strings.EqualFold(p.Name, name) {
+		if strings.ToLower(p.Name) == strings.ToLower(name) { // as the database compares
 			return p, nil
 		}
 	}

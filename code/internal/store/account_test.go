@@ -47,6 +47,9 @@ func TestLimitedAccountCanRunTheGame(t *testing.T) {
 	mustDo(t, s.CreateAdmin(ctx, "Admin", "hash"))
 	mustDo(t, s.SetAdmin(ctx, "Admin", "new"))
 	maya, ben := signUp(t, s, "Maya"), signUp(t, s, "Ben")
+	if names, err := s.Names(ctx); err != nil || len(names) != 3 {
+		t.Errorf("names %q, %v", names, err)
+	}
 	mustDo(t, s.Accept(ctx, maya.ID, "Admin"))
 	mustDo(t, s.Decline(ctx, ben.ID, "Admin"))
 	mustDo(t, s.Block(ctx, maya.ID, "Admin"))

@@ -62,16 +62,20 @@ func newNameProblem(name string) string {
 }
 
 // ordinaryLatin reports whether a Latin letter is one of European languages or
-// Vietnamese, and not a phonetic sign such as the click ǀ.
+// Vietnamese, and not a phonetic sign such as the click ǀ. The Azerbaijani ə
+// has its capital among the others.
 func ordinaryLatin(r rune) bool {
-	return r <= 0x24F && (r < 0x1C0 || r > 0x1C3) || r >= 0x1E00 && r <= 0x1EFF
+	return r == 'ə' || r <= 0x24F && (r < 0x1C0 || r > 0x1C3) || r >= 0x1E00 && r <= 0x1EFF
 }
 
 // scriptOf returns the script a letter belongs to, or "" for letters that
 // belong to none, which are signs such as the turned comma ʻ.
 func scriptOf(r rune) string {
-	if r == 'ー' { // the long vowel of both kinds of Japanese letters
+	switch r { // Japanese letters that Unicode counts as signs
+	case 'ー': // the long vowel, with both kinds of kana
 		return "Katakana"
+	case '〆': // in surnames
+		return "Han"
 	}
 	for name, letters := range unicode.Scripts {
 		if unicode.Is(letters, r) {
@@ -102,14 +106,14 @@ func oneAlphabet(scripts []string) bool {
 }
 
 // Letters that look like a Latin one in common fonts, each above the one it
-// looks like: Cyrillic, Greek, Armenian, and the Latin ı and ǀ.
+// looks like: Cyrillic, Greek, Armenian, and Latin ones such as ı and ǀ.
 var (
 	capitalLooks = looks(
-		"АВЕКМНОРСТУХЅІЈԚԜҺӀҮԀЁЇӔӒӦӐӖҪ"+"ΑΒΕΖΗΙΚΜΝΟΡΤΥΧϹͿΪΫ"+"ՕՏՍԼ"+"ǀ0",
-		"ABEKMHOPCTYXSIJQWHIYDËÏÆÄÖĂĔÇ"+"ABEZHIKMNOPTYXCJÏŸ"+"OSUL"+"IO")
+		"АВЕКМНОРСТУХЅІЈԚԜҺӀҮԀЁЇӔӒӦӐӖҪӘ"+"ΑΒΕΖΗΙΚΜΝΟΡΤΥΧϹͿΪΫ"+"ՕՏՍԼ"+"ǀƖÐƉ0",
+		"ABEKMHOPCTYXSIJQWHIYDËÏÆÄÖĂĔÇƏ"+"ABEZHIKMNOPTYXCJÏŸ"+"OSUL"+"IIĐĐO")
 	smallLooks = looks(
-		"аеорсухѕіјԛԝһԁӏүгкпьёїӕӓӧӑӗҫ"+"αβγεηικνορτυχωϲϳϊϋ"+"օոսհցզյլ"+"ıǀ",
-		"aeopcyxsijqwhdlyrknbëïæäöăĕç"+"abyenikvoptuxwcjïü"+"onuhgqjl"+"il")
+		"аеорсухѕіјԛԝһԁӏүгкпьёїӕӓӧӑӗҫә"+"αβγεηικνορτυχωϲϳϊϋ"+"օոսհցզյլ"+"ıǀǝ",
+		"aeopcyxsijqwhdlyrknbëïæäöăĕçə"+"abyenikvoptuxwcjïü"+"onuhgqjl"+"ilə")
 )
 
 func looks(from, to string) map[rune]rune {

@@ -58,17 +58,14 @@ func (p Player) MustChoosePassword() bool { return p.SecretKind != SecretPasswor
 // PinEnded reports whether the player had a PIN that no longer works. It is
 // true from the moment the PIN ends, also before EndPins has deleted it.
 func (p Player) PinEnded(now time.Time) bool {
-	return p.SecretKind == SecretNone || p.SecretKind == SecretPin && p.ended(now)
+	return p.SecretKind == SecretNone || p.SecretKind == SecretPin && p.SecretEndsAt != nil && !now.Before(*p.SecretEndsAt)
 }
 
 // TemporaryEnded reports whether the player has a temporary password that no
-// longer works (REQ-004-AC17).
+// longer works (REQ-004-AC17). One without an end came from an older server
+// that was still running during an update, and does not work.
 func (p Player) TemporaryEnded(now time.Time) bool {
-	return p.SecretKind == SecretTemporary && p.ended(now)
-}
-
-func (p Player) ended(now time.Time) bool {
-	return p.SecretEndsAt != nil && !now.Before(*p.SecretEndsAt)
+	return p.SecretKind == SecretTemporary && (p.SecretEndsAt == nil || !now.Before(*p.SecretEndsAt))
 }
 
 // TemporaryDays is how long a temporary password works. Migration 007 gave
