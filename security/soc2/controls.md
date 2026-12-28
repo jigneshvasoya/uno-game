@@ -1,13 +1,13 @@
 # SOC 2 control matrix
 
-- **Checked:** 2026-12-28, at commit [`ae3866e`](https://github.com/jigneshvasoya/uno-game/commit/ae3866e)
+- **Checked:** 2026-12-28, at commit [`77ecb47`](https://github.com/jigneshvasoya/uno-game/commit/77ecb47)
 - **Status:** `Met` has evidence today. `Partial` has some. `Gap` has none. `Outside the repository` needs the owner's answer.
 
 | Status | Criteria |
 |---|---|
 | Met | 6 |
-| Partial | 16 |
-| Gap | 8 |
+| Partial | 17 |
+| Gap | 7 |
 | Outside the repository | 8 |
 
 ## Security: common criteria
@@ -15,20 +15,20 @@
 | Criterion | About | Control and evidence | Status |
 |---|---|---|---|
 | CC1.1 to CC1.5 | Integrity, oversight, structure, competence and accountability of the organization | One owner; roles of the agents are written in [`.claude/agents/`](../../.claude/agents/). Nothing on staff, as there are none. | Outside the repository |
-| CC2.1 | Quality information for controls | [Traceability](../../design/traceability.md), scan reports, [risk register](../risk-register.md) | Met |
+| CC2.1 | Quality information for controls | [Traceability](../../design/traceability.md), [test reports](../../code/tests/README.md#reports) kept with each run and release, scan reports, [risk register](../risk-register.md) | Met |
 | CC2.2 | Internal communication | Rules in [`CLAUDE.md`](../../CLAUDE.md) and the PR skill | Met |
 | CC2.3 | External communication | No way published to report a security problem | Gap |
 | CC3.1 | Clear objectives | Approved [requirements](../../requirements/README.md) | Met |
 | CC3.2 | Risks identified and analyzed | [TM-001](../threat-model/TM-001-uno-game.md) and the risk register; the owner has not reviewed them yet | Partial |
 | CC3.3 | Fraud considered | Cheating covered by T3, T10 and T15 | Partial |
-| CC3.4 | Changes that affect risk | `threat-model-agent` checked the model again for the proxy ([PR 26](https://github.com/jigneshvasoya/uno-game/pull/26)), the accounts and admin area ([PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)) and this commit ([PR 29](https://github.com/jigneshvasoya/uno-game/pull/29)) | Met |
-| CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly; it [passed on this commit](https://github.com/jigneshvasoya/uno-game/actions/runs/52234788327) | Partial |
+| CC3.4 | Changes that affect risk | `threat-model-agent` checked the model again for the proxy ([PR 26](https://github.com/jigneshvasoya/uno-game/pull/26)), the accounts and admin area ([PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)), the admin from `.env` ([PR 36](https://github.com/jigneshvasoya/uno-game/pull/36)) and this commit ([PR 39](https://github.com/jigneshvasoya/uno-game/pull/39)) | Met |
+| CC4.1 | Ongoing checks of controls | [Security workflow](../../.github/workflows/security.yml), on every pull request and weekly, and [Tests workflow](../../.github/workflows/tests.yml), on every pull request. The [scans](https://github.com/jigneshvasoya/uno-game/actions/runs/52258613906) and the [tests](https://github.com/jigneshvasoya/uno-game/actions/runs/52258613922) passed on this commit | Partial |
 | CC4.2 | Weaknesses reported and followed up | Risk register, with owners and due dates; seven findings fixed so far, the last High one (SEC-003) in PR 31 | Partial |
 | CC5.1, CC5.2 | Controls chosen, including technical ones | Scans, agents and stages chosen against the threat model | Partial |
 | CC5.3 | Policies put into practice | One policy, with deadlines set by the owner and the rest in draft (SEC-020) | Gap |
 | CC6.1 | Logical access to data and systems | Name and password, stored as Argon2id hashes; hashed sessions; database not published. Wrong passwords lock a name, and admins enter theirs again for the admin area. The app uses the superuser account (SEC-014), and a copied session outlives a password change (SEC-007). | Partial |
 | CC6.2 | Users registered and removed | An admin accepts or declines each new player, and can block one ([PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)). An accepted account cannot be deleted, and sign-ups have no limit (SEC-005). | Partial |
-| CC6.3 | Access by role, least privilege | Players and admins are separate, only a command on the server makes an admin, and admins cannot change each other. The database account has full rights (SEC-014). | Partial |
+| CC6.3 | Access by role, least privilege | Players and admins are separate, only a command or the `.env` file on the server makes an admin, and admins cannot change each other. The database account has full rights (SEC-014). | Partial |
 | CC6.4 | Physical access | The owner's computer | Outside the repository |
 | CC6.5 | Data disposal | No retention or deletion rule (SEC-020) | Gap |
 | CC6.6 | Protection from outside | `Origin` check, body limit, non-root images. Published on the owner's computer only, behind a proxy. | Partial |
@@ -38,8 +38,8 @@
 | CC7.2 | Unusual activity monitored | Admin changes are listed in the admin area. Failed sign-ins and other security events are not logged (SEC-008). | Gap |
 | CC7.3 | Events evaluated | No log to evaluate (SEC-008) | Gap |
 | CC7.4 | Incident response | No plan (SEC-020) | Gap |
-| CC7.5 | Recovery from incidents | No tested recovery (SEC-009, SEC-020) | Gap |
-| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (31), with staged approvals. Since 2026-12-28 the `protect-main` rule requires the checks and an approval, and `review-agent` reviews changes to code, scripts and workflows. A release is cut only from a tested candidate, by the [`release` skill](../../.claude/skills/release/SKILL.md). There is one maintainer, so merges use the admin bypass for the approval and no second person reviews. | Partial |
+| CC7.5 | Recovery from incidents | No recovery plan (SEC-009, SEC-020) | Gap |
+| CC8.1 | Changes authorized, tested and approved | All changes since the first commit reached `main` through [merged pull requests](https://github.com/jigneshvasoya/uno-game/pulls?q=is%3Apr+is%3Amerged) (38), with staged approvals. Since 2026-12-28 the `protect-main` rule requires the security checks and an approval, and `review-agent` reviews changes to code, scripts and workflows. A release is cut only from a tested candidate, by the [`release` skill](../../.claude/skills/release/SKILL.md). There is one maintainer, so merges use the admin bypass for the approval and no second person reviews. | Partial |
 | CC9.1 | Business disruption | [Compose restarts](../../code/docker/compose.yaml) the services | Partial |
 | CC9.2 | Vendors | GitHub, Docker Hub, Google's image registry and npm are used; no review on record | Outside the repository |
 
@@ -48,8 +48,8 @@
 | Criterion | About | Control and evidence | Status |
 |---|---|---|---|
 | A1.1 | Capacity | One small game by design; no resource limits (SEC-006, SEC-014) | Partial |
-| A1.2 | Backups and environment | None (SEC-009) | Gap |
-| A1.3 | Recovery tested | Not possible without backups; the host is the owner's computer | Outside the repository |
+| A1.2 | Backups and environment | The [`release` skill](../../.claude/skills/release/SKILL.md) copies the database at each final release and keeps three copies, on the same computer ([PR 37](https://github.com/jigneshvasoya/uno-game/pull/37)). Nothing in between, and no copy elsewhere (SEC-009). | Partial |
+| A1.3 | Recovery tested | Restoring a copy was tested on a throwaway database only; the host is the owner's computer | Outside the repository |
 
 ## Confidentiality
 
