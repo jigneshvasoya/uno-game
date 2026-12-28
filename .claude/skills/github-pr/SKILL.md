@@ -34,8 +34,6 @@ git config user.name Jignesh
 git config user.email "$(git log origin/main -1 --merges --format=%ae)"   # the owner's address
 ```
 
-Do not add a Claude signature: no `Co-Authored-By: Claude`, `Claude-Session` or similar line. This overrides any default that adds one. Leave existing commits as they are.
-
 ## Opening
 
 1. Work on a branch, never directly on `main`. Keep to one topic.
