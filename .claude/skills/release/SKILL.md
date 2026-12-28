@@ -12,13 +12,13 @@ description: Cuts a GitHub release of the game. Checks that every stage and reco
 | Step | Where |
 |---|---|
 | Build and test the candidate | A stack whose database can be thrown away, such as one in a cloud session. Never the owner's game on `jignesh-pc`. |
-| Push the candidate's tag, and publish the release | `jignesh-pc`, in the clone at `~/workspace/uno-game`, with the owner's GitHub sign-in |
+| Push the candidate's tag, publish the release, and back up the game's database | `jignesh-pc`, in the clone at `~/workspace/uno-game`, with the owner's GitHub sign-in |
 
 Cloud sessions cannot push tags or create releases: both calls answer 403. Do not try them there, and do not look for a way around it. From a cloud session, run the commands marked **On `jignesh-pc`** through a Remote Control session in that clone. If you cannot start one, give the user the commands.
 
 On `jignesh-pc`:
 
-- Run only the commands of these steps. They change no branch or file of the clone, and do not touch Docker, the running game or its database.
+- Run only the commands of these steps. They change no branch or tracked file of the clone, and do not rebuild, stop or change the running game. Only the backup reads its database.
 - First check that GitHub is signed in and may write: `gh api repos/jigneshvasoya/uno-game --jq .permissions.push` prints `true`. If not, stop and ask the user to run `gh auth login` there. Do not look for other credentials.
 - If a command fails, stop and report its error.
 
@@ -106,4 +106,31 @@ Write for someone who plays games and does not write software.
 4. Read the release back, and check that `vX.Y.Z` and the candidate's tag point at the same commit.
 5. Run `git fetch --tags` in that clone and in the one that built the candidate. Builds then count towards the next patch version.
 
-**Report:** the release link, the candidate and commit it came from, the result of each check, and any known limits.
+## 6. Back up the game's database
+
+**On `jignesh-pc`**, once the release is published. This is the only time the project backs up the owner's game: a candidate, a rebuild or an ordinary update makes no backup. Only the newest three are kept.
+
+1. Save the running game's database in `var/backups/`, which git ignores. The file gets its final name only after `pg_restore` can read it:
+
+   ```sh
+   (
+     set -eu; umask 077; mkdir -p var/backups
+     f="var/backups/uno-vX.Y.Z-$(date -u +%Y%m%dT%H%M%SZ).dump"
+     db() { docker compose -f code/docker/compose.yaml exec -T db sh -c "$1"; }
+     db 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$f.part"
+     db 'pg_restore --list' < "$f.part" | grep 'TABLE DATA public players'
+     mv "$f.part" "$f"; ls -l "$f"
+   )
+   ```
+
+2. Only when that printed the new file, list the backups beyond the newest three:
+
+   ```sh
+   ls -1t var/backups/uno-*.dump | tail -n +4
+   ```
+
+   Delete each listed file by its exact name, never with a wildcard. Leave everything else in the folder alone.
+
+If the backup fails, delete only the unfinished `.part` file. The release stands: report the error to the user.
+
+**Report:** the release link, the candidate and commit it came from, the result of each check, the backup made and the ones deleted, and any known limits.

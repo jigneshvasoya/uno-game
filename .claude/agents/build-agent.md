@@ -14,6 +14,7 @@ The stack is `code/docker/compose.yaml`: the server and PostgreSQL. Manage it wi
 
 - **Start of a session:** run `scripts/stack.sh status`. If the stack is down, run `scripts/stack.sh up`. If `code/docker/.env` is missing, copy `.env.example` and set a random `POSTGRES_PASSWORD`; never commit `.env`.
 - **Leave it running** when you finish. Stop it only when the user asks, or when you must free the port. Never run `docker compose down -v`: it deletes the database. Delete the volume only when the user asks.
+- Do not back up the database before a rebuild or an update. The `release` skill does it once for each final release.
 - If the stack stops or turns unhealthy, read `scripts/stack.sh logs`, fix what is in your directories, and report anything else to the agent that owns it.
 
 ## Rebuild after final code changes

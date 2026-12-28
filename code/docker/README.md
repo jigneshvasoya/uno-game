@@ -76,5 +76,5 @@ docker run --rm -p 8080:8080 -e DATABASE_URL=postgres://... uno-game
 ## Not covered yet
 
 - **The internet:** see [Who can reach the game](#who-can-reach-the-game).
-- **Backups:** back up the `pgdata` volume, for example with `pg_dump`.
+- **Backups:** nothing backs up the `pgdata` volume by itself. The [release steps](../../.claude/skills/release/SKILL.md) save the owner's database with `pg_dump` at each final release and keep the newest three copies.
 - **Hardening:** container limits, a limited database account and images pinned by digest are open in the [risk register](../../security/risk-register.md) (SEC-014, SEC-018).
