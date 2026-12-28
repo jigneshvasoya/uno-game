@@ -1,6 +1,6 @@
 # DES-005: Accounts, passwords and sign-up approval
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the end of PINs and the admin lock approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); `is_sample` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md); [Limits against floods](#limits-against-floods), the new cookie, the end of PINs in migration 006 and the reserved name approved [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the end of PINs and the admin lock approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); `is_sample` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md); [Limits against floods](#limits-against-floods), the new cookie, the end of PINs in migration 006 and the reserved name approved [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md); [Names](#names) and [The end of a temporary password](#the-end-of-a-temporary-password) proposed 2026-12-28, not yet approved
 - **Requirements:** REQ-004, REQ-011
 - **Decisions:** [ADR-009](../decisions/ADR-009-name-and-password.md), [ADR-011](../decisions/ADR-011-admin-sign-in-lock.md)
 
@@ -38,7 +38,7 @@ Separately, an account has one kind of secret:
 |---|---|---|
 | `pin` | bcrypt, from before passwords. Works until `secret_ends_at`. | Must choose a password |
 | `none` | Nothing: the PIN ended | Cannot sign in until an admin resets the password |
-| `temporary` | Argon2id, made by an admin's reset | Must choose a password |
+| `temporary` | Argon2id, made by an admin's reset. Works until `secret_ends_at`. | Must choose a password |
 | `password` | Argon2id | Nothing more to do |
 
 A player who must choose a password can only do that or sign out. For everything else the server treats them as a visitor.
@@ -65,7 +65,7 @@ erDiagram
     text name
     text password_hash "renamed from pin_hash"
     text secret_kind "new: pin, temporary, password or none"
-    timestamptz secret_ends_at "end of a PIN, else null (004)"
+    timestamptz secret_ends_at "end of a PIN or temporary password, else null (004, 007)"
     text state "new: waiting, accepted or blocked"
     boolean is_admin "new, default false"
     boolean is_sample "default false (005, DES-006)"
@@ -114,6 +114,29 @@ Migration `004_end_of_pins.sql` added `secret_ends_at` to `PLAYER`, allowed the 
 - The account, its history and a seat in a game stay. An admin's reset gives it a temporary password, and `admin set` a password, as for anyone else.
 - Migration `006_security.sql` moves the end of every remaining PIN to the moment it runs, so the clean-up at that start deletes them all.
 
+### The end of a temporary password
+
+An admin's reset sets `secret_ends_at` to 3 days later. Migration `007_temporary_passwords.sql` gives those that exist 3 days from the moment it runs.
+
+- From then on, the right temporary password answers `403 password_ended`, at sign-in and when choosing a new password. A wrong one still answers `401 wrong_password`, so a stranger does not learn which players were reset.
+- Its hash stays until the next reset. It opens nothing, and four random words are used nowhere else.
+
+## Names
+
+These rules hold for new sign-ups, next to the 1 to 20 characters. Signing in accepts every name that exists.
+
+| Rule | Message |
+|---|---|
+| Letters and digits in their ordinary form, digits 0 to 9, no invisible letters | Use ordinary letters and the digits 0 to 9 in your name. |
+| Letters of one alphabet. Chinese characters may stand with Japanese or Korean letters. | Use letters of one alphabet in your name. |
+| At least one letter or digit | Your name needs a letter or a digit. |
+| Does not look like a name that exists | That name looks too much like one that is taken. Choose another. |
+
+- **Ordinary form** means that Unicode normalization (NFKC) changes nothing, which refuses letters such as `Ａ` and `𝐀`. Latin letters are those of European languages and Vietnamese, not phonetic signs.
+- **Look-alikes** are compared by a key made from each name: letters that look like a Latin one count as that one, `I`, `l` and `1` are the same, so are `O` and `0`, and spaces, punctuation and capital letters do not count. The key is worked out when needed and not stored.
+- The table of look-alikes covers Cyrillic, Greek, Armenian and Latin letters that match a Latin letter in common fonts. It is not every pair that exists, so an admin still decides whom to accept.
+- The name is compared again after the password work. Two look-alikes sent at the very same instant can both get in, and both then wait for an admin.
+
 ## Password rules
 
 | Rule | Message |
@@ -152,6 +175,8 @@ New refusals:
 | 403 | `must_choose_password` | A player who must choose a password used any other signed-in route |
 | 403 | `blocked` | A blocked player signed in with the right password |
 | 403 | `pin_ended` | Signing in, with any password, with a name whose PIN has ended |
+| 403 | `password_ended` | The right temporary password, after its 3 days |
+| 409 | `name_too_similar` | Signing up with a name that looks like one that exists |
 | 403 | `sign_ups_closed` | The New sign-ups flag is off (DES-006) |
 | 403 | `sign_ups_full` | 200 sign-ups are waiting |
 | 429 | `too_many_sign_ups` | 10 players signed up from this address in the last hour |
@@ -243,6 +268,7 @@ These change or add to [DES-002](DES-002-screens.md).
 | Forgot password | Forgot your password? Ask an admin to reset it. |
 | Blocked | An admin has blocked this player. |
 | PIN ended | The PIN for this name has ended. Ask an admin for a new password. |
+| Temporary password ended | This temporary password has ended. Ask an admin for a new one. |
 | Sign-ups closed | New sign-ups are closed for now. |
 | Too many from one address | Too many new players from your network. Try again in an hour. |
 | Waiting list full | Too many people are waiting for an admin. Try again later. |
@@ -301,6 +327,8 @@ All of these count in the server's memory and start again at a restart, except t
 | REQ-004-AC12 | Migration 006, `secret_ends_at`, the check at each use, the clean-up and `pin_ended` |
 | REQ-004-AC13 | The lock counts by name and address for admins |
 | REQ-004-AC14 | The reserved name is refused at sign-up |
+| REQ-004-AC15, AC16 | [Names](#names) |
+| REQ-004-AC17 | [The end of a temporary password](#the-end-of-a-temporary-password) |
 | REQ-011-AC1 | Sign-up makes a waiting account; Waiting for an admin screen |
 | REQ-011-AC2 | `not_accepted` on every game route |
 | REQ-011-AC3 | The state is stored with the account |

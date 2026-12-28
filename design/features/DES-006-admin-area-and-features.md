@@ -1,6 +1,6 @@
 # DES-006: Admin area and feature flags
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); the last game's winner hidden, approved [2026-12-28](../../requirements/inbox/2026-12-28-last-game-winner-approval.md); the admin from `.env` and the sample users approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md), with one row corrected [the same day](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md); the 4 hours, the [Security log](#security-log) and the password hash in `.env` approved [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); the last game's winner hidden, approved [2026-12-28](../../requirements/inbox/2026-12-28-last-game-winner-approval.md); the admin from `.env` and the sample users approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md), with one row corrected [the same day](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md); the 4 hours, the [Security log](#security-log) and the password hash in `.env` approved [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md); the mark for sample users and the 3 days of a temporary password proposed 2026-12-28, not yet approved
 - **Requirements:** REQ-012, REQ-013, REQ-014, and REQ-007-AC11
 - **Decisions:** [ADR-010](../decisions/ADR-010-built-in-feature-flags.md), [ADR-012](../decisions/ADR-012-admin-from-env.md), [ADR-013](../decisions/ADR-013-admin-password-hash.md)
 
@@ -120,6 +120,7 @@ With `SAMPLE_USERS=true`, the server adds these at start if the database has no 
 - The mark is removed when someone chooses a password for the account or `admin set` names it. An account that can play is therefore never deleted.
 - Without `SAMPLE_USERS=true`, the server deletes every player who still has the mark when it starts.
 - Adding and deleting them is logged but writes no activity entries, since no person is affected.
+- The users page shows "Sample user" beside the state of an account with the mark, from the field `sample` of `GET /users`. A stranger who signs up as "Sample Gita" does not get it (REQ-014-AC6).
 - They take part in no games, so the ranking and history do not show them.
 
 ## Opening the admin area
@@ -186,7 +187,7 @@ A temporary password is four random words from a list of 2,048, which gives 44 b
 | Decline | Deleted | Deleted | |
 | Block | `blocked` | Deleted | Waiting to start: removed. Playing: the game pauses as if they left. Paused: they stay missing. |
 | Unblock | `accepted` | | |
-| Reset password | New temporary password | Deleted | As when a connection is lost: 60 seconds, then the game pauses |
+| Reset password | New temporary password, for 3 days (DES-005) | Deleted | As when a connection is lost: 60 seconds, then the game pauses |
 
 The account is saved first, then the table changes. If the table step fails, the player is already out, and the 60-second wait does the same job.
 
@@ -238,7 +239,7 @@ A signed-in admin sees an **Admin area** link on Home. The colors, type and butt
 
 <img src="screens/admin-users-phone.png" alt="Users on a phone" width="300">
 
-After **Reset password** and a confirmation, the temporary password is shown once.
+After **Reset password** and a confirmation, the temporary password is shown once, with the words "It works for 3 days."
 
 ![Temporary password](screens/admin-reset.png)
 
@@ -312,7 +313,7 @@ The database password is needed to run the `admin` command, so it works only for
 | REQ-013-AC8, AC9 | `wild-cancel` copied into the game's settings at the start |
 | REQ-013-AC10 | `public-history` on the history, player and ranking routes |
 | REQ-013-AC11 | The view for anyone but an accepted player has `playerCount` and an empty `players` list, and `ended.by` is 0 |
-| REQ-014-AC1 to AC5 | [Sample users](#sample-users) |
+| REQ-014-AC1 to AC6 | [Sample users](#sample-users) |
 
 ## Open questions
 
