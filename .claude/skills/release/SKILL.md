@@ -29,7 +29,7 @@ Do this on `main`, before the candidate, once the work meant for the release has
 
 1. Have each owner check its stage and update its records. Reports name the code they cover: "at commit `hash`" on their `Checked` or `Scanned` line.
 2. Merge the updates through pull requests. Finish code and tests first: a later change to code, scripts, workflows or scan settings makes the reports old, and a change to code makes the test results old.
-3. Run `scripts/release-check.sh`. It fails on missing approvals, missing or old results, open risks and old reports. A release holds every approved requirement; to postpone one, the user sets it back to `Draft`. It cannot judge content, so read the other stages against the table.
+3. Run `scripts/release-check.sh`. It fails on missing approvals, missing or old results, open risks and old reports. A release holds every requirement. If the user wants to postpone one, the check has to learn to skip it first, and to say that it did. It cannot judge content, so read the other stages against the table.
 4. Go on only when every row is met. Otherwise tell the user what is missing.
 
 ## 2. Build the candidate
