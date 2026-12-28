@@ -28,8 +28,8 @@ type adminStore interface {
 	Admins(ctx context.Context) ([]string, error)
 }
 
-// runAdmin is the only way to make an admin (REQ-012-AC1; DES-006, Making an
-// admin). It works on the database, so it needs DATABASE_URL.
+// runAdmin makes and removes admins (REQ-012-AC1; DES-006, Making an admin).
+// The only other way to make one is setupAdmin. It works on the database, so it needs DATABASE_URL.
 func runAdmin(ctx context.Context, args []string) error {
 	if !validAdminArgs(args) {
 		return errors.New(adminUsage)

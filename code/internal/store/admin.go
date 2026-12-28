@@ -12,7 +12,8 @@ import (
 	"github.com/jigneshvasoya/uno-game/code/internal/feature"
 )
 
-// ServerComputer is the actor of changes made with the admin command.
+// ServerComputer is the actor of changes made with the admin command or
+// from the settings file.
 const ServerComputer = "Server computer"
 
 // What admins did, as the action field of the activity (REQ-012-AC12).
@@ -207,7 +208,7 @@ func (s *Store) SetAdmin(ctx context.Context, name, hash string) error {
 	return s.changeUser(ctx, p.ID, ServerComputer, ActionSetAdmin, func(Player) error { return nil },
 		func(tx pgx.Tx) error {
 			if _, err := tx.Exec(ctx, `UPDATE players SET is_admin = true, state = 'accepted',
-				password_hash = $2, secret_kind = 'password', secret_ends_at = NULL WHERE id = $1`, p.ID, hash); err != nil {
+				password_hash = $2, secret_kind = 'password', secret_ends_at = NULL, is_sample = false WHERE id = $1`, p.ID, hash); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, endSessions, p.ID)

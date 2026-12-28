@@ -6,6 +6,9 @@
 //	DATABASE_URL     PostgreSQL connection string (required)
 //	TRUSTED_PROXIES  comma-separated proxy addresses or CIDRs whose
 //	                 forwarding headers are trusted (default none)
+//	ADMIN_NAME       the admin to set up at start (default Admin)
+//	ADMIN_PASSWORD   that admin's password; without it, none is set up
+//	SAMPLE_USERS     "true" adds sample users; otherwise they are deleted
 //	GIN_MODE         "release" in production
 //
 // With -healthcheck, the program does not serve: it requests /healthz from
@@ -96,6 +99,9 @@ func run(port string) error {
 	}
 	defer db.Close()
 
+	if err := setup(ctx, db, os.Getenv); err != nil {
+		return err
+	}
 	go endPins(ctx, db)
 
 	tb, err := table.New(ctx, db, table.RealClock{}, game.CryptoRand, game.DefaultSettings())

@@ -62,6 +62,14 @@ wait_healthy() {
   return 1
 }
 
+# Shows what the server did at this start about the admin and the sample users.
+show_setup() {
+  local id
+  id="$(docker compose ps -q app)"
+  docker compose logs --no-log-prefix --since "$(docker inspect -f '{{.State.StartedAt}}' "$id")" app 2>&1 |
+    sed -n 's/^.* setup: //p'
+}
+
 # Makes the self-signed certificate for localhost, or a new one in the last 30
 # days of its year. It is not a certificate authority, so trusting it cannot
 # make a browser trust anything else.
@@ -107,6 +115,7 @@ restart_app() {
   docker compose up -d --wait db
   docker compose up -d --no-deps --force-recreate app
   wait_healthy
+  show_setup
   record_build
   start_proxy
 }
@@ -155,6 +164,7 @@ case "${1:-status}" in
       record_build
     fi
     wait_healthy
+    show_setup
     start_proxy ;;
   rebuild)
     ensure_cert
