@@ -28,8 +28,8 @@ Do this on `main`, before the candidate, once the work meant for the release has
 | Guides | the owner of each directory | READMEs and `CLAUDE.md` match how the game is built, run and played |
 
 1. Have each owner check its stage and update its records. Reports name the code they cover: "at commit `hash`" on their `Checked` or `Scanned` line.
-2. Merge the updates through pull requests. If code, scripts or workflows change after that, the reports and the results for what changed are done again.
-3. Run `scripts/release-check.sh`. It fails on missing approvals, missing results, open risks and old reports. It cannot judge content, so read the other stages against the table.
+2. Merge the updates through pull requests. Finish code and tests first: a later change to code, scripts, workflows or scan settings makes the reports old, and a change to code makes the test results old.
+3. Run `scripts/release-check.sh`. It fails on missing approvals, missing or old results, open risks and old reports. A release holds every approved requirement; to postpone one, the user sets it back to `Draft`. It cannot judge content, so read the other stages against the table.
 4. Go on only when every row is met. Otherwise tell the user what is missing.
 
 ## 2. Build the candidate
@@ -46,12 +46,12 @@ Run all of these on the candidate's commit and images, without rebuilding:
 
 | Check | How |
 |---|---|
-| Records | `scripts/release-check.sh` |
+| Records | `scripts/release-check.sh`, before the tests |
 | Tests | the **Full** level of `test-agent`, including the store tests (`TEST_DATABASE_URL`) and `go test -race ./...` |
 | Upgrade | start the candidate on a copy of the previous release's database. Before the first release, use the database of an earlier build. |
 | Security scans | `scripts/security.sh full`, and a passing Security workflow on the commit |
 
-A check that was skipped or could not run is not a pass. If anything fails, do not release: tell the user what failed, have the owning agent fix it through a pull request, and start again with a new candidate.
+Report the results without editing files: an edit would not be part of the candidate. A check that was skipped or could not run is not a pass. If anything fails, do not release: tell the user what failed, have the owning agent fix it through a pull request, and start again with a new candidate.
 
 ## 4. Write the description
 
