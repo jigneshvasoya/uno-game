@@ -1,6 +1,6 @@
 # Static analysis report
 
-- **Scanned:** 2026-12-28, at commit [`ae3866e`](https://github.com/jigneshvasoya/uno-game/commit/ae3866e), with the full git history
+- **Scanned:** 2026-12-28, at commit [`77ecb47`](https://github.com/jigneshvasoya/uno-game/commit/77ecb47), with the full git history
 - **Kept by:** `static-analysis-agent`, with `scripts/security.sh secrets`, `code` and `deps`
 
 ## Result
@@ -22,6 +22,8 @@ Checked by reading, for what the tools cannot see:
 - Every route under `/api/game` uses `requirePlayer`. Every route under `/api/admin` uses `requireAdmin`, and all but opening and closing the area also need the admin's password from the last 30 minutes. The [API list](../../design/api.md) shows each one.
 - Log lines name players by number and hold no password, session or card.
 - Wrong passwords are counted before they are checked, so parallel tries cannot pass the limit. Sign-ups have no limit yet (SEC-005, SEC-022).
+- The Tests workflow can only read the repository. It uses no repository secret, its actions are pinned by commit, and the passwords of its throwaway stack are random and not printed.
+- The Tests workflow downloads `gotestsum` 1.13.0 to save the results. It is pinned by version, checked by the Go checksum database, and not part of the game.
 
 ## Go modules updated (SEC-013)
 

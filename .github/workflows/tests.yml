@@ -1,0 +1,86 @@
+# Every test suite, against a stack built from this commit, using the same
+# scripts as local runs. The report is kept with the run as "test-reports", and
+# the release skill attaches the candidate's report to the release.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces the run of a pull request. Runs on main all finish,
+# because a release needs the report of its exact commit.
+concurrency:
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_REPORTS: ${{ github.workspace }}/var/test-reports
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the version number comes from the tags
+          persist-credentials: false
+      - name: Read the Go and Node versions from the Dockerfile
+        id: versions
+        run: |
+          for tool in golang node; do
+            version="$(sed -n "s/^FROM $tool:\([0-9.]*\).*/\1/p" code/docker/Dockerfile)"
+            [[ -n $version ]] || { echo "no $tool version in the Dockerfile" >&2; exit 1; }
+            echo "$tool=$version" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.versions.outputs.golang }}
+          cache-dependency-path: code/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+      # Its passwords are random, end with this run and are never printed.
+      - name: Start a throwaway stack
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "ADMIN_NAME=Admin"
+            echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
+            echo "SAMPLE_USERS=true"
+          } > code/docker/.env
+          scripts/stack.sh rebuild
+      - name: Run every suite
+        run: |
+          set -a; . code/docker/.env; set +a
+          compose() { docker compose -f code/docker/compose.yaml "$@"; }
+          compose exec -T db createdb -U uno uno_test
+          db="$(docker inspect -f '{{index .NetworkSettings.Networks "uno-game_default" "IPAddress"}}' "$(compose ps -q db)")"
+          export TEST_DATABASE_URL="postgres://uno:$POSTGRES_PASSWORD@$db:5432/uno_test?sslmode=disable"
+          export BASE_URL=http://localhost:8080 UAT_ADMIN_NAME="$ADMIN_NAME" UAT_ADMIN_PASSWORD="$ADMIN_PASSWORD"
+          scripts/test.sh full
+        env:
+          GOFLAGS: -race
+      - name: Show the server's log
+        if: failure()
+        run: docker compose -f code/docker/compose.yaml logs --tail 200 app
+      - name: Make the report
+        if: always()
+        run: |
+          status=0
+          scripts/test-report.py "$TEST_REPORTS" "UNO $(scripts/version.sh base) test report" || status=$?
+          cat "$TEST_REPORTS/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: var/test-reports/
+          if-no-files-found: error
+          retention-days: 90
