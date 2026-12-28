@@ -16,7 +16,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from xml.etree import ElementTree
+from xml.etree import ElementTree  # nosemgrep: use-defused-xml -- reads only our own test results
 
 SUITES = {
     "unit": "Unit: the server",
@@ -80,7 +80,7 @@ def readable(group, name):
 def read_suite(path):
     """Returns (group, name, outcome, seconds, details) for each test in a JUnit file."""
     tests = []
-    for case in ElementTree.parse(path).getroot().iter("testcase"):
+    for case in ElementTree.parse(path).getroot().iter("testcase"):  # nosemgrep: use-defused-xml-parse -- as above
         outcome, details = "passed", ""
         for tag, word in (("skipped", "skipped"), ("failure", "failed"), ("error", "failed")):
             found = case.find(tag)

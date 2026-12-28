@@ -35,7 +35,7 @@ Do this on `main`, before the candidate, once the work meant for the release has
 | Unit tests | `development-agent` | Every criterion names its tests. Unit tests pass with `-race`, with no store test skipped. |
 | Build | `build-agent` | The stack builds from a clean checkout and is healthy |
 | Testing | `test-agent` | A **Full** run passes, and every criterion has a result in `design/traceability.md` |
-| Static analysis | `static-analysis-agent` | The scans pass and the report is for this code |
+| Static analysis and OWASP | `static-analysis-agent` | The scans pass, with no Critical or High OWASP finding, and both reports are for this code |
 | Images | `image-scan-agent` | The scan passes and the report is for these images |
 | Threat model | `threat-model-agent` | Covers every route, sign-in method and stored field in this code |
 | Risk register | the agent named as source | No open High or Critical finding and none overdue, unless the user accepted it. Fixed ones say so. |
@@ -71,7 +71,7 @@ Run all of these on the candidate's commit and images, without rebuilding:
 | Tests | the **Full** level of `test-agent`, including the store tests (`TEST_DATABASE_URL`) and `go test -race ./...` |
 | Test report | a passing Tests workflow, started by the push to `main`, on the commit. Its `test-reports` file goes on the release. |
 | Upgrade | start the candidate on a copy of the previous release's database. Before the first release, use the database of an earlier build. |
-| Security scans | `scripts/security.sh full`, and a passing Security workflow on the commit |
+| Security scans | `OWASP_THROWAWAY=yes scripts/security.sh full`, and a passing Security workflow on the commit. Its `security-owasp` file goes on the release. |
 
 Report the results without editing files: an edit would not be part of the candidate. A check that was skipped or could not run is not a pass. If anything fails, do not release: tell the user what failed, have the owning agent fix it through a pull request, and start again with a new candidate.
 
@@ -110,14 +110,16 @@ Write for someone who plays games and does not write software.
 
    Go on only when the checksum is the printed digest, and the summary names the tested commit and says that every test passed.
 
-4. Create the release on the tested commit, with the report attached, then delete the temporary files. `gh` publishes it only after the file is uploaded.
+   Then do the same for the OWASP report: the `security-owasp` artifact of `security.yml`, saved as `uno-X.Y.Z-owasp-report.zip`. Its `summary.md` must name the tested commit and start with "No Critical, High or new OWASP finding".
+
+4. Create the release on the tested commit, with both reports attached, then delete the temporary files. `gh` publishes it only after the files are uploaded.
 
    ```sh
-   gh release create vX.Y.Z TEMP_DIR/uno-X.Y.Z-test-report.zip --repo jigneshvasoya/uno-game \
+   gh release create vX.Y.Z TEMP_DIR/uno-X.Y.Z-test-report.zip TEMP_DIR/uno-X.Y.Z-owasp-report.zip --repo jigneshvasoya/uno-game \
      --target TESTED_COMMIT --title "UNO X.Y.Z" --notes-file NOTES_FILE
    ```
 
-5. Read the release back. Check that `vX.Y.Z` and the candidate's tag point at the same commit, and that the report is attached.
+5. Read the release back. Check that `vX.Y.Z` and the candidate's tag point at the same commit, and that both reports are attached.
 6. Run `git fetch --tags` in that clone and in the one that built the candidate. Builds then count towards the next patch version.
 
 ## 6. Back up the game's database
@@ -186,4 +188,4 @@ If the backup fails, delete only the unfinished `.part` file. The release stands
 
 If a step fails, stop and report it. When the build fails, the old version keeps running. Never reset the clone, delete the database volume or restore a backup without asking the user. The release stands, but it is not finished until the owner's game runs it or the user decides otherwise.
 
-**Report:** the release link, the candidate and commit it came from, the attached test report, the result of each check, the backup made and the ones deleted, the version the owner's game ran before and runs now, and any known limits.
+**Report:** the release link, the candidate and commit it came from, the attached reports, the result of each check, the backup made and the ones deleted, the version the owner's game ran before and runs now, and any known limits.

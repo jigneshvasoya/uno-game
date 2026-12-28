@@ -11,7 +11,7 @@ table=design/traceability.md
 register=security/risk-register.md
 # A change to any of these makes a report old: what ships, and what the scans skip.
 covered=(code scripts .github .gitleaks.toml .semgrepignore security/known-vulnerabilities.txt
-  security/static-analysis/golangci.yaml)
+  security/static-analysis/golangci.yaml security/owasp/known-findings.txt)
 
 if ! dirty="$(git status --porcelain)" || [[ -n $dirty ]]; then
   echo "commit or undo the changes first: only committed records are part of a release" >&2; exit 2
@@ -118,7 +118,7 @@ check "every criterion has code, tests and a passing result" unproven
 check "the results are from this code" old_results
 check "no High, Critical or overdue finding is left" risks
 for report in security/threat-model/TM-*.md security/static-analysis/report.md \
-  security/image-scans/report.md security/soc2/controls.md; do
+  security/image-scans/report.md security/owasp/report.md security/soc2/controls.md; do
   check "$report is current" old_report "$report"
 done
 exit "$failed"

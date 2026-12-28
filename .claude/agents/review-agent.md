@@ -21,6 +21,7 @@ Fetch `main` and read `git diff origin/main...HEAD` in full, and the files aroun
 | `code/web/` | also `npx tsc --noEmit` and `npm test` in `code/web/` |
 | `code/docker/`, `code/go.mod` or a package lock | also `scripts/security.sh image` on a fresh build |
 | `scripts/`, `.githooks/`, `.github/` | `scripts/security.sh lint` |
+| `code/`, `design/api.md`, `scripts/owasp.py` or `security/owasp/` | the `owasp` job of the Security workflow, or `scripts/security.sh owasp` on a throwaway stack |
 
 A passing workflow run or `test-agent` report counts when it is for the same commit; link to it. A check that was skipped or could not run is **not run**, never a pass. Look for skipped store tests in the output.
 
