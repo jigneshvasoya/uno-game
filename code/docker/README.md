@@ -47,7 +47,7 @@ Use one address to play. `http://localhost:8080` also answers, for checks and te
 
 The `backup` service saves the database in `var/backups/` once a day, and at the first start. It checks that the copy can be read, and keeps the newest three, together with the copies made at each release. Only your account can read them. Other files in the folder are left alone.
 
-When the database holds fewer finished games than the last copy, something was lost, and the service makes no copy and deletes none. If the games were removed on purpose, move the old copies to another folder.
+When the database holds fewer finished games than the last copy, something was lost, and the service makes no copy and deletes none. Copy the folder elsewhere before playing on: once as many new games are finished, the daily copies start again. If the games were removed on purpose, move the old copies to another folder.
 
 A copy made at a release goes after three daily ones. To be able to go back to an older version later than that, copy it elsewhere.
 

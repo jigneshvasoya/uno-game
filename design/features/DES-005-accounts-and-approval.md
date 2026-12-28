@@ -271,6 +271,7 @@ All of these count in the server's memory and start again at a restart, except t
 | Taking a stream message | 15 seconds | The stream is closed, and the browser opens it again |
 | An idle connection | 2 minutes | Closed |
 
+- A few sign-ups made in the same instant can still pass the 200.
 - A sign-up that fails does not count. `SIGN_UPS_PER_HOUR` changes the first limit: the tests sign up many players from one address, so their throwaway stacks raise it.
 - The lists of wrong passwords forget an entry once its 15 minutes are over, and never keep a name that was only refused.
 
