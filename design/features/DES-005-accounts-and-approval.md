@@ -1,6 +1,6 @@
 # DES-005: Accounts, passwords and sign-up approval
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the end of PINs and the admin lock approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the end of PINs and the admin lock approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); `is_sample` is a draft
 - **Requirements:** REQ-004, REQ-011
 - **Decisions:** [ADR-009](../decisions/ADR-009-name-and-password.md), [ADR-011](../decisions/ADR-011-admin-sign-in-lock.md)
 
@@ -68,6 +68,7 @@ erDiagram
     timestamptz secret_ends_at "end of a PIN, else null (004)"
     text state "new: waiting, accepted or blocked"
     boolean is_admin "new, default false"
+    boolean is_sample "default false (005, DES-006)"
   }
   SESSION {
     text token_hash

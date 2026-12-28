@@ -1,8 +1,8 @@
 # REQ-012: Admin area and user management
 
-- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md); REQ-012-AC13 to AC16 are drafts
 - **Priority:** Must
-- **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md); [passwords](../inbox/2026-12-28-passwords.md); the owner's PIN reset from REQ-004-AC6; clearing the table from [SEC-003](../../security/risk-register.md)
+- **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md); [passwords](../inbox/2026-12-28-passwords.md); the owner's PIN reset from REQ-004-AC6; clearing the table from [SEC-003](../../security/risk-register.md); [the admin from .env](../inbox/2026-12-28-admin-from-env-and-sample-users.md)
 - **Depends on:** REQ-004, REQ-007
 
 ## User story
@@ -25,6 +25,10 @@ As the administrator, I want pages where I can manage the site's users and the c
 ### Becoming an admin and signing in
 
 - **REQ-012-AC1:** Given a player who has signed up, when someone with access to the server computer names them as an admin and sets a new password for them there, then that player is an admin and is accepted if they were waiting. The same way can change the password or remove the role. There is no way to do this from the website.
+- **REQ-012-AC13:** Given the settings file on the server computer has an admin password, when the server starts, then the admin named in that file exists, is accepted, and can sign in with that password. The account is created if nobody has that name. If a player has it, that player becomes the admin and keeps their history. Without a name in the file, the name is "Admin".
+- **REQ-012-AC14:** Given the admin password in the file is not the admin's current password, when the server starts, then the one in the file replaces it and that admin's sign-ins end. If it is the same, nothing changes and they stay signed in.
+- **REQ-012-AC15:** Given the password in the file is shorter than 12 characters, too common or contains the admin's name, or the name is not allowed, when the server starts, then the game still runs, no account is created or changed, and the server computer shows what is wrong without showing the password.
+- **REQ-012-AC16:** Given the file has no admin password, when the server starts, then no account is created or changed, and AC1 still works.
 - **REQ-012-AC2:** Given a visitor, or a signed-in player who is not an admin, when they open an admin page or send an admin request, then it is refused, no admin data is shown, and nothing changes.
 - **REQ-012-AC3:** Given a signed-in admin, when they open the admin area, then they are asked to enter their password again. It is the one they sign in with, and an admin's has at least 12 characters.
 - **REQ-012-AC4:** Given repeated wrong passwords there, when another attempt is made, then it is refused for a while, even with the right password.
@@ -54,7 +58,7 @@ As the administrator, I want pages where I can manage the site's users and the c
 
 ## Decisions
 
-- The first admin, and any later one, is made on the server computer, so that nobody can become an admin over the internet.
+- The first admin, and any later one, is made on the server computer, so that nobody can become an admin over the internet. The first normally comes from the settings file; others are named with the command (AC1).
 - An admin has one password, for playing and for the admin area. It is longer than a player's and asked for again at the admin area, so that a browser left signed in does not open it.
 - An admin is also an ordinary player and can play, with no extra powers at the table except AC11.
 
