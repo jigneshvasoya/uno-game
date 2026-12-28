@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Priority:** Must
-- **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md); the owner's PIN reset from REQ-004-AC6; clearing the table from [SEC-003](../../security/risk-register.md)
+- **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md); [passwords](../inbox/2026-12-28-passwords.md); the owner's PIN reset from REQ-004-AC6; clearing the table from [SEC-003](../../security/risk-register.md)
 - **Depends on:** REQ-004, REQ-007
 
 ## User story
@@ -11,31 +11,31 @@ As the administrator, I want pages where I can manage the site's users and the c
 
 ## Scope
 
-**In:** who is an admin, signing in to the admin area, the list of users, accepting, declining, blocking and unblocking, resetting a PIN, ending the current game, and a record of what admins did.
+**In:** who is an admin, signing in to the admin area, the list of users, accepting, declining, blocking and unblocking, resetting a password, ending the current game, and a record of what admins did.
 
 **Out:**
 
 - Turning features on and off, which is REQ-013.
 - Making someone an admin from the admin area. It is done on the server computer only (AC1).
 - Renaming or deleting a player who has been accepted, and changing scores or history.
-- Seeing any player's cards or PIN. Admins get no such view.
+- Seeing any player's cards or chosen password. Admins get no such view.
 
 ## Acceptance criteria
 
 ### Becoming an admin and signing in
 
-- **REQ-012-AC1:** Given a player who has signed up, when someone with access to the server computer names them as an admin and sets an admin password there, then that player is an admin and is accepted if they were waiting. The same way can change the password or remove the role. There is no way to do this from the website.
+- **REQ-012-AC1:** Given a player who has signed up, when someone with access to the server computer names them as an admin and sets a new password for them there, then that player is an admin and is accepted if they were waiting. The same way can change the password or remove the role. There is no way to do this from the website.
 - **REQ-012-AC2:** Given a visitor, or a signed-in player who is not an admin, when they open an admin page or send an admin request, then it is refused, no admin data is shown, and nothing changes.
-- **REQ-012-AC3:** Given a signed-in admin, when they open the admin area, then they are asked for their admin password, which is separate from their PIN and has at least 12 characters.
-- **REQ-012-AC4:** Given repeated wrong admin passwords, when another attempt is made, then it is refused for a while, even with the right password.
-- **REQ-012-AC5:** Given an admin has not used the admin area for 30 minutes, when they next use it, then they are asked for the admin password again. Their place in a game is not affected.
+- **REQ-012-AC3:** Given a signed-in admin, when they open the admin area, then they are asked to enter their password again. It is the one they sign in with, and an admin's has at least 12 characters.
+- **REQ-012-AC4:** Given repeated wrong passwords there, when another attempt is made, then it is refused for a while, even with the right password.
+- **REQ-012-AC5:** Given an admin has not used the admin area for 30 minutes, when they next use it, then they are asked for their password again. Their place in a game is not affected.
 
 ### Users
 
 - **REQ-012-AC6:** Given an admin in the admin area, when they open the users page, then they see every user with name, sign-up date and state (waiting, accepted or blocked), waiting users first, can search by name, and can accept or decline each waiting user (REQ-011).
-- **REQ-012-AC7:** Given an accepted player who is not an admin, when an admin blocks them, then all their sign-ins end at once and they cannot sign in until an admin unblocks them. With the right PIN they are told that they are blocked. Their finished games stay in the history and ranking.
+- **REQ-012-AC7:** Given an accepted player who is not an admin, when an admin blocks them, then all their sign-ins end at once and they cannot sign in until an admin unblocks them. With the right password they are told that they are blocked. Their finished games stay in the history and ranking.
 - **REQ-012-AC8:** Given a player is waiting for a game to start, when an admin blocks them, then they are removed from the table. Given they are in a started game, then the game pauses as if they had left (REQ-002-AC6), and the player who started it or an admin can end it.
-- **REQ-012-AC9:** Given a player forgot their PIN, when an admin resets it, then the admin is shown a new random PIN once, the old PIN stops working, and all that player's sign-ins end. The player keeps their history.
+- **REQ-012-AC9:** Given a player who is not an admin forgot their password, when an admin resets it, then the admin is shown a random temporary password once, the old password or PIN stops working, and all that player's sign-ins end. The player keeps their history (REQ-004-AC6). An admin's own forgotten password is reset on the server computer (AC1).
 - **REQ-012-AC10:** Given an admin, when anyone tries to block them from the admin area, then it is refused, so that the site cannot lose its last admin by mistake.
 
 ### The current game
@@ -44,11 +44,11 @@ As the administrator, I want pages where I can manage the site's users and the c
 
 ### Record
 
-- **REQ-012-AC12:** Given an admin accepts, declines, blocks, unblocks, resets a PIN, ends a game or changes a feature, when an admin opens the activity page, then it lists who did it, what, to whom and when, newest first, and never shows a PIN or password. Nobody can edit it from the site.
+- **REQ-012-AC12:** Given an admin accepts, declines, blocks, unblocks, resets a password, ends a game or changes a feature, when an admin opens the activity page, then it lists who did it, what, to whom and when, newest first, and never shows a password. Nobody can edit it from the site.
 
 ## Non-functional needs
 
-- Security: the site will be on the internet later, so every admin request is checked on the server. The admin password is stored only as a secure hash.
+- Security: the site will be on the internet later, so every admin request is checked on the server. Passwords are stored as REQ-004 says.
 - Accessibility: every admin action works with a keyboard and has a text label.
 - Works on a phone and on a computer.
 
@@ -57,7 +57,7 @@ As the administrator, I want pages where I can manage the site's users and the c
 These become decisions when the owner approves this requirement.
 
 - The first admin, and any later one, is made on the server computer, so that nobody can become an admin over the internet.
-- Admins need a separate password, because a 6-digit PIN is light protection (ADR-004) and an admin can lock everyone else out.
+- An admin has one password, for playing and for the admin area. It is longer than a player's and asked for again at the admin area, so that a browser left signed in does not open it.
 - An admin is also an ordinary player and can play, with no extra powers at the table except AC11.
 
 ## Open questions

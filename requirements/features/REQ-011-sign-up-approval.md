@@ -21,12 +21,12 @@ As the administrator, I want anyone to be able to sign up but nobody to play unt
 
 ## Acceptance criteria
 
-- **REQ-011-AC1:** Given a name nobody uses, when a person signs up with it and a PIN, then the sign-up is saved as waiting and they are told that an admin must accept them before they can play.
+- **REQ-011-AC1:** Given a name nobody uses, when a person signs up with it and a password, then the sign-up is saved as waiting and they are told that an admin must accept them before they can play.
 - **REQ-011-AC2:** Given a player who is waiting, when they try to join the game or take any other game action, then it is refused with that reason and the game does not change.
-- **REQ-011-AC3:** Given a player who is waiting, when they sign in again with the right name and PIN on any device, then they see that they are still waiting.
+- **REQ-011-AC3:** Given a player who is waiting, when they sign in again with the right name and password on any device, then they see that they are still waiting.
 - **REQ-011-AC4:** Given a player who is waiting has the site open, when an admin accepts them, then they can join a game without signing in again or refreshing.
 - **REQ-011-AC5:** Given a player who is waiting, when an admin declines them, then the sign-up is deleted, its sign-ins end, and the name is free again.
-- **REQ-011-AC6:** Given players who signed up before this requirement is released, when it is released, then they are all accepted already, with the same PIN and history.
+- **REQ-011-AC6:** Given players who signed up before this requirement is released, when it is released, then they are all accepted already, with the same name and history. They move from a PIN to a password as in REQ-004-AC9 and AC10.
 - **REQ-011-AC7:** Given a player who is waiting, when anyone opens the ranking, the history or the list of players at the table, then the waiting player's name does not appear.
 
 ## Non-functional needs
