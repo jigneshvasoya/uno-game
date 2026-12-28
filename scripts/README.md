@@ -11,7 +11,8 @@ The commands that build, run, test, scan and release the game. They work from an
 | [`stack.sh [up\|rebuild\|candidate\|status\|logs\|down]`](stack.sh) | Manage the Docker Compose stack in `code/docker/` that `build-agent` keeps running. `up` and `rebuild` wait for `/healthz` and record the built version and commit in `var/stack/`. `candidate` does a `rebuild` as the next release candidate and tags it, without pushing; see the [`release` skill](../.claude/skills/release/SKILL.md). They also make the HTTPS certificate in `var/certs/`, and renew it in its last 30 days. Needs `openssl`. |
 | [`version.sh [base\|next\|rc]`](version.sh) | Work out the version number of a build. `build.sh` and `stack.sh` call it, so each build gets a new one, such as `1.0.1-dev.7`. The release being worked towards is in [`VERSION`](../VERSION). |
 | [`release-check.sh`](release-check.sh) | Check that approvals, test results, the risk register and the security reports are ready for a release. Reads documents only. |
-| [`test.sh [suite]`](test.sh) | Run `unit`, `smoke`, `uat`, `regression` or `full` (default). Set `TEST_DATABASE_URL` to a disposable PostgreSQL database to include the store tests. |
+| [`test.sh [suite]`](test.sh) | Run `unit`, `smoke`, `uat`, `regression` or `full` (default). Set `TEST_DATABASE_URL` to a disposable PostgreSQL database to include the store tests, and `TEST_REPORTS` to a directory to save the results. |
+| [`test-report.py DIR`](test-report.py) | Make one readable report, `index.html`, from the results that `test.sh` saved. Fails when a test failed or was skipped, or a suite has no results. Needs Python 3. |
 | [`security.sh [suite]`](security.sh) | Run the open-source security scanners in Docker: `secrets`, `staged`, `code`, `deps`, `image`, `lint` or `full` (default). See [`security/`](../security/README.md). |
 
 ## Common tasks

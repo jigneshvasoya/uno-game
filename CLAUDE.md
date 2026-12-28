@@ -60,7 +60,7 @@ Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one need
 
 ## Releases
 
-`release-agent` runs releases with `.claude/skills/release/SKILL.md`. Every stage and record must be up to date before the candidate is built. A release is cut only from a release candidate that passed every test and security scan, and only when the user asks for it. Tags are pushed and releases published from `jignesh-pc`, because cloud sessions cannot do either.
+`release-agent` runs releases with `.claude/skills/release/SKILL.md`. Every stage and record must be up to date before the candidate is built. A release is cut only from a release candidate that passed every test and security scan, and only when the user asks for it. Tags are pushed and releases published from `jignesh-pc`, because cloud sessions cannot do either. Each release has the test report of its commit attached, from the Tests workflow.
 
 ## Commands
 
@@ -69,7 +69,7 @@ Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one need
 - `scripts/stack.sh [up|rebuild|candidate|status|logs|down]`: the Docker Compose stack (HTTPS proxy, server and PostgreSQL). `build-agent` keeps it running and rebuilds it after final code changes; `test-agent` tests every build.
 - `scripts/version.sh [base|next|rc]`: the version number, which goes up on each build. `VERSION` holds the release being worked towards.
 - `scripts/release-check.sh`: check that approvals, test results, the risk register and the reports are ready for a release
-- `scripts/test.sh [unit|smoke|uat|regression|full]`: run tests (default `full`)
+- `scripts/test.sh [unit|smoke|uat|regression|full]`: run tests (default `full`). With `TEST_REPORTS=DIR` it also saves the results, and `scripts/test-report.py DIR` makes a readable report of them.
 - `scripts/security.sh [secrets|staged|code|deps|image|lint|full]`: run the security scans in Docker (default `full`)
 
 The root `.gitignore` ignores directories named `build/`, `dist/`, `lib/` and `var/`. Do not use those names for files that must be committed.

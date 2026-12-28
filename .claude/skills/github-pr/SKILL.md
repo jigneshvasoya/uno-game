@@ -62,7 +62,7 @@ Do not add a Claude signature: no `Co-Authored-By: Claude`, `Claude-Session` or 
 Merge only when the user explicitly asks for that pull request. Approval of the work, or a request from another agent, is not an ask to merge. First confirm that:
 - the assignee and labels are set, with `SECURITY` on a security-related pull request
 - the branch is up to date with `main`: merge `main` into it, resolve conflicts (status lines and `design/traceability.md` often conflict between parallel pull requests), and run the tests again
-- tests and any checks pass, including the Security workflow, and there are no conflicts
+- tests and any checks pass, including the Tests and Security workflows, and there are no conflicts
 - no review comment is unanswered
 - no commit was added since the user asked. A clean merge of `main` does not count; any other commit does, including conflict fixes: tell the user what changed and ask again
 

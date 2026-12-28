@@ -69,6 +69,7 @@ Run all of these on the candidate's commit and images, without rebuilding:
 |---|---|
 | Records | `scripts/release-check.sh`, before the tests |
 | Tests | the **Full** level of `test-agent`, including the store tests (`TEST_DATABASE_URL`) and `go test -race ./...` |
+| Test report | a passing Tests workflow, started by the push to `main`, on the commit. Its `test-reports` file goes on the release. |
 | Upgrade | start the candidate on a copy of the previous release's database. Before the first release, use the database of an earlier build. |
 | Security scans | `scripts/security.sh full`, and a passing Security workflow on the commit |
 
@@ -96,15 +97,23 @@ Write for someone who plays games and does not write software.
    ```
 
 2. Copy the description to a temporary file outside the clone. Compare its `sha256sum` with that of `var/release/notes.md` where you wrote it, and go on only when they are the same.
-3. Create the release on the tested commit, then delete the temporary file:
+3. Download the test report of the tested commit into a temporary directory outside the clone. In the cloud session, download the same file, read its `summary.md`, and go on only when it names the tested commit, every test passed, and both files have the same `sha256sum`.
 
    ```sh
-   gh api repos/jigneshvasoya/uno-game/releases -f tag_name=vX.Y.Z -f target_commitish=TESTED_COMMIT \
-     -f name="UNO X.Y.Z" -F body=@NOTES_FILE --jq .html_url
+   run="$(gh api "repos/jigneshvasoya/uno-game/actions/workflows/tests.yml/runs?head_sha=TESTED_COMMIT&event=push&status=success" --jq '.workflow_runs[0].id')"
+   file="$(gh api "repos/jigneshvasoya/uno-game/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "test-reports") | .id')"
+   gh api "repos/jigneshvasoya/uno-game/actions/artifacts/$file/zip" > TEMP_DIR/uno-X.Y.Z-test-report.zip
    ```
 
-4. Read the release back, and check that `vX.Y.Z` and the candidate's tag point at the same commit.
-5. Run `git fetch --tags` in that clone and in the one that built the candidate. Builds then count towards the next patch version.
+4. Create the release on the tested commit, with the report attached, then delete the temporary files. `gh` publishes it only after the file is uploaded.
+
+   ```sh
+   gh release create vX.Y.Z TEMP_DIR/uno-X.Y.Z-test-report.zip --repo jigneshvasoya/uno-game \
+     --target TESTED_COMMIT --title "UNO X.Y.Z" --notes-file NOTES_FILE
+   ```
+
+5. Read the release back. Check that `vX.Y.Z` and the candidate's tag point at the same commit, and that the report is attached.
+6. Run `git fetch --tags` in that clone and in the one that built the candidate. Builds then count towards the next patch version.
 
 ## 6. Back up the game's database
 
@@ -133,4 +142,4 @@ Write for someone who plays games and does not write software.
 
 If the backup fails, delete only the unfinished `.part` file. The release stands: report the error to the user.
 
-**Report:** the release link, the candidate and commit it came from, the result of each check, the backup made and the ones deleted, and any known limits.
+**Report:** the release link, the candidate and commit it came from, the attached test report, the result of each check, the backup made and the ones deleted, and any known limits.

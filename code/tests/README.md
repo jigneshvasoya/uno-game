@@ -30,6 +30,15 @@ Some tests are skipped unless these variables are set:
 
 The smoke suite starts its own server. When `BASE_URL` is set it checks that deployed server instead, with two more tests.
 
+## Reports
+
+```sh
+TEST_REPORTS=var/test-reports scripts/test.sh
+scripts/test-report.py var/test-reports    # makes index.html
+```
+
+The [Tests workflow](../../.github/workflows/tests.yml) does this for every pull request and every commit on `main`, on a throwaway stack with nothing skipped. Open a run and download `test-reports` at the bottom of its page. Each release has the report of its own commit attached.
+
 ## Related documents
 
 - [Traceability](../../design/traceability.md), from each acceptance criterion to its tests and latest result

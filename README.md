@@ -2,6 +2,7 @@
 
 **A multiplayer UNO game for the browser. One person hosts it, and 2 to 10 players share a live table.**
 
+[![Tests](https://github.com/jigneshvasoya/uno-game/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/jigneshvasoya/uno-game/actions/workflows/tests.yml)
 [![Security](https://github.com/jigneshvasoya/uno-game/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/jigneshvasoya/uno-game/actions/workflows/security.yml)
 ![Go](https://img.shields.io/badge/server-Go-00ADD8?logo=go&logoColor=white)
 ![React](https://img.shields.io/badge/client-React-4F46E5?logo=react&logoColor=white)
@@ -20,6 +21,7 @@
 - [Security](#security)
 - [How the project is built](#how-the-project-is-built)
 - [Known limits](#known-limits)
+- [License](#license)
 
 ## Features
 
@@ -102,6 +104,8 @@ Working without Docker needs Go (the version in the [`Dockerfile`](code/docker/D
 | `scripts/test.sh [suite]` | Run the `unit`, `smoke`, `uat` or `regression` tests, or all of them |
 | `scripts/security.sh [suite]` | Run the security scans in Docker |
 
+The [Tests workflow](.github/workflows/tests.yml) runs every suite on each pull request and on `main`. Its report is kept with the run for 90 days, and each release from 1.0.2 on has the report of its own code attached.
+
 The [scripts guide](scripts/README.md) lists every script and option, the [code guide](code/README.md#configuration) the server's settings, and the [test guide](code/tests/README.md) what each suite needs.
 
 ### Repository layout
@@ -115,7 +119,7 @@ The [scripts guide](scripts/README.md) lists every script and option, the [code 
 | [`scripts/`](scripts/README.md) | Build, run, test, scan and release scripts |
 | [`security/`](security/README.md) | Threat model, scan reports, risk register and SOC 2 records |
 | [`.claude/`](.claude/) | The agents and skills that work on the project |
-| [`.github/workflows/`](.github/workflows/), [`.githooks/`](.githooks/) | The Security workflow and the commit hook that finds secrets |
+| [`.github/workflows/`](.github/workflows/), [`.githooks/`](.githooks/) | The Tests and Security workflows, and the commit hook that finds secrets |
 
 ## Documentation
 
@@ -198,6 +202,17 @@ To add a feature:
 - Only the computer that runs the game can open it. Playing from other devices needs the changes listed in the [Docker guide](code/docker/README.md#who-can-reach-the-game).
 - There is one table, so one game at a time.
 - Backups are not automatic.
+
+## License
+
+The game is free software under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`). You may use, change and share it. If you share a changed version, or let others play one over a network, you must offer them its source code under the same license.
+
+These parts come from others and keep their own licenses:
+
+| Part | License |
+|---|---|
+| Fredoka font, also used for the digits on the cards | [SIL Open Font License 1.1](code/web/public/fonts/fredoka-LICENSE.txt) |
+| [Word and password lists](code/internal/password/README.md) | MIT |
 
 ---
 
