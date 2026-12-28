@@ -1,8 +1,8 @@
 # REQ-007: Pause and resume a game
 
-- **Status:** Approved by the project owner, 2026-12-15
+- **Status:** Approved by the project owner, 2026-12-15; the change to AC11 approved [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md)
 - **Priority:** Must
-- **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md)
+- **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md), [admin ask](../inbox/2026-12-28-admin-and-sign-up-approval.md)
 - **Depends on:** REQ-002, REQ-008
 
 ## User story
@@ -27,7 +27,7 @@ As a player, I want to pause a game and resume it later, so that we do not lose 
 - **REQ-007-AC8:** Given a paused game with a player missing, when someone tries to resume it, then it is refused and the missing players are named.
 - **REQ-007-AC9:** Given a game has been paused for 24 hours, when that time is reached, then it ends without a winner and a new game can begin.
 - **REQ-007-AC10:** Given a game in progress or paused, when the server restarts, then the game can be resumed from its last state.
-- **REQ-007-AC11:** Given a paused game, when the player who started it ends it, then it ends without a winner and a new game can begin. Nobody else can end it.
+- **REQ-007-AC11:** Given a paused game, when the player who started it ends it, then it ends without a winner and a new game can begin. Nobody else can end it, except an admin (REQ-012-AC11).
 
 ## Non-functional needs
 
@@ -38,7 +38,7 @@ The game must be stored after every move, so a restart loses nothing.
 - Any player can pause. The player who started the game resumes it, once everyone is back.
 - A pause lasts up to 24 hours.
 - A game survives a server restart.
-- The player who started a game can end it early while it is paused.
+- The player who started a game can end it early while it is paused. An admin can end any game.
 
 ## Open questions
 

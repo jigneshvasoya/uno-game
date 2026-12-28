@@ -22,3 +22,6 @@ Status: `Draft` -> `Approved` -> `Implemented` -> `Verified` (or `Rejected`). On
 | [REQ-008](features/REQ-008-survive-refresh.md) | Keep the game after a browser refresh | Must | Approved |
 | [REQ-009](features/REQ-009-card-rules.md) | Card rules | Must | Approved |
 | [REQ-010](features/REQ-010-card-themes.md) | Card themes | Should | Approved |
+| [REQ-011](features/REQ-011-sign-up-approval.md) | Approve new sign-ups | Must | Approved |
+| [REQ-012](features/REQ-012-admin-area.md) | Admin area and user management | Must | Approved |
+| [REQ-013](features/REQ-013-feature-flags.md) | Feature flags | Must | Approved |
