@@ -9,6 +9,7 @@
 # GOFLAGS       extra options for Go, for example -race
 #
 # A failing suite does not stop the ones after it, so that a report is complete.
+# Code that "go vet" refuses is not tested at all.
 set -euo pipefail
 reports="${TEST_REPORTS:-}"
 if [[ -n $reports ]]; then
@@ -26,6 +27,7 @@ go_test() {
   local name=$1
   shift
   if [[ -n $reports ]]; then
+    rm -f "$reports/$name.xml" # an old result must not pass for a new one
     go run "$GOTESTSUM" --format pkgname --junitfile "$reports/$name.xml" -- -count=1 "$@"
   else
     go test -count=1 "$@"
@@ -46,6 +48,7 @@ failed=0
 case "$suite" in
   unit)
     go_test unit ./cmd/... ./internal/... || failed=1
+    if [[ -n $reports ]]; then rm -f "$reports/client.xml"; fi
     # The client's tests need Node; they are skipped without npm.
     if command -v npm >/dev/null; then
       (client_test) || failed=1
@@ -59,7 +62,8 @@ case "$suite" in
     fi
     go_test "$suite" "./tests/$suite/..." || failed=1 ;;
   full)
-    go vet ./... || failed=1
+    if [[ -n $reports ]]; then rm -f "$reports"/{unit,client,smoke,uat,regression}.xml; fi
+    go vet ./...
     for s in unit smoke uat regression; do
       echo "== $s"
       TEST_REPORTS="$reports" "../scripts/test.sh" "$s" || failed=1

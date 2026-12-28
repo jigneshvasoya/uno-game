@@ -68,6 +68,7 @@ def main():
     folder = Path(sys.argv[1])
     title = sys.argv[2] if len(sys.argv) == 3 else "UNO test report"
     try:
+        folder.mkdir(parents=True, exist_ok=True)
         results = {name: read_suite(folder / f"{name}.xml") if (folder / f"{name}.xml").exists() else []
                    for name in SUITES}
     except (OSError, ValueError, ElementTree.ParseError) as err:

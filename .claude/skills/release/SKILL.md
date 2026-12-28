@@ -97,13 +97,18 @@ Write for someone who plays games and does not write software.
    ```
 
 2. Copy the description to a temporary file outside the clone. Compare its `sha256sum` with that of `var/release/notes.md` where you wrote it, and go on only when they are the same.
-3. Download the test report of the tested commit into a temporary directory outside the clone. In the cloud session, download the same file, read its `summary.md`, and go on only when it names the tested commit, every test passed, and both files have the same `sha256sum`.
+3. Download the test report of the tested commit into a temporary directory outside the clone:
 
    ```sh
-   run="$(gh api "repos/jigneshvasoya/uno-game/actions/workflows/tests.yml/runs?head_sha=TESTED_COMMIT&event=push&status=success" --jq '.workflow_runs[0].id')"
-   file="$(gh api "repos/jigneshvasoya/uno-game/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "test-reports") | .id')"
-   gh api "repos/jigneshvasoya/uno-game/actions/artifacts/$file/zip" > TEMP_DIR/uno-X.Y.Z-test-report.zip
+   repo=repos/jigneshvasoya/uno-game
+   run="$(gh api "$repo/actions/workflows/tests.yml/runs?head_sha=TESTED_COMMIT&event=push&status=success" --jq '.workflow_runs[0].id')"
+   gh api "$repo/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name == "test-reports")] | max_by(.created_at) | "\(.id) \(.digest)"'
+   gh api "$repo/actions/artifacts/ID/zip" > TEMP_DIR/uno-X.Y.Z-test-report.zip   # ID is the first word printed above
+   sha256sum TEMP_DIR/uno-X.Y.Z-test-report.zip
+   python3 -c 'import sys, zipfile; print(zipfile.ZipFile(sys.argv[1]).read("summary.md").decode())' TEMP_DIR/uno-X.Y.Z-test-report.zip
    ```
+
+   Go on only when the checksum is the printed digest, and the summary names the tested commit and says that every test passed.
 
 4. Create the release on the tested commit, with the report attached, then delete the temporary files. `gh` publishes it only after the file is uploaded.
 

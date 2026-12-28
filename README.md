@@ -213,6 +213,7 @@ These parts come from others and keep their own licenses:
 |---|---|
 | Fredoka font, also used for the digits on the cards | [SIL Open Font License 1.1](code/web/public/fonts/fredoka-LICENSE.txt) |
 | [Word and password lists](code/internal/password/README.md) | MIT |
+| React and the Go modules built into the game, listed in [`package.json`](code/web/package.json) and [`go.mod`](code/go.mod) | Their own open-source licenses |
 
 ---
 
