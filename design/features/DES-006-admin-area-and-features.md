@@ -1,12 +1,12 @@
 # DES-006: Admin area and feature flags
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); the last game's winner hidden, approved [2026-12-28](../../requirements/inbox/2026-12-28-last-game-winner-approval.md); the admin from `.env` and the sample users approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md), with one row corrected [the same day](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); the last game's winner hidden, approved [2026-12-28](../../requirements/inbox/2026-12-28-last-game-winner-approval.md); the admin from `.env` and the sample users approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md), with one row corrected [the same day](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md); the 4 hours, the [Security log](#security-log) and the password hash in `.env`: draft
 - **Requirements:** REQ-012, REQ-013, REQ-014, and REQ-007-AC11
-- **Decisions:** [ADR-010](../decisions/ADR-010-built-in-feature-flags.md), [ADR-012](../decisions/ADR-012-admin-from-env.md)
+- **Decisions:** [ADR-010](../decisions/ADR-010-built-in-feature-flags.md), [ADR-012](../decisions/ADR-012-admin-from-env.md), [ADR-013](../decisions/ADR-013-admin-password-hash.md)
 
 ## Overview
 
-The admin area is part of the same site, at `/admin`, with four pages: Users, Current game, Features and Activity. An admin is an ordinary player with a mark on their account. They enter their password again to open the area, and after 30 minutes without use.
+The admin area is part of the same site, at `/admin`, with five pages: Users, Current game, Features, Activity and Security. An admin is an ordinary player with a mark on their account. They enter their password again to open the area, after 30 minutes without use, and 4 hours after opening it.
 
 Admins are made only on the server computer: the first from `.env` when the server starts, others with a command. Features are switched with flags kept in the database.
 
@@ -64,27 +64,36 @@ The tables are in [DES-005, Data](DES-005-accounts-and-approval.md#data).
 
 ### From the settings file
 
-`code/docker/.env` has three new settings, which `compose.yaml` passes to the server:
+`code/docker/.env` has these settings, which `compose.yaml` passes to the server:
 
 | Setting | Meaning | Default |
 |---|---|---|
 | `ADMIN_NAME` | The admin's player name | `Admin` |
-| `ADMIN_PASSWORD` | Their password, at least 12 characters | Empty: no admin is made |
+| `ADMIN_PASSWORD` | Their password, at least 12 characters. `scripts/stack.sh` turns it into the hash below and empties it. | Empty |
+| `ADMIN_PASSWORD_HASH` | The Argon2id hash of that password, written by the script | Empty: no admin is made, unless `ADMIN_PASSWORD` is set |
 | `SAMPLE_USERS` | `true` adds the [sample users](#sample-users) | `false` |
 
 `.env.example` leaves the password empty, so that nobody runs the game with a password from the public repository.
 
 Before the server answers any request, so that nobody can sign up with the name first, it does the following:
 
-1. Without `ADMIN_PASSWORD`, it changes nothing.
-2. It checks the name by the sign-up rules and the password by the admin rules. If one fails, it logs the reason, never the password, and goes on without a change.
+1. Without `ADMIN_PASSWORD` and `ADMIN_PASSWORD_HASH`, it changes nothing. If both are set, the password counts.
+2. It checks the name by the sign-up rules and the password by the admin rules. A hash was checked when it was made, so only its form is checked. If one fails, it logs the reason, never the password, and goes on without a change.
 3. If no player has the name, it creates an accepted admin with that password.
-4. If the player is an accepted admin and the password matches the saved hash, it changes nothing.
+4. If the player is an accepted admin and the password matches the saved hash, or the hash is the saved one, it changes nothing.
 5. Otherwise it does what `admin set` does: the player becomes an accepted admin with that password, and their sessions end.
 
 Steps 3 and 5 write an activity entry as "Server computer". The log says what was done, and `scripts/stack.sh` prints that line after a start.
 
-To change the password, edit `.env` and run `scripts/stack.sh up`. Changing `ADMIN_NAME` makes another admin and leaves the first one an admin.
+`scripts/stack.sh up`, `rebuild` and `candidate` replace the password before they start the server (ADR-013):
+
+1. If `.env` has an `ADMIN_PASSWORD` and the shell sets none, the script runs `uno-server admin hash` in a throwaway app container. It reads the name and password from its settings, checks the rules above and prints the hash.
+2. The script writes the hash to `ADMIN_PASSWORD_HASH` and empties `ADMIN_PASSWORD`, in a new file that then takes the place of `.env`.
+3. If a rule is broken, it says which one, leaves `.env` as it is and goes on. The server then refuses the password too.
+
+The first time this happens, the admin has to sign in once more.
+
+To change the password, set `ADMIN_PASSWORD` in `.env` and run `scripts/stack.sh up`. Changing `ADMIN_NAME` makes another admin and leaves the first one an admin.
 
 ### With the command
 
@@ -137,7 +146,7 @@ sequenceDiagram
 ```
 
 - Every `/api/admin` request checks the session, the admin mark and `admin_until` in the database. Nothing is kept in the browser.
-- Each request adds another 30 minutes. The pages never refresh by themselves, so an open page does not keep the area open.
+- Each request adds another 30 minutes, but never past `admin_ends_at`, which is 4 hours after the password was entered. The pages never refresh by themselves, so an open page does not keep the area open.
 - Wrong passwords here have their own count: 5 lock the admin area for that player for 15 minutes. Wrong tries on the ordinary sign-in form do not lock it.
 
 ## Interfaces
@@ -156,6 +165,7 @@ All under `/api/admin`:
 | `GET /features` | Every flag with its value and last change |
 | `PUT /features/{id}` | `{on}` |
 | `GET /activity?before=` | Activity, newest first, 50 at a time |
+| `GET /security?before=` | Security log, newest first, 50 at a time |
 
 | Status | Code | When |
 |---|---|---|
@@ -181,6 +191,26 @@ A temporary password is four random words from a list of 2,048, which gives 44 b
 The account is saved first, then the table changes. If the table step fails, the player is already out, and the 60-second wait does the same job.
 
 When an admin ends a game, `ended` in the table view has the new reason `admin`, and `by` is 0. Players see "An admin ended the game. There is no winner."
+
+## Security log
+
+Migration `006_security.sql` adds the table `SECURITY_LOG` (DES-005, Data). The activity list stays as it is: it holds what admins changed, and this log holds who came in.
+
+| Event | When | Address |
+|---|---|---|
+| `sign-up` | A new account | Yes |
+| `sign-in` | A right password | Yes |
+| `wrong-password` | A wrong one for an existing name, at sign-in or when changing it | Yes |
+| `locked` | The wrong password that locks a name or address. Later refusals are not written, so a flood cannot fill the log. | Yes |
+| `password-changed` | A player chose a new password | Yes |
+| `admin-opened` | The admin area was opened | Yes |
+| `admin-wrong-password` | A wrong password for it | Yes |
+| `game-started`, `game-finished`, `game-ended` | With the name of the starter, the winner, or who ended it, if anyone | No |
+
+- Entries hold the player's number as well as the name, so that a name used again later can be told apart.
+- An entry that cannot be saved is written to the server's own log, and the player's request goes on. A failing log must not lock everyone out.
+- The hourly clean-up deletes entries older than 90 days.
+- Passwords, PINs and cookies are never written.
 
 ## Feature flags
 
@@ -220,7 +250,7 @@ After **Reset password** and a confirmation, the temporary password is shown onc
 
 ![Features](screens/admin-features.png)
 
-**Activity** is read-only.
+**Activity** is read-only. **Security** looks the same, with one more column for the address.
 
 ![Activity](screens/admin-activity.png)
 
@@ -236,7 +266,7 @@ Everything works with a keyboard. Dialogs hold the focus and close with Escape, 
 | Another site sends an admin request | Refused by the `Origin` check and the `SameSite` cookie (DES-001) |
 | The only admin is lost, or forgot the password | Set `ADMIN_PASSWORD` in `.env` and start the stack again, or use the server command |
 | `ADMIN_PASSWORD` or `ADMIN_NAME` breaks a rule | Logged, and the game runs without the change |
-| Someone can read `.env`, or run Docker on the server computer | They get the admin password. Whoever controls that computer could already make themselves an admin, but a copy of the file alone is now enough to sign in wherever the site can be reached. `scripts/stack.sh` makes the file readable by its owner only. |
+| Someone can read `.env`, or run Docker on the server computer | They get the hash of the admin password, not the password. It is slow to guess, and one of 12 characters that is not common should hold. Until the script has run once after the password was set, the file holds the password itself. `scripts/stack.sh` makes the file readable by its owner only. |
 
 The database password is needed to run the `admin` command, so it works only for someone who already controls the server.
 
@@ -270,7 +300,9 @@ The database password is needed to run the `admin` command, so it works only for
 | REQ-012-AC10 | `403 is_admin` |
 | REQ-012-AC11 | Current game page; `ended.reason` is `admin` |
 | REQ-012-AC12 | `ADMIN_ACTIVITY`, written with each change; no route edits it |
-| REQ-012-AC13 to AC16 | [From the settings file](#from-the-settings-file) |
+| REQ-012-AC13 to AC16, AC20 | [From the settings file](#from-the-settings-file) |
+| REQ-012-AC17 | `admin_ends_at` |
+| REQ-012-AC18, AC19 | [Security log](#security-log) |
 | REQ-013-AC1 | Features page and `GET /features` |
 | REQ-013-AC2 | Values in memory, changed after saving; `features` event |
 | REQ-013-AC3, AC4 | `feature_flags` holds changed values; defaults come from the code |

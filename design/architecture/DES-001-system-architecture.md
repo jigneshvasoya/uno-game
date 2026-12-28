@@ -1,6 +1,6 @@
 # DES-001: System architecture
 
-- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture); accounts, passwords and admin changes approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the `proxy` and `db` images in [Deployment](#deployment) approved 2026-12-28 with [PR 28](https://github.com/jigneshvasoya/uno-game/pull/28); the first admin from `.env` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md)
+- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture); accounts, passwords and admin changes approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the `proxy` and `db` images in [Deployment](#deployment) approved 2026-12-28 with [PR 28](https://github.com/jigneshvasoya/uno-game/pull/28); the first admin from `.env` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md); the limits, the security log and the 4 hours in [Security](#security): draft
 - **Requirements:** REQ-001 to REQ-009 and REQ-011 to REQ-013; REQ-010 is in [DES-004](../features/DES-004-card-themes.md)
 - **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-009](../decisions/ADR-009-name-and-password.md) (replaces [ADR-004](../decisions/ADR-004-name-and-pin.md)), [ADR-005](../decisions/ADR-005-gin-server.md), [ADR-008](../decisions/ADR-008-https-proxy.md)
 
@@ -228,7 +228,7 @@ The body is `{"error": "code", "message": "text for the player"}`.
 | 403 | `not_starter`, `not_in_game` |
 | 404 | `not_found`, `unknown_name` (the client then offers to create the player) |
 | 409 | `name_taken`, `game_started`, `game_full`, `not_enough_players`, `not_your_turn`, `illegal_move`, `stale_version`, `game_paused`, `players_missing` |
-| 429 | `too_many_attempts` |
+| 429 | `too_many_attempts`, `too_many_sign_ups`, `too_many_streams` |
 
 ## Flow
 
@@ -281,8 +281,10 @@ sequenceDiagram
 - **Shuffling:** uses `crypto/rand` in production and a fixed source in tests.
 - **Passwords:** at least 8 characters, or 12 for an admin, stored as Argon2id hashes. After 5 wrong attempts, a name is locked for 15 minutes; for an admin's name, only for the address the attempts came from ([ADR-011](../decisions/ADR-011-admin-sign-in-lock.md)). Attempts are also limited by network address. Details, and the move from PINs, are in [DES-005](../features/DES-005-accounts-and-approval.md).
 - **Forgotten passwords:** an admin resets one in the admin area ([DES-006](../features/DES-006-admin-area-and-features.md)). An admin's own is changed on the server computer.
-- **Admins:** made only on the server computer: the first from `code/docker/.env` when the server starts, others with a command ([ADR-012](../decisions/ADR-012-admin-from-env.md)). The admin area asks for the password again and closes after 30 minutes without use.
-- **Sessions:** a random 128-bit token in an `HttpOnly`, `SameSite=Lax` cookie, also `Secure` over HTTPS, which the proxy reports in `X-Forwarded-Proto`. Only its hash is stored. It lasts 90 days.
+- **Admins:** made only on the server computer: the first from `code/docker/.env` when the server starts, others with a command ([ADR-012](../decisions/ADR-012-admin-from-env.md)). The admin area asks for the password again and closes after 30 minutes without use, and 4 hours after it was opened.
+- **Sessions:** a random 128-bit token in an `HttpOnly`, `SameSite=Lax` cookie, also `Secure` over HTTPS, which the proxy reports in `X-Forwarded-Proto`. Only its hash is stored. It lasts 90 days, and is replaced when the player changes their password.
+- **Floods:** sign-ups, open event streams and slow connections are limited; see [DES-005](../features/DES-005-accounts-and-approval.md#limits-against-floods).
+- **Security log:** sign-ups, sign-ins, wrong passwords, locks and games are kept in the database for 90 days, for admins only ([DES-006](../features/DES-006-admin-area-and-features.md#security-log)).
 - **Input:** request bodies are limited to 4 KB and names to 20 characters. Names are shown only as text. Changes from other sites are refused by checking `Origin`.
 
 - **HTTPS:** players use the proxy's HTTPS address. The proxy and the app's own port listen on `127.0.0.1`, so nothing outside the computer can reach the game.
