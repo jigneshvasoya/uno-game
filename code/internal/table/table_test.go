@@ -22,7 +22,9 @@ type memStore struct {
 	state    []byte
 	finished []store.FinishedGame
 	failSave bool
-	themes   map[int64]string
+	// adminEnds is the activity an admin's end of a game leaves.
+	adminEnds []string
+	themes    map[int64]string
 }
 
 func (m *memStore) PlayerTheme(_ context.Context, id int64) (string, error) {
@@ -64,6 +66,17 @@ func (m *memStore) ClearCurrent(context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.state = nil
+	return nil
+}
+
+func (m *memStore) EndGameByAdmin(_ context.Context, admin, starter string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.failSave {
+		return errors.New("disk full")
+	}
+	m.state = nil
+	m.adminEnds = append(m.adminEnds, admin+" ended "+starter+"'s game")
 	return nil
 }
 

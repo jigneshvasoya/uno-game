@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -16,8 +17,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/crypto/bcrypt"
 
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
+	"github.com/jigneshvasoya/uno-game/code/internal/password"
 	"github.com/jigneshvasoya/uno-game/code/internal/store"
 	"github.com/jigneshvasoya/uno-game/code/internal/table"
 )
@@ -29,7 +31,7 @@ const (
 	maxNameRunes    = 20
 	lockAfter       = 5
 	lockFor         = 15 * time.Minute
-	// addressLimit is the number of wrong PINs one network address may try
+	// addressLimit is the number of wrong passwords one network address may try
 	// in lockFor, across all names.
 	addressLimit = 20
 )
@@ -37,11 +39,14 @@ const (
 // Store is what the server needs from internal/store.
 type Store interface {
 	Pinger
-	CreatePlayer(ctx context.Context, name, pinHash string) (store.Player, error)
+	AdminStore
+	CreatePlayer(ctx context.Context, name, passwordHash string) (store.Player, error)
 	PlayerByName(ctx context.Context, name string) (store.Player, error)
 	CreateSession(ctx context.Context, tokenHash string, playerID int64, expires time.Time) error
-	SessionPlayer(ctx context.Context, tokenHash string, now time.Time) (store.Player, error)
+	SessionByToken(ctx context.Context, tokenHash string, now time.Time) (store.Session, error)
 	DeleteSession(ctx context.Context, tokenHash string, now time.Time) error
+	SetPassword(ctx context.Context, id int64, oldHash, newHash, keep string) error
+	RehashPassword(ctx context.Context, id int64, oldHash, newHash string) error
 	Games(ctx context.Context, before int64, limit int) ([]store.GameSummary, bool, error)
 	Game(ctx context.Context, id int64) (store.GameDetail, error)
 	PlayerSummary(ctx context.Context, id int64) (store.PlayerSummary, error)
@@ -49,8 +54,22 @@ type Store interface {
 }
 
 type credentials struct {
-	Name string `json:"name"`
-	Pin  string `json:"pin"`
+	Name     string `json:"name"`
+	Password string `json:"password"`
+}
+
+// account is the signed-in player as the client sees them (DES-005,
+// Interfaces).
+type account struct {
+	ID                 int64  `json:"id"`
+	Name               string `json:"name"`
+	State              string `json:"state"`
+	MustChoosePassword bool   `json:"mustChoosePassword"`
+	Admin              bool   `json:"admin"`
+}
+
+func accountOf(p store.Player) account {
+	return account{ID: p.ID, Name: p.Name, State: p.State, MustChoosePassword: p.MustChoosePassword(), Admin: p.Admin}
 }
 
 // checkName trims a name and checks it: 1 to 20 characters, letters,
@@ -69,18 +88,6 @@ func checkName(name string) (string, bool) {
 	return name, true
 }
 
-func checkPin(pin string) bool {
-	if len(pin) != 6 {
-		return false
-	}
-	for _, r := range pin {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
-}
-
 func readCredentials(c *gin.Context) (credentials, bool) {
 	var cr credentials
 	if err := c.ShouldBindJSON(&cr); err != nil {
@@ -93,14 +100,10 @@ func readCredentials(c *gin.Context) (credentials, bool) {
 		return cr, false
 	}
 	cr.Name = name
-	if !checkPin(cr.Pin) {
-		writeError(c, http.StatusBadRequest, "invalid_pin", "Your PIN must be 6 digits.")
-		return cr, false
-	}
 	return cr, true
 }
 
-// limiter locks a name after 5 wrong PINs for 15 minutes, and limits wrong
+// limiter locks a name after 5 wrong passwords for 15 minutes, and limits wrong
 // PINs from one address (DES-001, Security; REQ-004-AC3).
 type limiter struct {
 	mu    sync.Mutex
@@ -135,10 +138,10 @@ type try struct {
 	byAddr     *attempts
 }
 
-// begin counts a sign-in for name from addr as a wrong PIN before the PIN is
+// begin counts a sign-in for name from addr as a wrong password before it is
 // checked, so that sign-ins sent at the same moment cannot pass the limits
 // together. It returns nil when the sign-in must be refused. Otherwise the
-// caller ends the try with wrong, right or cancel. Right PINs also count while
+// caller ends the try with wrong, right or cancel. Right passwords also count while
 // they are being checked, so a sixth sign-in for one name at the same moment
 // can be refused; trying again works.
 func (l *limiter) begin(name, addr string) *try {
@@ -166,7 +169,7 @@ func (t *try) wrong() {
 	}
 }
 
-// right takes the try back and forgets the name's earlier wrong PINs.
+// right takes the try back and forgets the name's earlier wrong passwords.
 func (t *try) right() {
 	t.cancel()
 	t.l.mu.Lock()
@@ -174,7 +177,7 @@ func (t *try) right() {
 	delete(t.l.names, t.name)
 }
 
-// cancel takes back a try whose PIN was not wrong.
+// cancel takes back a try whose password was not wrong.
 func (t *try) cancel() {
 	t.l.mu.Lock()
 	defer t.l.mu.Unlock()
@@ -217,25 +220,39 @@ func setCookie(c *gin.Context, token string, maxAge int) {
 	})
 }
 
-// currentPlayer returns the signed-in player, or ok false.
-func (a *api) currentPlayer(c *gin.Context) (table.Player, bool, error) {
-	ck, err := c.Request.Cookie(sessionCookie)
-	if err != nil || ck.Value == "" {
-		return table.Player{}, false, nil
-	}
-	p, err := a.store.SessionPlayer(c.Request.Context(), hashToken(ck.Value), a.now())
-	if errors.Is(err, store.ErrNotFound) {
-		return table.Player{}, false, nil
-	}
-	if err != nil {
-		return table.Player{}, false, err
-	}
-	return table.Player{ID: p.ID, Name: p.Name}, true, nil
+// signedIn is a request's session: the player and the hash of its token.
+type signedIn struct {
+	store.Session
+	token string
 }
 
-// requirePlayer is middleware for the signed-in routes.
-func (a *api) requirePlayer(c *gin.Context) {
-	p, ok, err := a.currentPlayer(c)
+// tokenOf returns the hash of the request's session token, or "".
+func tokenOf(c *gin.Context) string {
+	ck, err := c.Request.Cookie(sessionCookie)
+	if err != nil || ck.Value == "" {
+		return ""
+	}
+	return hashToken(ck.Value)
+}
+
+// session returns the request's session, or ok false.
+func (a *api) session(c *gin.Context) (s signedIn, ok bool, err error) {
+	token := tokenOf(c)
+	if token == "" {
+		return s, false, nil
+	}
+	s.token = token
+	s.Session, err = a.store.SessionByToken(c.Request.Context(), token, a.now())
+	if errors.Is(err, store.ErrNotFound) {
+		return s, false, nil
+	}
+	return s, err == nil, err
+}
+
+// requireSession is middleware for routes open to any signed-in player, also
+// one who waits for an admin or must choose a password.
+func (a *api) requireSession(c *gin.Context) {
+	s, ok, err := a.session(c)
 	if err != nil {
 		unavailable(c)
 		return
@@ -244,11 +261,50 @@ func (a *api) requirePlayer(c *gin.Context) {
 		writeError(c, http.StatusUnauthorized, "no_session", "Sign in first.")
 		return
 	}
-	c.Set("player", p)
+	c.Set("session", s)
 	c.Next()
 }
 
-func playerOf(c *gin.Context) table.Player { return c.MustGet("player").(table.Player) }
+// requirePlayer is middleware for the game routes: signed in, with a chosen
+// password, and accepted by an admin (REQ-004-AC10, REQ-011-AC2).
+func (a *api) requirePlayer(c *gin.Context) {
+	s, ok, err := a.session(c)
+	switch {
+	case err != nil:
+		unavailable(c)
+	case !ok:
+		writeError(c, http.StatusUnauthorized, "no_session", "Sign in first.")
+	case s.Player.MustChoosePassword():
+		writeError(c, http.StatusForbidden, "must_choose_password", "Choose a password first.")
+	case s.Player.State == store.StateBlocked:
+		writeError(c, http.StatusForbidden, "blocked", blockedText)
+	case s.Player.State != store.StateAccepted:
+		writeError(c, http.StatusForbidden, "not_accepted", "An admin must accept you before you can play.")
+	default:
+		c.Set("session", s)
+		c.Next()
+	}
+}
+
+const blockedText = "An admin has blocked this player."
+
+// requireHistory is middleware for the history, player and ranking routes.
+// They are open to anyone unless the public history is turned off
+// (REQ-013-AC10).
+func (a *api) requireHistory(c *gin.Context) {
+	if a.features.On(feature.PublicHistory) {
+		c.Next()
+		return
+	}
+	a.requirePlayer(c)
+}
+
+func sessionOf(c *gin.Context) signedIn { return c.MustGet("session").(signedIn) }
+
+func playerOf(c *gin.Context) table.Player {
+	p := sessionOf(c).Player
+	return table.Player{ID: p.ID, Name: p.Name}
+}
 
 // checkOrigin refuses changes sent from other sites (DES-001, Security).
 func checkOrigin(c *gin.Context) {
@@ -275,20 +331,38 @@ func unavailable(c *gin.Context) {
 	writeError(c, http.StatusServiceUnavailable, "unavailable", "The game is not available right now. Try again soon.")
 }
 
-// createPlayer: POST /api/players. Creates the player and signs them in.
+// passwordError answers a password that could not be hashed or checked.
+func passwordError(c *gin.Context, err error) {
+	if errors.Is(err, password.ErrBusy) {
+		unavailable(c)
+		return
+	}
+	writeError(c, http.StatusInternalServerError, "internal", "Something went wrong. Try again.")
+}
+
+// createPlayer: POST /api/players. The new player is signed in, and waits
+// for an admin (REQ-011-AC1).
 func (a *api) createPlayer(c *gin.Context) {
+	if !a.features.On(feature.SignUps) { // REQ-013-AC6
+		writeError(c, http.StatusForbidden, "sign_ups_closed", "New sign-ups are closed for now.")
+		return
+	}
 	cr, ok := readCredentials(c)
 	if !ok {
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(cr.Pin), bcrypt.DefaultCost)
-	if err != nil {
-		writeError(c, http.StatusInternalServerError, "internal", "Something went wrong. Try again.")
+	if problem := password.Problem(cr.Password, cr.Name, false); problem != "" {
+		writeError(c, http.StatusBadRequest, "weak_password", problem)
 		return
 	}
-	p, err := a.store.CreatePlayer(c.Request.Context(), cr.Name, string(hash))
+	hash, err := password.Hash(c.Request.Context(), cr.Password)
+	if err != nil {
+		passwordError(c, err)
+		return
+	}
+	p, err := a.store.CreatePlayer(c.Request.Context(), cr.Name, hash)
 	if errors.Is(err, store.ErrNameTaken) {
-		writeError(c, http.StatusConflict, "name_taken", "That name is taken. Sign in with its PIN, or choose another name.")
+		writeError(c, http.StatusConflict, "name_taken", "That name is taken. Sign in with its password, or choose another name.")
 		return
 	}
 	if err != nil {
@@ -296,11 +370,12 @@ func (a *api) createPlayer(c *gin.Context) {
 		return
 	}
 	if a.startSession(c, p) {
-		c.JSON(http.StatusCreated, table.Player{ID: p.ID, Name: p.Name})
+		c.JSON(http.StatusCreated, accountOf(p))
 	}
 }
 
-// signIn: POST /api/session. Never creates a player.
+// signIn: POST /api/session. Never creates a player. The password may be an
+// old PIN or a temporary password, after which the player must choose one.
 func (a *api) signIn(c *gin.Context) {
 	cr, ok := readCredentials(c)
 	if !ok {
@@ -308,10 +383,11 @@ func (a *api) signIn(c *gin.Context) {
 	}
 	try := a.limits.begin(cr.Name, c.ClientIP())
 	if try == nil {
-		writeError(c, http.StatusTooManyRequests, "too_many_attempts", "Too many tries. Wait 15 minutes, then try again.")
+		tooMany(c)
 		return
 	}
-	p, err := a.store.PlayerByName(c.Request.Context(), cr.Name)
+	ctx := c.Request.Context()
+	p, err := a.store.PlayerByName(ctx, cr.Name)
 	if errors.Is(err, store.ErrNotFound) {
 		try.cancel()
 		writeError(c, http.StatusNotFound, "unknown_name", "Nobody uses that name yet.")
@@ -322,32 +398,128 @@ func (a *api) signIn(c *gin.Context) {
 		unavailable(c)
 		return
 	}
-	if bcrypt.CompareHashAndPassword([]byte(p.PinHash), []byte(cr.Pin)) != nil {
+	right, err := password.Check(ctx, p.PasswordHash, cr.Password)
+	if err != nil {
+		try.cancel()
+		passwordError(c, err)
+		return
+	}
+	if !right {
 		try.wrong()
-		writeError(c, http.StatusUnauthorized, "wrong_pin", "That name and PIN don't match. Try again.")
+		writeError(c, http.StatusUnauthorized, "wrong_password", "That name and password don't match. Try again.")
 		return
 	}
 	try.right()
-	if a.startSession(c, p) {
-		c.JSON(http.StatusOK, table.Player{ID: p.ID, Name: p.Name})
+	if p.State == store.StateBlocked { // REQ-012-AC7
+		writeError(c, http.StatusForbidden, "blocked", blockedText)
+		return
 	}
+	a.rehash(ctx, p, cr.Password)
+	if a.startSession(c, p) {
+		c.JSON(http.StatusOK, accountOf(p))
+	}
+}
+
+// rehash stores a password again when the hash settings have been raised
+// since (ADR-009). A failure only leaves the old hash for next time.
+func (a *api) rehash(ctx context.Context, p store.Player, pw string) {
+	if p.MustChoosePassword() || !password.Outdated(p.PasswordHash) {
+		return
+	}
+	hash, err := password.Hash(ctx, pw)
+	if err == nil {
+		err = a.store.RehashPassword(ctx, p.ID, p.PasswordHash, hash)
+	}
+	if err != nil {
+		log.Printf("server: rehash for player %d: %v", p.ID, err)
+	}
+}
+
+func tooMany(c *gin.Context) {
+	writeError(c, http.StatusTooManyRequests, "too_many_attempts", "Too many tries. Wait 15 minutes, then try again.")
+}
+
+// choosePassword: PUT /api/session/password. Ends the player's sessions on
+// other devices (REQ-004-AC8, AC10).
+func (a *api) choosePassword(c *gin.Context) {
+	var req struct {
+		Current string `json:"current"`
+		New     string `json:"new"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		writeError(c, http.StatusBadRequest, "invalid_request", "The request could not be read.")
+		return
+	}
+	s, ctx := sessionOf(c), c.Request.Context()
+	p := s.Player
+	problem := password.Problem(req.New, p.Name, p.Admin)
+	if problem == "" && p.SecretKind == store.SecretTemporary && req.New == req.Current {
+		problem = "Choose a password other than the temporary one."
+	}
+	if problem != "" {
+		writeError(c, http.StatusBadRequest, "weak_password", problem)
+		return
+	}
+	if !a.checkPassword(c, a.limits, p, req.Current, "That is not your current password. Try again.") {
+		return
+	}
+	hash, err := password.Hash(ctx, req.New)
+	if err != nil {
+		passwordError(c, err)
+		return
+	}
+	err = a.store.SetPassword(ctx, p.ID, p.PasswordHash, hash, s.token)
+	if errors.Is(err, store.ErrChanged) {
+		writeError(c, http.StatusConflict, "already_changed", "Your password was changed at the same time. Sign in again.")
+		return
+	}
+	if err != nil {
+		unavailable(c)
+		return
+	}
+	a.streams.closePlayer(p.ID)
+	c.Status(http.StatusNoContent)
+}
+
+// checkPassword checks a signed-in player's password against limits, and
+// answers the request when it is wrong or cannot be checked.
+func (a *api) checkPassword(c *gin.Context, limits *limiter, p store.Player, pw, wrongText string) bool {
+	try := limits.begin(p.Name, c.ClientIP())
+	if try == nil {
+		tooMany(c)
+		return false
+	}
+	right, err := password.Check(c.Request.Context(), p.PasswordHash, pw)
+	if err != nil {
+		try.cancel()
+		passwordError(c, err)
+		return false
+	}
+	if !right {
+		try.wrong()
+		writeError(c, http.StatusUnauthorized, "wrong_password", wrongText)
+		return false
+	}
+	try.right()
+	return true
 }
 
 // signOut: DELETE /api/session.
 func (a *api) signOut(c *gin.Context) {
-	if ck, err := c.Request.Cookie(sessionCookie); err == nil && ck.Value != "" {
-		if err := a.store.DeleteSession(c.Request.Context(), hashToken(ck.Value), a.now()); err != nil {
+	if token := tokenOf(c); token != "" {
+		if err := a.store.DeleteSession(c.Request.Context(), token, a.now()); err != nil {
 			unavailable(c)
 			return
 		}
+		a.streams.closeToken(token)
 	}
 	setCookie(c, "", -1)
 	c.Status(http.StatusNoContent)
 }
 
-// whoAmI: GET /api/session (DES-003).
+// whoAmI: GET /api/session (DES-003, DES-005).
 func (a *api) whoAmI(c *gin.Context) {
-	p, ok, err := a.currentPlayer(c)
+	s, ok, err := a.session(c)
 	if err != nil {
 		unavailable(c)
 		return
@@ -356,5 +528,5 @@ func (a *api) whoAmI(c *gin.Context) {
 		writeError(c, http.StatusUnauthorized, "no_session", "Not signed in.")
 		return
 	}
-	c.JSON(http.StatusOK, p)
+	c.JSON(http.StatusOK, accountOf(s.Player))
 }

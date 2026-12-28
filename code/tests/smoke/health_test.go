@@ -1,6 +1,7 @@
 package smoke
 
 import (
+	"bufio"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -94,19 +95,26 @@ func TestEventStreamAndRankingOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	// 401 when an admin has turned the public history off (REQ-013-AC10).
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("GET /api/ranking = %d", resp.StatusCode)
 	}
 	req, _ := http.NewRequest(http.MethodGet, base+"/api/events", nil)
-	stream := &http.Client{}
+	stream := &http.Client{Timeout: 5 * time.Second}
 	resp, err = stream.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	buf := make([]byte, 512)
-	n, _ := resp.Body.Read(buf)
-	if !strings.HasPrefix(string(buf[:n]), "event: view\ndata: {") {
-		t.Fatalf("stream began %q", buf[:n])
+	// The account comes first, then the features and the table (DES-005).
+	want := []string{"event: account", "data: null", "event: features", "event: view"}
+	sc := bufio.NewScanner(resp.Body)
+	for len(want) > 0 && sc.Scan() {
+		if sc.Text() == want[0] {
+			want = want[1:]
+		}
+	}
+	if len(want) > 0 {
+		t.Fatalf("the stream ended before %q (%v)", want[0], sc.Err())
 	}
 }

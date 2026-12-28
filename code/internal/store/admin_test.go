@@ -1,0 +1,354 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
+)
+
+func mustDo(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func signUp(t *testing.T, s *Store, name string) Player {
+	t.Helper()
+	p, err := s.CreatePlayer(context.Background(), name, "hash of "+name)
+	mustDo(t, err)
+	return p
+}
+
+func byName(t *testing.T, s *Store, name string) Player {
+	t.Helper()
+	p, err := s.PlayerByName(context.Background(), name)
+	mustDo(t, err)
+	return p
+}
+
+func session(t *testing.T, s *Store, token string, id int64) {
+	t.Helper()
+	mustDo(t, s.CreateSession(context.Background(), token, id, time.Now().Add(time.Hour)))
+}
+
+func signedIn(s *Store, token string) bool {
+	_, err := s.SessionByToken(context.Background(), token, time.Now())
+	return err == nil
+}
+
+// did returns the activity, oldest first, as "actor action target".
+func did(t *testing.T, s *Store) []string {
+	t.Helper()
+	list, _, err := s.AdminActivity(context.Background(), 0, 100)
+	mustDo(t, err)
+	out := []string{}
+	for _, a := range list {
+		out = append([]string{a.Actor + " " + a.Action + " " + a.Target}, out...)
+	}
+	return out
+}
+
+// REQ-004-AC9, REQ-011-AC6: updating a database from before passwords keeps
+// the players, their results and a paused game, and signs everyone out.
+func TestMigrationFromPins(t *testing.T) {
+	ctx := context.Background()
+	admin := openClean(t)
+	const name = "uno_migration_test"
+	_, err := admin.pool.Exec(ctx, `DROP DATABASE IF EXISTS `+name)
+	mustDo(t, err)
+	_, err = admin.pool.Exec(ctx, `CREATE DATABASE `+name)
+	mustDo(t, err)
+	t.Cleanup(func() { _, _ = admin.pool.Exec(ctx, `DROP DATABASE IF EXISTS `+name+` WITH (FORCE)`) })
+	u, err := url.Parse(testURL(t))
+	mustDo(t, err)
+	u.Path = "/" + name
+
+	// The schema and data of the release before.
+	s, err := Open(ctx, u.String())
+	mustDo(t, err)
+	_, err = s.pool.Exec(ctx, `DROP SCHEMA public CASCADE; CREATE SCHEMA public;
+		CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
+	mustDo(t, err)
+	old, err := loadMigrations()
+	mustDo(t, err)
+	for i, m := range old[:2] {
+		_, err := s.pool.Exec(ctx, m)
+		mustDo(t, err)
+		_, err = s.pool.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)`, i+1)
+		mustDo(t, err)
+	}
+	_, err = s.pool.Exec(ctx, `
+		INSERT INTO players (name, pin_hash) VALUES ('Maya', 'bcrypt of a PIN'), ('Arjun', 'x');
+		INSERT INTO sessions (token_hash, player_id, expires_at) VALUES ('tok', 1, now() + interval '1 day');
+		INSERT INTO games (started_at, ended_at, played_ms) VALUES (now(), now(), 1000)`)
+	mustDo(t, err)
+	mustDo(t, s.SaveCurrent(ctx, 7, []byte(`{"state": "paused"}`)))
+	s.Close()
+
+	s, err = Open(ctx, u.String())
+	mustDo(t, err)
+	defer s.Close()
+	p := byName(t, s, "maya")
+	if p.ID != 1 || p.PasswordHash != "bcrypt of a PIN" || p.SecretKind != SecretPin || !p.MustChoosePassword() ||
+		p.State != StateAccepted || p.Admin {
+		t.Errorf("Maya after the update: %+v", p)
+	}
+	if signedIn(s, "tok") {
+		t.Error("a session from before the update still works")
+	}
+	if v, data, ok, _ := s.LoadCurrent(ctx); !ok || v != 7 || string(data) != `{"state": "paused"}` {
+		t.Errorf("the paused game became %d %s %v", v, data, ok)
+	}
+	if _, err := s.Game(ctx, 1); err != nil {
+		t.Errorf("the history lost game 1: %v", err)
+	}
+	if n := signUp(t, s, "Priya"); n.State != StateWaiting || n.SecretKind != SecretPassword {
+		t.Errorf("a new player after the update: %+v", n)
+	}
+}
+
+// REQ-011-AC1, AC4, AC5
+func TestAcceptAndDecline(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	priya, ben := signUp(t, s, "Priya"), signUp(t, s, "Ben")
+	if priya.State != StateWaiting {
+		t.Fatalf("a new player is %q", priya.State)
+	}
+	session(t, s, "priya", priya.ID)
+	session(t, s, "ben", ben.ID)
+	mustDo(t, s.Accept(ctx, priya.ID, "Maya"))
+	if byName(t, s, "Priya").State != StateAccepted || !signedIn(s, "priya") {
+		t.Error("Priya is not accepted and signed in")
+	}
+	mustDo(t, s.Decline(ctx, ben.ID, "Maya"))
+	if _, err := s.PlayerByName(ctx, "Ben"); !errors.Is(err, ErrNotFound) || signedIn(s, "ben") {
+		t.Errorf("Ben still exists or is signed in: %v", err)
+	}
+	signUp(t, s, "Ben") // the name is free again
+
+	// Only a waiting player can be accepted or declined, so a second admin's
+	// answer changes nothing.
+	for name, change := range map[string]func(context.Context, int64, string) error{"accept": s.Accept, "decline": s.Decline} {
+		for _, id := range []int64{priya.ID, ben.ID} {
+			if err := change(ctx, id, "Sofia"); !errors.Is(err, ErrChanged) {
+				t.Errorf("%s %d again: %v, want ErrChanged", name, id, err)
+			}
+		}
+	}
+	// REQ-012-AC12
+	if got, want := did(t, s), []string{"Maya accept Priya", "Maya decline Ben"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("activity %q, want %q", got, want)
+	}
+}
+
+// REQ-012-AC7, AC9, AC10, AC12
+func TestBlockAndReset(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	arjun, maya := signUp(t, s, "Arjun"), signUp(t, s, "Maya")
+	if err := s.Block(ctx, arjun.ID, "Maya"); !errors.Is(err, ErrChanged) {
+		t.Errorf("blocking a waiting player: %v", err)
+	}
+	mustDo(t, s.Accept(ctx, arjun.ID, "Maya"))
+	session(t, s, "a", arjun.ID)
+	mustDo(t, s.Block(ctx, arjun.ID, "Maya"))
+	if byName(t, s, "Arjun").State != StateBlocked || signedIn(s, "a") {
+		t.Error("Arjun is not blocked and signed out")
+	}
+	if err := s.Block(ctx, arjun.ID, "Maya"); !errors.Is(err, ErrChanged) {
+		t.Errorf("blocking twice: %v", err)
+	}
+	mustDo(t, s.Unblock(ctx, arjun.ID, "Maya"))
+	if err := s.Unblock(ctx, arjun.ID, "Maya"); !errors.Is(err, ErrChanged) {
+		t.Errorf("unblocking twice: %v", err)
+	}
+	session(t, s, "a", arjun.ID)
+	mustDo(t, s.ResetPassword(ctx, arjun.ID, "temporary", "Maya"))
+	if p := byName(t, s, "Arjun"); p.PasswordHash != "temporary" || !p.MustChoosePassword() || p.State != StateAccepted || signedIn(s, "a") {
+		t.Errorf("after a reset: %+v", p)
+	}
+
+	mustDo(t, s.SetAdmin(ctx, "Maya", "new"))
+	for name, err := range map[string]error{"block": s.Block(ctx, maya.ID, "Maya"), "reset": s.ResetPassword(ctx, maya.ID, "x", "Maya")} {
+		if !errors.Is(err, ErrIsAdmin) {
+			t.Errorf("%s an admin: %v, want ErrIsAdmin", name, err)
+		}
+	}
+	want := []string{"Maya accept Arjun", "Maya block Arjun", "Maya unblock Arjun", "Maya reset-password Arjun", "Server computer set-admin Maya"}
+	if got := did(t, s); !reflect.DeepEqual(got, want) {
+		t.Errorf("activity %q, want %q", got, want)
+	}
+}
+
+// DES-006, Failure handling: a change is undone when its activity entry
+// cannot be saved.
+func TestChangeNeedsItsActivityEntry(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	p := signUp(t, s, "Priya")
+	mustDo(t, s.SaveCurrent(ctx, 1, []byte(`{}`)))
+	_, err := s.pool.Exec(ctx, `ALTER TABLE admin_activity ADD CONSTRAINT broken CHECK (false) NOT VALID`)
+	mustDo(t, err)
+	t.Cleanup(func() { _, _ = s.pool.Exec(ctx, `ALTER TABLE admin_activity DROP CONSTRAINT IF EXISTS broken`) })
+	for name, err := range map[string]error{
+		"accept":  s.Accept(ctx, p.ID, "Maya"),
+		"decline": s.Decline(ctx, p.ID, "Maya"),
+		"reset":   s.ResetPassword(ctx, p.ID, "x", "Maya"),
+		"admin":   s.SetAdmin(ctx, "Priya", "x"),
+		"end":     s.EndGameByAdmin(ctx, "Maya", "Arjun"),
+		"flag":    s.SetFeatureFlag(ctx, feature.SignUps, "New sign-ups", feature.Change{By: "Maya", At: time.Now()}),
+	} {
+		if err == nil {
+			t.Errorf("%s succeeded without an activity entry", name)
+		}
+	}
+	if got := byName(t, s, "Priya"); got != p {
+		t.Errorf("Priya changed to %+v", got)
+	}
+	if _, _, ok, _ := s.LoadCurrent(ctx); !ok {
+		t.Error("the game was ended")
+	}
+	if f, _ := s.FeatureFlags(ctx); len(f) != 0 {
+		t.Errorf("flags %v", f)
+	}
+}
+
+// REQ-012-AC1
+func TestAdmins(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	p := signUp(t, s, "Maya")
+	session(t, s, "m", p.ID)
+	if err := s.SetAdmin(ctx, "Nobody", "x"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown name: %v", err)
+	}
+	mustDo(t, s.SetAdmin(ctx, "maya", "new"))
+	if p := byName(t, s, "Maya"); !p.Admin || p.State != StateAccepted || p.PasswordHash != "new" || p.MustChoosePassword() || signedIn(s, "m") {
+		t.Errorf("after set: %+v", p)
+	}
+	if names, err := s.Admins(ctx); err != nil || !reflect.DeepEqual(names, []string{"Maya"}) {
+		t.Errorf("Admins = %v, %v", names, err)
+	}
+	session(t, s, "m", p.ID)
+	mustDo(t, s.RemoveAdmin(ctx, "Maya"))
+	if p := byName(t, s, "Maya"); p.Admin || p.State != StateAccepted || signedIn(s, "m") {
+		t.Errorf("after remove: %+v", p)
+	}
+	if err := s.RemoveAdmin(ctx, "Maya"); !errors.Is(err, ErrChanged) {
+		t.Errorf("remove twice: %v", err)
+	}
+}
+
+// REQ-004-AC8, AC10, REQ-012-AC5
+func TestSetPasswordAndAdminUntil(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	p := signUp(t, s, "Maya")
+	mustDo(t, s.ResetPassword(ctx, p.ID, "temporary", "Admin"))
+	session(t, s, "here", p.ID)
+	session(t, s, "there", p.ID)
+	if err := s.SetPassword(ctx, p.ID, "out of date", "new", "here"); !errors.Is(err, ErrChanged) || !signedIn(s, "there") {
+		t.Errorf("changing from an old hash: %v", err)
+	}
+	mustDo(t, s.SetPassword(ctx, p.ID, "temporary", "new", "here"))
+	if got := byName(t, s, "Maya"); got.PasswordHash != "new" || got.MustChoosePassword() {
+		t.Errorf("after choosing: %+v", got)
+	}
+	if !signedIn(s, "here") || signedIn(s, "there") {
+		t.Error("want only the session that changed the password kept")
+	}
+	mustDo(t, s.RehashPassword(ctx, p.ID, "new", "newer"))
+	if got := byName(t, s, "Maya"); got.PasswordHash != "newer" || !signedIn(s, "here") {
+		t.Errorf("after rehash: %+v", got)
+	}
+
+	until := time.Now().Add(30 * time.Minute).Truncate(time.Millisecond)
+	mustDo(t, s.SetAdminUntil(ctx, "here", until))
+	if got, _ := s.SessionByToken(ctx, "here", time.Now()); !got.AdminUntil.Equal(until) {
+		t.Errorf("AdminUntil %v, want %v", got.AdminUntil, until)
+	}
+	mustDo(t, s.SetAdminUntil(ctx, "here", time.Time{}))
+	if got, _ := s.SessionByToken(ctx, "here", time.Now()); !got.AdminUntil.IsZero() {
+		t.Errorf("AdminUntil %v after closing", got.AdminUntil)
+	}
+}
+
+// REQ-012-AC6: waiting sign-ups first, oldest first, then by name.
+func TestUsersInPages(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	for _, n := range []string{"zoe", "Ben", "Maya", "arjun", "Late", "Early_100%"} {
+		p := signUp(t, s, n)
+		if n != "zoe" && n != "Ben" {
+			mustDo(t, s.Accept(ctx, p.ID, "Admin"))
+		}
+	}
+	want := []string{"zoe", "Ben", "arjun", "Early_100%", "Late", "Maya"}
+	for limit := 1; limit <= 7; limit++ {
+		var got []string
+		after := ""
+		for {
+			users, next, err := s.Users(ctx, "", after, limit)
+			mustDo(t, err)
+			for _, u := range users {
+				got = append(got, u.Name)
+			}
+			if after = next; next == "" {
+				break
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%d at a time: %q, want %q", limit, got, want)
+		}
+	}
+	for search, want := range map[string]int{"MA": 1, "a": 4, "%": 1, "_": 1, "nobody": 0} {
+		if users, _, err := s.Users(ctx, search, "", 50); err != nil || len(users) != want {
+			t.Errorf("search %q found %d (%v), want %d", search, len(users), err, want)
+		}
+	}
+	if n, err := s.WaitingCount(ctx); err != nil || n != 2 {
+		t.Errorf("WaitingCount = %d, %v", n, err)
+	}
+	for _, bad := range []string{"x", "w", "wx", "7"} {
+		if _, _, err := s.Users(ctx, "", bad, 5); !errors.Is(err, ErrCursor) {
+			t.Errorf("cursor %q: %v, want ErrCursor", bad, err)
+		}
+	}
+}
+
+// REQ-013-AC1, AC3, REQ-012-AC11, AC12
+func TestFlagsGameEndAndActivity(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	at := time.Now().Truncate(time.Millisecond)
+	for _, on := range []bool{false, true, false} {
+		mustDo(t, s.SetFeatureFlag(ctx, feature.SignUps, "New sign-ups", feature.Change{On: on, By: "Maya", At: at}))
+	}
+	flags, err := s.FeatureFlags(ctx)
+	if c := flags[feature.SignUps]; err != nil || len(flags) != 1 || c.On || c.By != "Maya" || !c.At.Equal(at) {
+		t.Errorf("FeatureFlags = %+v, %v", flags, err)
+	}
+	mustDo(t, s.SaveCurrent(ctx, 1, []byte(`{}`)))
+	mustDo(t, s.EndGameByAdmin(ctx, "Maya", "Arjun"))
+	if _, _, ok, _ := s.LoadCurrent(ctx); ok {
+		t.Error("the game is still saved")
+	}
+	want := []string{"Maya feature-off New sign-ups", "Maya feature-on New sign-ups", "Maya feature-off New sign-ups", "Maya end-game Arjun"}
+	if got := did(t, s); !reflect.DeepEqual(got, want) {
+		t.Errorf("activity %q, want %q", got, want)
+	}
+	page, more, err := s.AdminActivity(ctx, 0, 3)
+	if err != nil || !more || len(page) != 3 {
+		t.Fatalf("first page %v %v %v", page, more, err)
+	}
+	if rest, more, _ := s.AdminActivity(ctx, page[2].ID, 3); more || len(rest) != 1 {
+		t.Errorf("second page %v %v", rest, more)
+	}
+}

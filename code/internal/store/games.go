@@ -285,13 +285,15 @@ type PlayerSummary struct {
 	Games        []PlayerGame `json:"games"`
 }
 
-// PlayerSummary returns a player's totals and games, newest first.
+// PlayerSummary returns a player's totals and games, newest first. A player
+// who waits for an admin is not found, so their name stays private
+// (REQ-011-AC7).
 func (s *Store) PlayerSummary(ctx context.Context, id int64) (PlayerSummary, error) {
 	p := PlayerSummary{ID: id, Games: []PlayerGame{}}
 	err := s.pool.QueryRow(ctx, `SELECT p.name, COUNT(r.game_id), COUNT(*) FILTER (WHERE r.won),
 			COALESCE(SUM(r.score), 0), MIN(r.uno_ms), MIN(r.finish_ms)
 		FROM players p LEFT JOIN results r ON r.player_id = p.id
-		WHERE p.id = $1 GROUP BY p.id, p.name`, id).
+		WHERE p.id = $1 AND p.state <> 'waiting' GROUP BY p.id, p.name`, id).
 		Scan(&p.Name, &p.Played, &p.Won, &p.TotalScore, &p.BestUnoMs, &p.BestFinishMs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return PlayerSummary{}, ErrNotFound

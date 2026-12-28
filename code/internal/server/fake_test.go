@@ -1,0 +1,250 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
+	"github.com/jigneshvasoya/uno-game/code/internal/store"
+)
+
+// fakeStore keeps players, sessions, flags and the current game in memory.
+// History queries return what FinishGame recorded, without ranking logic,
+// which internal/store tests against PostgreSQL.
+type fakeStore struct {
+	mu       sync.Mutex
+	nextID   int64
+	players  map[int64]store.Player
+	sessions map[string]fakeSession
+	flags    map[string]feature.Change
+	activity []store.Activity
+	current  []byte
+	version  int64
+	finished int64
+	themes   map[int64]string
+	broken   bool // changes fail
+}
+
+type fakeSession struct {
+	player     int64
+	expires    time.Time
+	adminUntil time.Time
+}
+
+var errBroken = errors.New("fake store: down")
+
+func newFakeStore() *fakeStore {
+	return &fakeStore{
+		players: map[int64]store.Player{}, sessions: map[string]fakeSession{},
+		flags: map[string]feature.Change{}, themes: map[int64]string{},
+	}
+}
+
+func (f *fakeStore) lock() func() { f.mu.Lock(); return f.mu.Unlock }
+
+func (f *fakeStore) Ping(context.Context) error { return nil }
+
+func (f *fakeStore) CreatePlayer(_ context.Context, name, hash string) (store.Player, error) {
+	defer f.lock()()
+	for _, p := range f.players {
+		if strings.EqualFold(p.Name, name) {
+			return store.Player{}, store.ErrNameTaken
+		}
+	}
+	f.nextID++
+	p := store.Player{ID: f.nextID, Name: name, PasswordHash: hash, SecretKind: store.SecretPassword, State: store.StateWaiting}
+	f.players[p.ID] = p
+	return p, nil
+}
+
+func (f *fakeStore) PlayerByName(_ context.Context, name string) (store.Player, error) {
+	defer f.lock()()
+	for _, p := range f.players {
+		if strings.EqualFold(p.Name, name) {
+			return p, nil
+		}
+	}
+	return store.Player{}, store.ErrNotFound
+}
+
+// set changes a player directly, as the server command or an older release
+// would.
+func (f *fakeStore) set(name string, change func(p *store.Player)) {
+	p, err := f.PlayerByName(context.Background(), name)
+	if err != nil {
+		panic(name + ": " + err.Error())
+	}
+	change(&p)
+	defer f.lock()()
+	f.players[p.ID] = p
+}
+
+func (f *fakeStore) CreateSession(_ context.Context, hash string, id int64, expires time.Time) error {
+	defer f.lock()()
+	f.sessions[hash] = fakeSession{player: id, expires: expires}
+	return nil
+}
+
+func (f *fakeStore) SessionByToken(_ context.Context, hash string, now time.Time) (store.Session, error) {
+	defer f.lock()()
+	s, ok := f.sessions[hash]
+	if !ok || !s.expires.After(now) {
+		return store.Session{}, store.ErrNotFound
+	}
+	return store.Session{Player: f.players[s.player], AdminUntil: s.adminUntil}, nil
+}
+
+func (f *fakeStore) DeleteSession(_ context.Context, hash string, _ time.Time) error {
+	defer f.lock()()
+	delete(f.sessions, hash)
+	return nil
+}
+
+func (f *fakeStore) endSessions(id int64, keep string) {
+	for hash, s := range f.sessions {
+		if s.player == id && hash != keep {
+			delete(f.sessions, hash)
+		}
+	}
+}
+
+func (f *fakeStore) SetPassword(_ context.Context, id int64, oldHash, newHash, keep string) error {
+	defer f.lock()()
+	p := f.players[id]
+	if p.PasswordHash != oldHash {
+		return store.ErrChanged
+	}
+	p.PasswordHash, p.SecretKind = newHash, store.SecretPassword
+	f.players[id] = p
+	f.endSessions(id, keep)
+	return nil
+}
+
+func (f *fakeStore) RehashPassword(_ context.Context, id int64, _, newHash string) error {
+	defer f.lock()()
+	p := f.players[id]
+	p.PasswordHash = newHash
+	f.players[id] = p
+	return nil
+}
+
+func (f *fakeStore) SetAdminUntil(_ context.Context, hash string, until time.Time) error {
+	defer f.lock()()
+	if s, ok := f.sessions[hash]; ok {
+		s.adminUntil = until
+		f.sessions[hash] = s
+	}
+	return nil
+}
+
+func (f *fakeStore) Users(_ context.Context, search, after string, _ int) ([]store.User, string, error) {
+	defer f.lock()()
+	if after != "" {
+		return nil, "", store.ErrCursor
+	}
+	out := []store.User{}
+	for id := int64(1); id <= f.nextID; id++ {
+		if p, ok := f.players[id]; ok && strings.Contains(strings.ToLower(p.Name), strings.ToLower(search)) {
+			out = append(out, store.User{ID: p.ID, Name: p.Name, State: p.State, Admin: p.Admin})
+		}
+	}
+	return out, "", nil
+}
+
+func (f *fakeStore) WaitingCount(context.Context) (int, error) {
+	defer f.lock()()
+	n := 0
+	for _, p := range f.players {
+		if p.State == store.StateWaiting {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (f *fakeStore) record(actor, action, target string) {
+	f.activity = append(f.activity, store.Activity{ID: int64(len(f.activity) + 1), Actor: actor, Action: action, Target: target})
+}
+
+func (f *fakeStore) change(id int64, actor, action, from string, change func(p *store.Player)) error {
+	defer f.lock()()
+	p, ok := f.players[id]
+	switch {
+	case f.broken:
+		return errBroken
+	case !ok || from != "" && p.State != from && !p.Admin:
+		return store.ErrChanged
+	case p.Admin:
+		return store.ErrIsAdmin
+	}
+	change(&p)
+	f.players[id] = p
+	f.record(actor, action, p.Name)
+	return nil
+}
+
+func (f *fakeStore) Accept(_ context.Context, id int64, actor string) error {
+	return f.change(id, actor, store.ActionAccept, store.StateWaiting, func(p *store.Player) { p.State = store.StateAccepted })
+}
+
+func (f *fakeStore) Decline(_ context.Context, id int64, actor string) error {
+	err := f.change(id, actor, store.ActionDecline, store.StateWaiting, func(*store.Player) { f.endSessions(id, "") })
+	if err == nil {
+		defer f.lock()()
+		delete(f.players, id)
+	}
+	return err
+}
+
+func (f *fakeStore) Block(_ context.Context, id int64, actor string) error {
+	return f.change(id, actor, store.ActionBlock, store.StateAccepted, func(p *store.Player) {
+		p.State = store.StateBlocked
+		f.endSessions(id, "")
+	})
+}
+
+func (f *fakeStore) Unblock(_ context.Context, id int64, actor string) error {
+	return f.change(id, actor, store.ActionUnblock, store.StateBlocked, func(p *store.Player) { p.State = store.StateAccepted })
+}
+
+func (f *fakeStore) ResetPassword(_ context.Context, id int64, hash, actor string) error {
+	return f.change(id, actor, store.ActionResetPassword, "", func(p *store.Player) {
+		p.PasswordHash, p.SecretKind = hash, store.SecretTemporary
+		f.endSessions(id, "")
+	})
+}
+
+func (f *fakeStore) AdminActivity(_ context.Context, before int64, _ int) ([]store.Activity, bool, error) {
+	defer f.lock()()
+	out := []store.Activity{}
+	for i := len(f.activity) - 1; i >= 0; i-- {
+		if a := f.activity[i]; before == 0 || a.ID < before {
+			out = append(out, a)
+		}
+	}
+	return out, false, nil
+}
+
+func (f *fakeStore) FeatureFlags(context.Context) (map[string]feature.Change, error) {
+	return nil, nil
+}
+
+func (f *fakeStore) SetFeatureFlag(_ context.Context, id, name string, c feature.Change) error {
+	defer f.lock()()
+	if f.broken {
+		return errBroken
+	}
+	f.flags[id] = c
+	f.record(c.By, "feature", name)
+	return nil
+}
+
+func (f *fakeStore) EndGameByAdmin(_ context.Context, admin, starter string) error {
+	defer f.lock()()
+	f.current = nil
+	f.record(admin, store.ActionEndGame, starter)
+	return nil
+}

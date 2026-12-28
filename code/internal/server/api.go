@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
 	"github.com/jigneshvasoya/uno-game/code/internal/store"
 	"github.com/jigneshvasoya/uno-game/code/internal/table"
 )
@@ -18,11 +20,16 @@ import (
 const gamesPage = 20
 
 type api struct {
-	store     Store
-	table     *table.Table
-	limits    *limiter
-	now       func() time.Time
-	keepAlive time.Duration
+	store    Store
+	table    *table.Table
+	features *feature.Flags
+	limits   *limiter
+	// adminLimits counts wrong passwords for the admin area on their own, so
+	// that tries on the public sign-in form cannot lock it (DES-006).
+	adminLimits *limiter
+	streams     *hub
+	now         func() time.Time
+	keepAlive   time.Duration
 }
 
 // tableCall runs a table change and answers 204, or the table's refusal.
@@ -75,20 +82,39 @@ func (a *api) setTheme(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// events streams the viewer's table views as server-sent events (ADR-002).
-// The first view is sent at once, so one message restores the table after a
+// events streams the viewer's account, the features that are on and their
+// table views as server-sent events (ADR-002; DES-005, Two new events). All
+// three are sent at once, so opening the stream restores the page after a
 // refresh (REQ-008). A seated player counts as connected while it is open.
+//
+// The stream ends when the viewer's account changes. The browser opens it
+// again by itself and gets the new account.
 func (a *api) events(c *gin.Context) {
-	var viewer int64
-	if p, ok, err := a.currentPlayer(c); err == nil && ok {
-		viewer = p.ID
+	st := a.streams.open(tokenOf(c))
+	defer a.streams.remove(st)
+	acc, err := a.attach(c, st)
+	if err != nil {
+		unavailable(c)
+		return
 	}
+	var viewer int64
+	if acc != nil && acc.State == store.StateAccepted && !acc.MustChoosePassword {
+		viewer = acc.ID
+	}
+
 	h := c.Writer.Header()
 	h.Set("Content-Type", "text/event-stream")
 	h.Set("Cache-Control", "no-cache")
 	h.Set("Connection", "keep-alive")
 	h.Set("X-Accel-Buffering", "no") // ask proxies not to buffer
 	c.Status(http.StatusOK)
+	// The browser reconnects one second after the stream ends.
+	if _, err := fmt.Fprint(c.Writer, "retry: 1000\n"); err != nil {
+		return
+	}
+	if !sendEvent(c, "account", acc) || !sendEvent(c, "features", a.features.Values()) {
+		return
+	}
 
 	sub := a.table.Subscribe(viewer)
 	defer a.table.Unsubscribe(sub)
@@ -98,18 +124,76 @@ func (a *api) events(c *gin.Context) {
 		select {
 		case <-c.Request.Context().Done():
 			return
-		case view := <-sub.C:
-			if _, err := fmt.Fprintf(c.Writer, "event: view\ndata: %s\n\n", view); err != nil {
+		case <-st.closed:
+			return
+		case <-st.features:
+			if !sendEvent(c, "features", a.features.Values()) {
 				return
 			}
-			c.Writer.Flush()
+		case view := <-sub.C:
+			if !sendRaw(c, "view", view) {
+				return
+			}
 		case <-tick.C:
+			// Catches sessions that expired or that the admin command ended.
+			if now, err := a.readAccount(c); err == nil && !sameAccount(now, acc) {
+				return
+			}
 			if _, err := fmt.Fprint(c.Writer, ": keep-alive\n\n"); err != nil {
 				return
 			}
 			c.Writer.Flush()
 		}
 	}
+}
+
+// attach reads the account for a stream. When any account changed while it
+// was read, it reads again, so that no change is missed.
+func (a *api) attach(c *gin.Context, st *stream) (*account, error) {
+	for {
+		seen := a.streams.changes()
+		acc, err := a.readAccount(c)
+		if err != nil {
+			return nil, err
+		}
+		var player int64
+		if acc != nil {
+			player = acc.ID
+		}
+		if a.streams.attach(st, player, seen) {
+			return acc, nil
+		}
+	}
+}
+
+// readAccount returns the viewer's account, or nil for a visitor.
+func (a *api) readAccount(c *gin.Context) (*account, error) {
+	s, ok, err := a.session(c)
+	if err != nil || !ok {
+		return nil, err
+	}
+	acc := accountOf(s.Player)
+	return &acc, nil
+}
+
+func sameAccount(a, b *account) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func sendEvent(c *gin.Context, name string, body any) bool {
+	data, err := json.Marshal(body)
+	return err == nil && sendRaw(c, name, data)
+}
+
+func sendRaw(c *gin.Context, name string, data []byte) bool {
+	if _, err := fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", name, data); err != nil {
+		return false
+	}
+	c.Writer.Flush()
+	return true
 }
 
 func idParam(c *gin.Context) (int64, bool) {

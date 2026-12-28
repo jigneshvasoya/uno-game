@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/jigneshvasoya/uno-game/code/internal/feature"
 	"github.com/jigneshvasoya/uno-game/code/internal/table"
 )
 
@@ -36,9 +37,11 @@ type Options struct {
 	// stream. Zero means 20 seconds (ADR-002).
 	KeepAlive time.Duration
 	// Store holds players, sessions and history, and Table runs the game.
-	// Without both, the API routes answer 501.
-	Store Store
-	Table *table.Table
+	// Features are the flags admins switch. Without all three, the API
+	// routes answer 501.
+	Store    Store
+	Table    *table.Table
+	Features *feature.Flags
 	// Now is the clock for sessions and sign-in limits; nil means time.Now.
 	Now func() time.Time
 }
@@ -63,12 +66,17 @@ func New(opts Options) (http.Handler, error) {
 	}
 	r.Use(checkOrigin)
 	group := r.Group("/api")
-	if opts.Store == nil || opts.Table == nil {
+	if opts.Store == nil || opts.Table == nil || opts.Features == nil {
 		for _, rt := range routes {
 			group.Handle(rt[0], rt[1], notImplemented)
 		}
 	} else {
-		a := &api{store: opts.Store, table: opts.Table, limits: newLimiter(opts.Now), now: opts.Now, keepAlive: opts.KeepAlive}
+		opts.Table.UseFeatures(opts.Features)
+		a := &api{
+			store: opts.Store, table: opts.Table, features: opts.Features,
+			limits: newLimiter(opts.Now), adminLimits: newLimiter(opts.Now), streams: newHub(),
+			now: opts.Now, keepAlive: opts.KeepAlive,
+		}
 
 		// Anyone.
 		group.POST("/players", a.createPlayer)
@@ -76,12 +84,17 @@ func New(opts Options) (http.Handler, error) {
 		group.POST("/session", a.signIn)
 		group.DELETE("/session", a.signOut)
 		group.GET("/events", a.events)
-		group.GET("/games", a.games)
-		group.GET("/games/:id", a.game)
-		group.GET("/players/:id", a.player)
-		group.GET("/ranking", a.ranking)
 
-		// Signed-in players.
+		// Anyone, unless the public history is turned off (REQ-013-AC10).
+		group.GET("/games", a.requireHistory, a.games)
+		group.GET("/games/:id", a.requireHistory, a.game)
+		group.GET("/players/:id", a.requireHistory, a.player)
+		group.GET("/ranking", a.requireHistory, a.ranking)
+
+		// Signed-in players, also before an admin accepts them.
+		group.PUT("/session/password", a.requireSession, a.choosePassword)
+
+		// Players an admin has accepted.
 		game := group.Group("/game", a.requirePlayer)
 		game.POST("/join", a.tableCall(a.table.Join))
 		game.POST("/leave", a.tableCall(a.table.Leave))
@@ -91,6 +104,8 @@ func New(opts Options) (http.Handler, error) {
 		game.POST("/end", a.tableCall(a.table.End))
 		game.POST("/actions", a.act)
 		game.POST("/theme", a.setTheme)
+
+		a.adminRoutes(group.Group("/admin", noStore, a.requireAdmin))
 	}
 
 	r.NoMethod(func(c *gin.Context) {
@@ -106,7 +121,7 @@ var routes = [][2]string{
 	{"GET", "/events"}, {"GET", "/games"}, {"GET", "/games/:id"}, {"GET", "/players/:id"},
 	{"GET", "/ranking"}, {"POST", "/game/join"}, {"POST", "/game/leave"}, {"POST", "/game/start"},
 	{"POST", "/game/pause"}, {"POST", "/game/resume"}, {"POST", "/game/end"}, {"POST", "/game/actions"},
-	{"POST", "/game/theme"},
+	{"POST", "/game/theme"}, {"PUT", "/session/password"},
 }
 
 // apiError is the error body from DES-001, Errors.

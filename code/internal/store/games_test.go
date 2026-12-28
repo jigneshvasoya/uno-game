@@ -16,7 +16,7 @@ func openClean(t *testing.T) *Store {
 	}
 	t.Cleanup(s.Close)
 	if _, err := s.pool.Exec(context.Background(),
-		`TRUNCATE results, games, sessions, players, current_game RESTART IDENTITY`); err != nil {
+		`TRUNCATE results, games, sessions, players, current_game, feature_flags, admin_activity RESTART IDENTITY`); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -44,24 +44,17 @@ func TestPlayersAndSessions(t *testing.T) {
 	if err := s.CreateSession(ctx, "tok", p.ID, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.SessionPlayer(ctx, "tok", now); err != nil || got.Name != "Maya" {
-		t.Fatalf("SessionPlayer = %+v, %v", got, err)
+	if got, err := s.SessionByToken(ctx, "tok", now); err != nil || got.Player.Name != "Maya" || !got.AdminUntil.IsZero() {
+		t.Fatalf("SessionByToken = %+v, %v", got, err)
 	}
-	if _, err := s.SessionPlayer(ctx, "tok", now.Add(2*time.Hour)); !errors.Is(err, ErrNotFound) {
+	if _, err := s.SessionByToken(ctx, "tok", now.Add(2*time.Hour)); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expired session: %v", err)
 	}
 	if err := s.DeleteSession(ctx, "tok", now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SessionPlayer(ctx, "tok", now); !errors.Is(err, ErrNotFound) {
+	if _, err := s.SessionByToken(ctx, "tok", now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("deleted session: %v", err)
-	}
-	// REQ-004-AC6: a reset PIN keeps the player.
-	if err := s.SetPinHash(ctx, "MAYA", "new"); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := s.PlayerByName(ctx, "Maya"); got.PinHash != "new" || got.ID != p.ID {
-		t.Fatalf("after reset: %+v", got)
 	}
 }
 
@@ -96,6 +89,9 @@ func TestHistoryAndRanking(t *testing.T) {
 	for _, n := range []string{"Maya", "Arjun", "Sofia", "Ben"} {
 		p, err := s.CreatePlayer(ctx, n, "h")
 		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Accept(ctx, p.ID, "Admin"); err != nil {
 			t.Fatal(err)
 		}
 		ids[n] = p.ID
@@ -164,6 +160,13 @@ func TestHistoryAndRanking(t *testing.T) {
 		t.Fatalf("PlayerSummary = %+v, %v", p, err)
 	}
 	newbie, _ := s.CreatePlayer(ctx, "New", "h")
+	// REQ-011-AC7: a waiting player's name is private.
+	if _, err := s.PlayerSummary(ctx, newbie.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("waiting player's page: %v", err)
+	}
+	if err := s.Accept(ctx, newbie.ID, "Maya"); err != nil {
+		t.Fatal(err)
+	}
 	if p, err := s.PlayerSummary(ctx, newbie.ID); err != nil || p.Rank != nil || p.Played != 0 {
 		t.Fatalf("new player summary %+v, %v", p, err)
 	}
