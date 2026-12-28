@@ -3,6 +3,8 @@
 # results, the risk register, and reports made for the code being released. It
 # reads documents only; the release skill lists the checks a person or an agent
 # has to make. Exits 1 when something is not ready, 2 when it cannot check.
+# check() calls the functions by name, and the backquotes are Markdown.
+# shellcheck disable=SC2329,SC2016
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 table=design/traceability.md
