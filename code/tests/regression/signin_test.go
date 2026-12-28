@@ -134,13 +134,17 @@ func TestWrongPinsBehindProxyBlockOnlyTheirAddress(t *testing.T) {
 // SEC-004: the stack published plain HTTP on every network interface, so PINs
 // and session cookies could be read on the network.
 func TestStackIsPublishedOnThisComputerOnly(t *testing.T) {
-	ports := regexp.MustCompile(`(?m)^ *- "([^"]*:\d+)"$`).FindAllStringSubmatch(readCompose(t), -1)
-	if len(ports) == 0 {
-		t.Fatal("no published ports found in compose.yaml")
+	compose := readCompose(t)
+	lists := regexp.MustCompile(`(?m)^    ports:.*\n(?:      .*\n)+`).FindAllString(compose, -1)
+	if len(lists) == 0 || len(lists) != strings.Count(compose, "ports:") {
+		t.Fatalf("read %d port lists of %d", len(lists), strings.Count(compose, "ports:"))
 	}
-	for _, p := range ports {
-		if !strings.HasPrefix(p[1], "127.0.0.1:") {
-			t.Errorf("port %s is published beyond this computer", p[1])
+	for _, list := range lists {
+		for _, line := range strings.Split(strings.TrimSpace(list), "\n")[1:] {
+			line = strings.TrimSpace(line)
+			if !strings.HasPrefix(line, "#") && !strings.HasPrefix(line, `- "127.0.0.1:`) {
+				t.Errorf("port %s is not bound to this computer", line)
+			}
 		}
 	}
 }
