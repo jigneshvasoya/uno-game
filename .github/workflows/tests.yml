@@ -45,14 +45,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ steps.versions.outputs.node }}
+      # Its passwords are random, end with this run and are never printed.
       - name: Start a throwaway stack
         run: |
-          admin="$(openssl rand -hex 16)"
-          echo "::add-mask::$admin"
           {
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
             echo "ADMIN_NAME=Admin"
-            echo "ADMIN_PASSWORD=$admin"
+            echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
             echo "SAMPLE_USERS=true"
           } > code/docker/.env
           scripts/stack.sh rebuild
