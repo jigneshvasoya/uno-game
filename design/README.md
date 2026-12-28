@@ -21,7 +21,7 @@
 | [ADR-007](decisions/ADR-007-pregenerated-theme-images.md) | Ship each card theme as generated image files | Accepted |
 | [ADR-008](decisions/ADR-008-https-proxy.md) | Add HTTPS with Traefik in the Compose stack | Accepted |
 | [ADR-009](decisions/ADR-009-name-and-password.md) | Identify players by name and password (supersedes ADR-004) | Accepted |
-| [ADR-010](decisions/ADR-010-built-in-feature-flags.md) | Keep feature flags in the game\'s own database | Accepted |
+| [ADR-010](decisions/ADR-010-built-in-feature-flags.md) | Keep feature flags in the game's own database | Accepted |
 
 [Traceability](traceability.md) links every requirement to its design, code and tests.
 
