@@ -223,11 +223,8 @@ The owner answered these questions on 2026-12-28:
 - **Unused PINs (T19):** they [stop working](../../requirements/inbox/2026-12-28-pin-end-approval.md) 30 days after the update. The player then asks an admin for a reset.
 - **Names at the table (T23):** visitors do not see them while the public history is off.
 
-The last three are recorded in the [answers](../../requirements/inbox/2026-12-28-threat-model-answers.md).
+Those on T18, T19 and T23 are recorded in the [answers](../../requirements/inbox/2026-12-28-threat-model-answers.md).
 
-Open for the owner:
-
-- **Dishonest admin (T22):** the owner accepted this risk on 2026-12-28.
-- **Password in `.env` returns (T25):** the owner accepted this risk on 2026-12-28.
+No question is open for the owner.
 
 Review this model when the site gets a public address, when the sign-in method changes, or when more than one table is allowed.
