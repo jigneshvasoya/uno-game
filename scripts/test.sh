@@ -12,7 +12,7 @@ case "$suite" in
       echo "npm not found: skipping the web client's tests"
     fi ;;
   smoke|uat|regression)
-    if ! find "tests/$suite" -name '*_test.go' | grep -q .; then
+    if [[ -z "$(find "tests/$suite" -name '*_test.go')" ]]; then
       echo "no $suite tests yet"
       exit 0
     fi

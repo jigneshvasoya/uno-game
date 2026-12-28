@@ -12,6 +12,7 @@ A multiplayer UNO game for the web: a Go server (Gin) with a React client, stori
 - [Design](#design)
 - [Code](#code)
 - [Build, run and test scripts](#build-run-and-test-scripts)
+- [Security](#security)
 - [Knowledge base](#knowledge-base)
 - [Agents and workflow](#agents-and-workflow)
 
@@ -33,7 +34,9 @@ Open <http://localhost:8080>. [`scripts/stack.sh`](scripts/README.md) wraps the 
 | [`requirements/`](requirements/README.md) | Raw asks and structured feature requirements | `requirements-agent` |
 | [`design/`](design/README.md) | Designs, decision records, diagrams, traceability | `design-agent` |
 | [`code/`](code/README.md) | Go server, React client, Docker files and tests | `development-agent`, `build-agent`, `test-agent` |
-| [`scripts/`](scripts/README.md) | Build, run, stack and test scripts | `build-agent` |
+| [`scripts/`](scripts/README.md) | Build, run, stack, test and security scan scripts | `build-agent` |
+| [`.github/workflows/`](.github/workflows/), [`.githooks/`](.githooks/) | The Security workflow and the gitleaks commit hook | `build-agent` |
+| [`security/`](security/README.md) | Threat model, scan reports, SOC 2 records, risk register | `threat-model-agent`, `static-analysis-agent`, `image-scan-agent`, `soc2-agent` |
 | [`knowledge-base/`](knowledge-base/README.md) | UNO rule sources, notes and the reference card deck | `kb-agent` |
 | [`.claude/agents/`](.claude/agents/) | Agent definitions | project owner |
 | [`.claude/skills/`](.claude/skills/) | Skills the agents use | `kb-agent` for knowledge-base skills, otherwise project owner |
@@ -68,8 +71,17 @@ The [code README](code/README.md) lists the configuration variables, such as `PO
 | `scripts/run.sh` | Run the server locally (`PORT`, default 8080; `DATABASE_URL` required) |
 | `scripts/stack.sh [up\|rebuild\|status\|logs\|down]` | Manage the Docker Compose stack |
 | `scripts/test.sh [unit\|smoke\|uat\|regression\|full]` | Run tests (default `full`). Set `TEST_DATABASE_URL` to include the store tests. |
+| `scripts/security.sh [secrets\|staged\|code\|deps\|image\|lint\|full]` | Run the security scans in Docker (default `full`) |
 
 Running without Docker needs Go (the version in [`code/docker/Dockerfile`](code/docker/Dockerfile)), Node for the client, and a PostgreSQL database. See the [scripts README](scripts/README.md) and the [tests README](code/tests/README.md).
+
+## Security
+
+[`security/`](security/README.md) holds the threat model, the latest scan reports, the SOC 2 control matrix and the [risk register](security/risk-register.md) of open findings. `scripts/security.sh` runs the scanners (gitleaks, golangci-lint with gosec, Semgrep, govulncheck, Trivy, hadolint), and the [Security workflow](.github/workflows/security.yml) runs them on every pull request. Turn on the hook that stops secrets from being committed once in each clone:
+
+```sh
+git config core.hooksPath .githooks
+```
 
 ## Knowledge base
 
@@ -89,17 +101,31 @@ flowchart LR
   KB --> C
   T -. defects .-> C
   T -. gaps .-> R
+  T --> V[review-agent] --> M[/Owner merges/]
+  SA[threat-model, static-analysis,<br>image-scan and soc2 agents] --> SEC[(security)]
+  SEC --> V
+  V -. blocking findings .-> C
 
   classDef input fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
   classDef agent fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
   classDef kb fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
-  class ask input
-  class R,D,C,B,T agent
-  class K,KB kb
+  class ask,M input
+  class R,D,C,B,T,V,SA agent
+  class K,KB,SEC kb
 ```
 
 1. Put a raw ask in `requirements/inbox/`.
 2. Have each agent do its stage, for example `Use the requirements-agent to process requirements/inbox/my-ask.md`.
 3. Review and approve the result before starting the next stage. Only the project owner approves.
 
-Pull requests follow the [`github-pr` skill](.claude/skills/github-pr/SKILL.md): each one needs an assignee and a label, and is merged only on the owner's ask.
+Five more agents check the work without changing it:
+
+| Agent | Checks |
+|---|---|
+| `threat-model-agent` | How the design and code could be attacked |
+| `static-analysis-agent` | Code, packages and git history, for flaws and secrets |
+| `image-scan-agent` | Docker images, Dockerfile and Compose settings |
+| `soc2-agent` | Controls and evidence against the SOC 2 criteria |
+| `review-agent` | Each change before it merges: tests, scans and code practice |
+
+Pull requests follow the [`github-pr` skill](.claude/skills/github-pr/SKILL.md): each one needs passing tests and security scans, a `review-agent` review when it changes code, scripts, Docker files or workflows, an assignee and a label. It is merged only on the owner's ask.

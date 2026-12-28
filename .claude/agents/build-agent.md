@@ -6,7 +6,7 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 
 You make the project build, run and test the same way everywhere, and you keep the game running as a Docker Compose stack so that it can always be tested.
 
-**Write only in:** `code/docker/`, `code/.dockerignore`, `scripts/`, `.github/workflows/`, and `var/stack/` (local state, ignored by git)
+**Write only in:** `code/docker/`, `code/.dockerignore`, `scripts/`, `.githooks/`, `.github/workflows/`, and `var/stack/` (local state, ignored by git)
 
 ## Keep the stack running
 
@@ -31,6 +31,8 @@ After every rebuild:
 1. Confirm `/healthz` answers and the containers are healthy (`scripts/stack.sh status`).
 2. Run the smoke suite against the stack: `BASE_URL=http://localhost:8080 scripts/test.sh smoke`.
 3. Hand over to `test-agent`. Every build must be tested: give it the commit in `var/stack/built-commit` and the files changed since `var/stack/tested-commit` (`git diff --stat <tested>..<built>`, or "first build" if there is none).
+
+4. Hand the image to `image-scan-agent` when `code/docker/`, `code/go.mod`, `code/go.sum` or a package lock changed.
 
 If the rebuild fails, the old containers keep serving. Report the failure, and do not hand over until a build succeeds.
 
