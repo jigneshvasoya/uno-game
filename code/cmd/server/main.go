@@ -131,7 +131,8 @@ func run(port string) error {
 	if err != nil {
 		return err
 	}
-	srv := httpServer(":"+port, handler)
+	srv := httpServer(handler)
+	srv.Addr = ":" + port
 	errc := make(chan error, 1)
 	go func() {
 		log.Printf("listening on %s", srv.Addr)
@@ -153,8 +154,8 @@ func run(port string) error {
 
 // httpServer sets how long a connection may take to send its headers, and may
 // stay open unused (DES-005, Limits against floods).
-func httpServer(addr string, h http.Handler) *http.Server {
-	return &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 2 * time.Minute}
+func httpServer(h http.Handler) *http.Server {
+	return &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 2 * time.Minute}
 }
 
 // cleanStore is what cleanUp needs from internal/store.
