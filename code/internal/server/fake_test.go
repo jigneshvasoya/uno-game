@@ -15,6 +15,7 @@ import (
 // History queries return what FinishGame recorded, without ranking logic,
 // which internal/store tests against PostgreSQL.
 type fakeStore struct {
+	onCreate func() // runs in CreatePlayer, without the lock
 	onTheme  func() // runs in PlayerTheme, without the lock
 	onCheck  func() // runs in CreateSession, without the lock
 	mu       sync.Mutex
@@ -50,6 +51,9 @@ func (f *fakeStore) lock() func() { f.mu.Lock(); return f.mu.Unlock }
 func (f *fakeStore) Ping(context.Context) error { return nil }
 
 func (f *fakeStore) CreatePlayer(_ context.Context, name, hash string) (store.Player, error) {
+	if f.onCreate != nil {
+		f.onCreate()
+	}
 	defer f.lock()()
 	for _, p := range f.players {
 		if strings.EqualFold(p.Name, name) {

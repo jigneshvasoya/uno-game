@@ -360,14 +360,24 @@ func (a *api) createPlayer(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "weak_password", problem)
 		return
 	}
-	hash, err := password.Hash(c.Request.Context(), cr.Password)
+	// Look the name up first, so that a taken name costs no password hash.
+	ctx := c.Request.Context()
+	switch _, err := a.store.PlayerByName(ctx, cr.Name); {
+	case err == nil:
+		nameTaken(c)
+		return
+	case !errors.Is(err, store.ErrNotFound):
+		unavailable(c)
+		return
+	}
+	hash, err := password.Hash(ctx, cr.Password)
 	if err != nil {
 		passwordError(c, err)
 		return
 	}
-	p, err := a.store.CreatePlayer(c.Request.Context(), cr.Name, hash)
-	if errors.Is(err, store.ErrNameTaken) {
-		writeError(c, http.StatusConflict, "name_taken", "That name is taken. Sign in with its password, or choose another name.")
+	p, err := a.store.CreatePlayer(ctx, cr.Name, hash)
+	if errors.Is(err, store.ErrNameTaken) { // by a sign-up at the same moment
+		nameTaken(c)
 		return
 	}
 	if err != nil {
@@ -377,6 +387,10 @@ func (a *api) createPlayer(c *gin.Context) {
 	if a.startSession(c, p) {
 		c.JSON(http.StatusCreated, accountOf(p))
 	}
+}
+
+func nameTaken(c *gin.Context) {
+	writeError(c, http.StatusConflict, "name_taken", "That name is taken. Sign in with its password, or choose another name.")
 }
 
 // signIn: POST /api/session. Never creates a player. The password may be an
@@ -511,12 +525,18 @@ func (a *api) checkPassword(c *gin.Context, limits *limiter, p store.Player, pw,
 
 // signOut: DELETE /api/session.
 func (a *api) signOut(c *gin.Context) {
-	if token := tokenOf(c); token != "" {
-		if err := a.store.DeleteSession(c.Request.Context(), token, a.now()); err != nil {
-			unavailable(c)
-			return
-		}
-		a.streams.closeToken(token)
+	// A cookie of no session has nothing to end, and must not make every
+	// stream that is opening read its account again.
+	s, ok, err := a.session(c)
+	if err == nil && ok {
+		err = a.store.DeleteSession(c.Request.Context(), s.token, a.now())
+	}
+	if err != nil {
+		unavailable(c)
+		return
+	}
+	if ok {
+		a.streams.closeToken(s.token)
 	}
 	setCookie(c, "", -1)
 	c.Status(http.StatusNoContent)

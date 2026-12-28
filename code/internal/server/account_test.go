@@ -3,9 +3,11 @@ package server
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/jigneshvasoya/uno-game/code/internal/password"
@@ -306,5 +308,32 @@ func TestJoinDuringBlock(t *testing.T) {
 	b.wantCode(401, "no_session", "POST", "/api/game/join", nil)
 	if g := ts.table.ForAdmin(); len(g.Players) != 0 {
 		t.Errorf("the blocked player has a seat: %+v", g)
+	}
+}
+
+// REQ-004: a taken name is refused without the cost of hashing a password.
+func TestTakenNameIsNotHashed(t *testing.T) {
+	ts := newGameServer(t)
+	newBrowser(t, ts).play("Maya")
+	created := 0
+	ts.store.onCreate = func() { created++ }
+	b := newBrowser(t, ts)
+	b.wantCode(409, "name_taken", "POST", "/api/players", map[string]string{"name": "mAYA", "password": testPassword})
+	if created != 0 {
+		t.Error("the sign-up went on to hash a password and create the player")
+	}
+}
+
+// SEC-006: signing out with a made-up cookie does nothing to other streams.
+func TestSignOutWithMadeUpCookie(t *testing.T) {
+	st := newFakeStore()
+	a := &api{store: st, now: time.Now, streams: newHub()}
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest("DELETE", "/api/session", nil)
+	c.Request.AddCookie(&http.Cookie{Name: sessionCookie, Value: "made up"})
+	a.signOut(c)
+	if n := a.streams.changes(); n != 0 || c.Writer.Status() != 204 {
+		t.Errorf("%d changes announced, status %d", n, c.Writer.Status())
 	}
 }
