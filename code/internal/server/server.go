@@ -47,6 +47,9 @@ type Options struct {
 	// SignUps is how many players may sign up from one address in an hour.
 	// Zero means DefaultSignUps.
 	SignUps int
+
+	slowLimit  time.Duration // shorter in tests; default 15 seconds
+	maxStreams int           // lower in tests; default 1,000
 }
 
 // New returns the application's HTTP handler.
@@ -54,9 +57,15 @@ func New(opts Options) (http.Handler, error) {
 	if opts.KeepAlive <= 0 {
 		opts.KeepAlive = 20 * time.Second
 	}
+	if opts.slowLimit <= 0 {
+		opts.slowLimit = slowLimit
+	}
+	if opts.maxStreams <= 0 {
+		opts.maxStreams = maxStreams
+	}
 
 	r := gin.New()
-	r.Use(gin.Recovery(), limitBody(maxBodyBytes), slowBody)
+	r.Use(gin.Recovery(), limitBody(maxBodyBytes), slowBody(opts.slowLimit))
 	r.HandleMethodNotAllowed = true
 	if err := r.SetTrustedProxies(opts.TrustedProxies); err != nil {
 		return nil, err
@@ -83,6 +92,7 @@ func New(opts Options) (http.Handler, error) {
 			limits: newLimiter(opts.Now), adminLimits: newLimiter(opts.Now), streams: newHub(),
 			signUps: newSignUps(opts.Now, opts.SignUps),
 			now:     opts.Now, keepAlive: opts.KeepAlive,
+			slowLimit: opts.slowLimit, maxStreams: opts.maxStreams,
 		}
 
 		// Anyone.

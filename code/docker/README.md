@@ -45,7 +45,11 @@ Use one address to play. `http://localhost:8080` also answers, for checks and te
 
 ## Backups
 
-The `backup` service saves the database in `var/backups/` once a day, and at the first start. It checks that the copy can be read, and keeps the newest three, together with the copies made at each release. Only your account can read them.
+The `backup` service saves the database in `var/backups/` once a day, and at the first start. It checks that the copy can be read, and keeps the newest three, together with the copies made at each release. Only your account can read them. Other files in the folder are left alone.
+
+When the database holds fewer finished games than the last copy, something was lost, and the service makes no copy and deletes none. If the games were removed on purpose, move the old copies to another folder.
+
+A copy made at a release goes after three daily ones. To be able to go back to an older version later than that, copy it elsewhere.
 
 `docker compose -f code/docker/compose.yaml logs backup` shows what it did. `scripts/stack.sh status` shows it as unhealthy when the last copy is more than a day old. The copies are on this computer only, so copy the folder elsewhere if losing the computer must not lose the games. They hold password hashes: keep them encrypted there.
 

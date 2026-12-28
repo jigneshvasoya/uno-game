@@ -30,3 +30,10 @@ func TestEndedPinsAreDeletedWhenTheServerStarts(t *testing.T) {
 		t.Errorf("%d and %d calls, want 1 each", f.calls, f.trims)
 	}
 }
+
+// SEC-006: a connection that does nothing does not stay open.
+func TestIdleConnectionsAreClosed(t *testing.T) {
+	if s := httpServer(":0", nil); s.ReadHeaderTimeout != 5*time.Second || s.IdleTimeout != 2*time.Minute {
+		t.Errorf("headers %v, idle %v", s.ReadHeaderTimeout, s.IdleTimeout)
+	}
+}

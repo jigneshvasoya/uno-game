@@ -91,22 +91,27 @@ func (s *signUps) cancel(addr string, at time.Time) {
 	}
 }
 
-// slowBody closes the connection of a request whose body takes too long.
-// Once the body has been read, the server sets the time for the next request
+// slowBody closes the connection of a request whose body takes longer than
+// limit. Once the body has been read, the server sets the time for the next request
 // itself. A server that cannot do this, as in a test, goes on without.
-func slowBody(c *gin.Context) {
-	if c.Request.ContentLength != 0 {
-		_ = http.NewResponseController(c.Writer).SetReadDeadline(time.Now().Add(slowLimit))
+func slowBody(limit time.Duration) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.ContentLength != 0 {
+			_ = http.NewResponseController(c.Writer).SetReadDeadline(time.Now().Add(limit))
+		}
+		c.Next()
 	}
-	c.Next()
 }
 
 // logSecurity adds an entry to the security log (REQ-012-AC18). The request
 // goes on when that fails: a failing log must not lock everyone out.
 func (a *api) logSecurity(c *gin.Context, event string, p store.Player) {
 	e := store.SecurityEvent{Event: event, PlayerID: p.ID, Name: p.Name, Address: addressOf(c)}
-	// The entry must be made even when the browser has gone.
-	if err := a.store.LogSecurity(context.WithoutCancel(c.Request.Context()), e); err != nil {
+	// The entry must be made even when the browser has gone, but a database
+	// that does not answer must not hold the request for long.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), store.LogTimeout)
+	defer cancel()
+	if err := a.store.LogSecurity(ctx, e); err != nil {
 		log.Printf("server: security log: %s for player %d: %v", event, p.ID, err)
 	}
 }

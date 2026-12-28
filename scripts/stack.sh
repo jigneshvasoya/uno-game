@@ -100,6 +100,8 @@ hash_admin_password() {
     echo "unexpected answer instead of a hash: ADMIN_PASSWORD was left in $env_file as it is" >&2
     return 0
   fi
+  # The real file, when .env is a symbolic link to it.
+  env_file="$(readlink -f "$env_file")"
   new="$(mktemp "$state/env.XXXXXX")" # ignored by git, and readable by its owner only
   if HASH="$hash" awk '
     /^[[:space:]]*(export[[:space:]]+)?ADMIN_PASSWORD_HASH[[:space:]]*=/ { next }

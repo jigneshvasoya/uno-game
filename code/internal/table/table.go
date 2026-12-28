@@ -396,9 +396,12 @@ func (t *Table) Start(ctx context.Context, p Player) error {
 	return nil
 }
 
-// log adds a game to the security log. The game goes on when that fails.
+// log adds a game to the security log. The game goes on when that fails. The
+// caller holds the table's lock, so it waits only a short time.
 func (t *Table) log(ctx context.Context, event string, player int64, name string) {
-	if err := t.store.LogSecurity(context.WithoutCancel(ctx), store.SecurityEvent{Event: event, PlayerID: player, Name: name}); err != nil {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), store.LogTimeout)
+	defer cancel()
+	if err := t.store.LogSecurity(ctx, store.SecurityEvent{Event: event, PlayerID: player, Name: name}); err != nil {
 		log.Printf("table: security log: %s: %v", event, err)
 	}
 }

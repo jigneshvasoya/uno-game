@@ -1,11 +1,15 @@
 package server
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -159,23 +163,117 @@ func TestStreamsAreCountedOnce(t *testing.T) {
 	}
 }
 
-// A request whose body never comes does not hold its connection. The test
-// checks that the time is set, not the 15 seconds.
-func TestSlowRequestBodiesHaveATimeLimit(t *testing.T) {
+// lateStore finds the waiting list full only the second time it is counted.
+type lateStore struct {
+	*fakeStore
+	counts int
+}
+
+func (s *lateStore) WaitingCount(context.Context) (int, error) {
+	s.counts++
+	return (s.counts - 1) * maxWaiting, nil
+}
+
+// REQ-011-AC9: also when the last places went while the password was hashed.
+func TestSignUpIsRefusedWhenTheListFillsMeanwhile(t *testing.T) {
 	ts := newGameServer(t)
+	late := &lateStore{fakeStore: ts.store}
+	h := newHandler(t, Options{Store: late, Table: ts.table, Features: ts.features})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("POST", "/api/players", strings.NewReader(`{"name":"Priya","password":"harbor lights 9"}`)))
+	if rec.Code != http.StatusForbidden || late.counts != 2 || len(ts.store.players) != 0 {
+		t.Errorf("%d %s, counted %d times, %d players", rec.Code, rec.Body, late.counts, len(ts.store.players))
+	}
+}
+
+// SEC-006: past the limit in all, only accepted players open a page.
+func TestOnlyPlayersOpenPagesPastTheLimitInAll(t *testing.T) {
+	ts := newLimitedServer(t, Options{maxStreams: 2})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	maya, visitor := newBrowser(t, ts), newBrowser(t, ts)
+	maya.play("Maya")
+	for range 2 {
+		accountIn(t, visitor.events(ctx))
+	}
+	visitor.wantCode(429, "too_many_streams", "GET", "/api/events", nil)
+	if a := accountIn(t, maya.events(ctx)); a["name"] != "Maya" {
+		t.Errorf("the player's page got %v", a)
+	}
+}
+
+// SEC-006: a request whose body never comes does not hold its connection.
+func TestSlowRequestBodiesHaveATimeLimit(t *testing.T) {
+	const limit = 200 * time.Millisecond
+	ts := newLimitedServer(t, Options{slowLimit: limit})
 	conn, err := net.Dial("tcp", strings.TrimPrefix(ts.URL, "http://"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	// Two requests on one connection: the limit of the first must not end the
-	// second.
-	for range 2 {
-		fmt.Fprint(conn, "POST /api/session HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}")
-		buf := make([]byte, 1024)
-		_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
-		if n, err := conn.Read(buf); err != nil || !strings.HasPrefix(string(buf[:n]), "HTTP/1.1 400") {
-			t.Fatalf("answer %q, %v", buf[:n], err)
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	answers := bufio.NewReader(conn)
+	send := func(body string) {
+		fmt.Fprint(conn, "POST /api/session HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n"+body)
+		resp, err := http.ReadResponse(answers, nil)
+		if err != nil {
+			t.Fatalf("after sending %q: %v", body, err)
+		}
+		defer resp.Body.Close()
+		if _, err := io.Copy(io.Discard, resp.Body); err != nil || resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("after sending %q: status %d, %v", body, resp.StatusCode, err)
+		}
+	}
+	// The limit of one request must not end the next one on its connection.
+	send("{}")
+	time.Sleep(2 * limit)
+	send("{}")
+	send("{") // the rest never comes
+	if _, err := answers.ReadByte(); err != io.EOF {
+		t.Errorf("the connection was not closed: %v", err)
+	}
+}
+
+// deadlines is a browser's connection that notes the time it is given to take
+// each message.
+type deadlines struct {
+	*httptest.ResponseRecorder
+	mu  sync.Mutex
+	set []time.Time
+}
+
+func (d *deadlines) SetWriteDeadline(at time.Time) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.set = append(d.set, at)
+	return nil
+}
+
+func (d *deadlines) count() int { d.mu.Lock(); defer d.mu.Unlock(); return len(d.set) }
+
+// SEC-006: every message of a page's stream has a time limit, and the next
+// request on the connection starts without one.
+func TestPagesThatTakeNoMessagesHaveATimeLimit(t *testing.T) {
+	ts := newGameServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	d := &deadlines{ResponseRecorder: httptest.NewRecorder()}
+	start, done := time.Now(), make(chan struct{})
+	go func() {
+		defer close(done)
+		ts.Config.Handler.ServeHTTP(d, httptest.NewRequest("GET", "/api/events", nil).WithContext(ctx))
+	}()
+	for until := start.Add(3 * time.Second); d.count() < 4 && time.Now().Before(until); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	last := len(d.set) - 1
+	if last < 4 || !d.set[last].IsZero() {
+		t.Fatalf("limits set: %v", d.set)
+	}
+	for _, at := range d.set[:last] {
+		if at.Before(start.Add(slowLimit)) || at.After(time.Now().Add(slowLimit)) {
+			t.Errorf("limit %v after the start", at.Sub(start))
 		}
 	}
 }

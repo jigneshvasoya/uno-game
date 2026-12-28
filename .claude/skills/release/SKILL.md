@@ -142,7 +142,7 @@ Write for someone who plays games and does not write software.
 2. Only when that printed the new file, list the backups beyond the newest three:
 
    ```sh
-   ls -1t var/backups/uno-*.dump | tail -n +4
+   ls -1t var/backups/uno-daily-*.dump var/backups/uno-v*.dump 2>/dev/null | tail -n +4
    ```
 
    Delete each listed file by its exact name, never with a wildcard. Leave everything else in the folder alone.

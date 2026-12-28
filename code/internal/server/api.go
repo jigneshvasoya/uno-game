@@ -32,6 +32,8 @@ type api struct {
 	signUps     *signUps
 	now         func() time.Time
 	keepAlive   time.Duration
+	slowLimit   time.Duration
+	maxStreams  int
 }
 
 // tableCall runs a table change and answers 204, or the table's refusal.
@@ -132,7 +134,7 @@ func (a *api) events(c *gin.Context) {
 	if acc != nil && acc.State == store.StateAccepted && !acc.MustChoosePassword {
 		viewer = acc.ID
 	}
-	if viewer == 0 && a.streams.count() > maxStreams {
+	if viewer == 0 && a.streams.count() > a.maxStreams {
 		tooManyStreams(c)
 		return
 	}
@@ -141,7 +143,7 @@ func (a *api) events(c *gin.Context) {
 	// time is set again for each message, and cleared for the next request.
 	send := http.NewResponseController(c.Writer)
 	defer send.SetWriteDeadline(time.Time{}) //nolint:errcheck
-	inTime := func() { _ = send.SetWriteDeadline(time.Now().Add(slowLimit)) }
+	inTime := func() { _ = send.SetWriteDeadline(time.Now().Add(a.slowLimit)) }
 	inTime()
 
 	h := c.Writer.Header()

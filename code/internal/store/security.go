@@ -33,6 +33,9 @@ type SecurityEvent struct {
 	Address  string    `json:"address"` // empty for games
 }
 
+// LogTimeout is how long a request or a game waits for an entry to be saved.
+const LogTimeout = 3 * time.Second
+
 // LogSecurity adds an entry. The database sets its number and time.
 func (s *Store) LogSecurity(ctx context.Context, e SecurityEvent) error {
 	_, err := s.pool.Exec(ctx, `INSERT INTO security_log (event, player_id, name, address)

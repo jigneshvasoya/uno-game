@@ -451,17 +451,17 @@ func (a *api) createPlayer(c *gin.Context) {
 			cancel()
 		}
 	}()
-	switch n, err := a.store.WaitingCount(ctx); {
-	case err != nil:
-		unavailable(c)
-		return
-	case n >= maxWaiting: // REQ-011-AC9
-		writeError(c, http.StatusForbidden, "sign_ups_full", "Too many people are waiting for an admin. Try again later.")
+	if a.waitingListFull(c) {
 		return
 	}
 	hash, err := password.HashSignUp(ctx, cr.Password)
 	if err != nil {
 		passwordError(c, err)
+		return
+	}
+	// Counted again, because others may have come in while this one waited for
+	// its password work, which is done for one sign-up at a time.
+	if a.waitingListFull(c) {
 		return
 	}
 	p, err := a.store.CreatePlayer(ctx, cr.Name, hash)
@@ -478,6 +478,21 @@ func (a *api) createPlayer(c *gin.Context) {
 	if a.startSession(c, p) {
 		c.JSON(http.StatusCreated, accountOf(p))
 	}
+}
+
+// waitingListFull refuses a sign-up when too many wait for an admin
+// (REQ-011-AC9), or when that cannot be counted.
+func (a *api) waitingListFull(c *gin.Context) bool {
+	n, err := a.store.WaitingCount(c.Request.Context())
+	switch {
+	case err != nil:
+		unavailable(c)
+	case n >= maxWaiting:
+		writeError(c, http.StatusForbidden, "sign_ups_full", "Too many people are waiting for an admin. Try again later.")
+	default:
+		return false
+	}
+	return true
 }
 
 func nameTaken(c *gin.Context) {

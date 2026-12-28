@@ -56,7 +56,7 @@ flowchart LR
 | `internal/table` | Removing a blocked player, ending a game for an admin, and the two flags that affect the table |
 | `internal/game` | One more setting: whether a Wild can cancel a Wild Draw 4 |
 | `internal/store` | Users, flags and activity. Each admin change and its activity entry are saved in one transaction. |
-| `web/src/screens/admin/` (new) | The four pages and the password dialog. Loaded only when opened. |
+| `web/src/screens/admin/` (new) | The five pages and the password dialog. Loaded only when opened. |
 
 The tables are in [DES-005, Data](DES-005-accounts-and-approval.md#data).
 

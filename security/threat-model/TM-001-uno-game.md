@@ -7,7 +7,7 @@
 
 ## Summary
 
-The game itself is well defended: the server judges every move and never sends one player another's cards. All four High threats are fixed, and [PR 45](https://github.com/jigneshvasoya/uno-game/pull/45) fixed every Medium one that the owner has not accepted. The last one was that a stranger could hold the only table (T3): now an admin must accept each new player, and can block a player or end a game.
+The game itself is well defended: the server judges every move and never sends one player another's cards. All four High threats are fixed: an admin accepts each new player, and can block a player or end a game, so a stranger can no longer hold the only table (T3). [PR 45](https://github.com/jigneshvasoya/uno-game/pull/45) fixed every Medium threat that the owner has not accepted.
 
 What is left is Low, or accepted by the owner. These matter most:
 
@@ -23,7 +23,7 @@ What is left is Low, or accepted by the owner. These matter most:
 The model covers the Go server, React client, PostgreSQL store and Docker Compose stack. Threats are sorted with STRIDE: spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege.
 
 - **Exposure:** ratings assume the game will be reachable from the internet through an HTTPS proxy, as DES-001 describes.
-- **Stakes:** the site holds names, password hashes, game results a list of what admins did, and for 90 days the network addresses of sign-ins. It has no email addresses or payments.
+- **Stakes:** the site holds names, password hashes, game results, a list of what admins did, and for 90 days the network addresses of sign-ins. It has no email addresses or payments.
 - **Not covered:** the owner's computer, the GitHub account and Docker itself, except the `.env` file and the settings the containers get. The running stack on the owner's computer was not inspected.
 
 Threats marked **Tested** were tried on a throwaway copy of the server. The project's own tests check the fixes of PR 45, on a throwaway stack. The tests for T3, T7, T11, T15, T17, T18, T19, T23, T25 and T26 used one with its own PostgreSQL, on 4 processor cores. The others come from reading the code and settings.

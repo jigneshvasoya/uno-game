@@ -370,7 +370,7 @@ flowchart LR
 | `POSTGRES_DB`, `POSTGRES_USER` | `db`, `app`, `backup` | `uno`, `uno`; can be changed in `.env` |
 | `POSTGRES_PASSWORD` | `db`, `app`, `backup` | None. Set in `.env`, which Git ignores; Compose refuses to start without it. |
 
-- Stopping or rebuilding the stack keeps the data; only removing the volume loses it. The daily copies then still hold the games up to a day before. They are on the same computer, so losing that loses both.
+- Stopping or rebuilding the stack keeps the data; only removing the volume loses it. The copies then still hold the games up to a day before: while the database holds fewer finished games than the last copy, no daily copy is made, so they are not replaced. They are on the same computer, so losing that loses both.
 - **Certificate:** `scripts/stack.sh` makes a self-signed certificate for `localhost` when there is none, or when it is about to expire. It lasts a year. It cannot sign other certificates, and Git ignores it and its key. Browsers show a warning until the owner accepts or trusts it.
 - **Addresses:** players use `https://localhost:8443`. A sign-in there does not carry over to `http://localhost:8080`, because browsers keep `Secure` cookies away from plain HTTP.
 - **Opening to the internet** is a later change to this design. It needs a domain name, a public certificate, which Traefik can fetch and renew by itself, and the High findings in the [risk register](../../security/risk-register.md) closed.
