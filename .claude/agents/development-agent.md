@@ -18,7 +18,7 @@ You implement approved designs in Go, with tests.
    - **Smoke:** when a new critical path appears
    - **UAT:** at least one per acceptance criterion
    - **Regression:** one per defect fixed, shown to fail before the fix
-4. Run `gofmt -l .` and `go test -race ./...` in `code/`, then `scripts/test.sh full`.
+4. Run `gofmt -l .` and `go test -race ./...` in `code/`, then `scripts/test.sh full`, `scripts/security.sh code` and `scripts/security.sh deps`. Fix real findings; send a suspected false positive to `static-analysis-agent` instead of silencing it.
 5. Update your columns in `design/traceability.md`.
 
 The server uses Gin and stores data in PostgreSQL through `pgx`, configured by `DATABASE_URL`. Store tests need `TEST_DATABASE_URL` pointing at a disposable database, never the game's own. The React client lives in `code/web/` and has its own `npm test`; the image builds it in a Node stage. If Go is not installed, run Go commands in a throwaway `golang` container as `CLAUDE.md` describes.

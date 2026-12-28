@@ -9,3 +9,5 @@
 | Full | all of the above | Is it ready to release? |
 
 Run with `scripts/test.sh <suite>`. The smoke suite starts its own server, or checks a deployed one when `BASE_URL` is set.
+
+Security checks are separate: `scripts/security.sh`, described in [`security/`](../../security/README.md).

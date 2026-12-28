@@ -36,7 +36,12 @@ docker build -f code/docker/Dockerfile -t uno-game code
 docker run --rm -p 8080:8080 -e DATABASE_URL=postgres://... uno-game
 ```
 
+## Scan the images
+
+`scripts/security.sh image` checks the Dockerfile, the app image and the PostgreSQL image. Build the stack first, or set `IMAGE` to the image to scan. The latest result is in the [image scan report](../../security/image-scans/report.md).
+
 ## Not covered yet
 
 - **HTTPS:** DES-001 puts the server behind HTTPS. That proxy depends on where the game is hosted, so it is not in this stack.
 - **Backups:** back up the `pgdata` volume, for example with `pg_dump`.
+- **Hardening:** container limits, a limited database account and images pinned by digest are open in the [risk register](../../security/risk-register.md) (SEC-014, SEC-018).

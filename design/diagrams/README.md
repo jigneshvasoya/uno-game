@@ -9,6 +9,8 @@ Diagrams are drawn in one of two ways, so that GitHub displays them in light and
 
 Keep a Mermaid diagram used by only one document inside that document. Put a diagram that several documents share in this folder.
 
+The threat model in [`security/threat-model/`](../../security/threat-model/TM-001-uno-game.md) uses the same Mermaid style, with dashed boxes for trust boundaries.
+
 ## draw.io pictures
 
 | File | Used by |

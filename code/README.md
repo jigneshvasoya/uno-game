@@ -13,6 +13,10 @@
 
 Every route from DES-001 and DES-003 works. The owner's command to reset a forgotten PIN (REQ-004-AC6) is not built yet.
 
+## Checks before a pull request
+
+Run `scripts/test.sh`, `scripts/security.sh code` and `scripts/security.sh deps`. The Go linter settings and the reviewed exceptions are in [`security/static-analysis/`](../security/static-analysis/report.md), and open security findings are in the [risk register](../security/risk-register.md).
+
 ## Configuration
 
 | Variable | Purpose |

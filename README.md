@@ -34,7 +34,8 @@ Open <http://localhost:8080>. [`scripts/stack.sh`](scripts/README.md) wraps the 
 | [`requirements/`](requirements/README.md) | Raw asks and structured feature requirements | `requirements-agent` |
 | [`design/`](design/README.md) | Designs, decision records, diagrams, traceability | `design-agent` |
 | [`code/`](code/README.md) | Go server, React client, Docker files and tests | `development-agent`, `build-agent`, `test-agent` |
-| [`scripts/`](scripts/README.md) | Build, run, stack and test scripts | `build-agent` |
+| [`scripts/`](scripts/README.md) | Build, run, stack, test and security scan scripts | `build-agent` |
+| [`.github/workflows/`](.github/workflows/), [`.githooks/`](.githooks/) | The Security workflow and the gitleaks commit hook | `build-agent` |
 | [`security/`](security/README.md) | Threat model, scan reports, SOC 2 records, risk register | `threat-model-agent`, `static-analysis-agent`, `image-scan-agent`, `soc2-agent` |
 | [`knowledge-base/`](knowledge-base/README.md) | UNO rule sources, notes and the reference card deck | `kb-agent` |
 | [`.claude/agents/`](.claude/agents/) | Agent definitions | project owner |
@@ -100,13 +101,17 @@ flowchart LR
   KB --> C
   T -. defects .-> C
   T -. gaps .-> R
+  T --> V[review-agent] --> M[/Owner merges/]
+  SA[threat-model, static-analysis,<br>image-scan and soc2 agents] --> SEC[(security)]
+  SEC --> V
+  V -. blocking findings .-> C
 
   classDef input fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
   classDef agent fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
   classDef kb fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
-  class ask input
-  class R,D,C,B,T agent
-  class K,KB kb
+  class ask,M input
+  class R,D,C,B,T,V,SA agent
+  class K,KB,SEC kb
 ```
 
 1. Put a raw ask in `requirements/inbox/`.
@@ -123,4 +128,4 @@ Five more agents check the work without changing it:
 | `soc2-agent` | Controls and evidence against the SOC 2 criteria |
 | `review-agent` | Each change before it merges: tests, scans and code practice |
 
-Pull requests follow the [`github-pr` skill](.claude/skills/github-pr/SKILL.md): each one needs an assignee and a label, and is merged only on the owner's ask.
+Pull requests follow the [`github-pr` skill](.claude/skills/github-pr/SKILL.md): each one needs passing tests and security scans, a `review-agent` review when it changes code, scripts, Docker files or workflows, an assignee and a label. It is merged only on the owner's ask.
