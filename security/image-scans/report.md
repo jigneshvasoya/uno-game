@@ -1,6 +1,6 @@
 # Image scan report
 
-- **Scanned:** 2026-12-28, the three images built from PR 27 on amd64. The owner's arm64 images of PR 26 passed the scan of that day.
+- **Scanned:** 2026-12-28, the three images built from PR 28 on amd64. The owner's arm64 images of PR 26 passed the scan of that day.
 - **Tools:** Trivy 0.77.0, hadolint 2.18.0
 - **Kept by:** `image-scan-agent`, with `scripts/security.sh image`
 
@@ -8,7 +8,7 @@
 
 The scan passes with no exceptions: no image has a High or Critical flaw that has a fix.
 
-| Checked | High or Critical, with a fix | Before PR 27 |
+| Checked | High or Critical, with a fix | Before PR 28 |
 |---|---|---|
 | Three Dockerfiles | hadolint: informational notes only, `USER` by name instead of number | the same |
 | `uno-game:local`, the app | none, no secrets | none; 23 before PR 23 (SEC-013) |

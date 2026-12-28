@@ -25,7 +25,7 @@ Every open security finding, whatever found it. Reports explain a finding; this 
 | SEC-014 | App uses the database superuser; containers have no limits (T14) | Low | Threat model | `design-agent`, `build-agent` | 2027-06-26 | Open |
 | SEC-015 | Look-alike names from other alphabets (T15) | Low | Threat model | `requirements-agent` | 2027-06-26 | Open |
 | SEC-016 | No security headers (T16) | Low | Threat model | `design-agent` | 2027-06-26 | Open |
-| SEC-017 | busybox flaw in the PostgreSQL and proxy images, and an outdated Go library in the `gosu` tool of the PostgreSQL image; see the [image report](image-scans/report.md) | Critical | Image scan | `build-agent` | 2027-01-12 | Fixed in [PR 27](https://github.com/jigneshvasoya/uno-game/pull/27), 2026-12-28 |
+| SEC-017 | busybox flaw in the PostgreSQL and proxy images, and an outdated Go library in the `gosu` tool of the PostgreSQL image; see the [image report](image-scans/report.md) | Critical | Image scan | `build-agent` | 2027-01-12 | Fixed in [PR 28](https://github.com/jigneshvasoya/uno-game/pull/28), 2026-12-28 |
 | SEC-018 | Base images pinned by tag, not digest, so a build can change without a commit | Low | Image scan | `build-agent` | 2027-06-26 | Open |
 | SEC-019 | GitHub does not enforce reviews or checks on `main`; branch protection needs a paid plan or a public repository | Medium | SOC 2 | project owner | 2027-03-28 | Fixed 2026-12-28 by the `protect-main` rule: 5 checks and 1 approval, no force-push or deletion. Admins can bypass it; the owner uses that for the approval only. |
 | SEC-020 | No incident response, access, backup or data retention policy | Medium | SOC 2 | `soc2-agent`, project owner | 2027-03-28 | Open |
