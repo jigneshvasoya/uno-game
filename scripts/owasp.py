@@ -166,8 +166,9 @@ class Route:
 def read_routes():
     rows = re.findall(r"^\| `(\w+) (/api/[^`]+)` \| ([^|]+?) \| ([^|]+?) \|", API.read_text(), re.M)
     routes = [Route(*r) for r in rows]
-    if len(routes) < 30:
-        raise RuntimeError(f"read only {len(routes)} routes from {API}")
+    listed = len(re.findall(r"^\|[^|]*/api/", API.read_text(), re.M))
+    if not routes or len(routes) != listed:
+        raise RuntimeError(f"read {len(routes)} of the {listed} routes in {API}")
     known = ("Anyone", "Signed in", "Player", "History", "Admin", "Open admin area")
     for r in routes:
         if not r.who.startswith(known):
@@ -201,6 +202,7 @@ class Game:
         self.admin_closed = cookie_of(must(send("POST", "/api/session", {"name": name, "password": pw}), 200, "the admin's sign-in"))
         self.admin = cookie_of(must(send("POST", "/api/session", {"name": name, "password": pw}), 200, "the admin's sign-in"))
         must(send("POST", "/api/admin/session", {"password": pw}, self.admin), 204, "opening the admin area")
+        refuse_real_players(self.admin)
         self.player_name, self.player, player_id = self.sign_up()
         must(send("POST", f"/api/admin/users/{player_id}/accept", None, self.admin), 204, "accepting the test player")
         _, self.waiting, _ = self.sign_up()
@@ -228,6 +230,22 @@ def admin_login():
     if not (name and pw):
         raise RuntimeError("no admin: set UAT_ADMIN_NAME and UAT_ADMIN_PASSWORD, or ADMIN_PASSWORD in code/docker/.env")
     return name, pw
+
+
+def refuse_real_players(admin):
+    """Stops before anything is changed when people play on this game. The
+    sample users and the test players of this scan and of the UAT suite, whose
+    names end in a long number, are not people."""
+    after = ""
+    while True:
+        a = must(send("GET", f"/api/admin/users?after={urllib.parse.quote(after)}", None, admin), 200, "the list of users").json()
+        for u in a["users"]:
+            test = u["admin"] or re.match(r"Sample |Owasp", u["name"]) or re.search(r"\d{5,9}$", u["name"])
+            if u["state"] == "accepted" and not test:
+                raise RuntimeError("people play on this game: it has accepted players that no test made. The scan would harm it, so nothing was changed")
+        after = a.get("next") or ""
+        if not after:
+            return
 
 
 def is_admin_route(r):
@@ -264,8 +282,10 @@ def _(g):
     for r in g.routes:
         if r.method == "GET":
             continue
-        a = send(r.method, r.concrete, {}, g.waiting, {"Origin": "https://attacker.example"})
-        if a.status != 403:
+        # Someone who may use the route, so that only the origin can be refused.
+        cookie = g.admin if is_admin_route(r) else g.player
+        a = send(r.method, r.concrete, {}, cookie, {"Origin": "https://attacker.example"})
+        if a.status != 403 or "other sites" not in a.body:
             problems.append(f"{r} answered {a.status} to another website")
     a = send("GET", "/api/session", None, g.player, {"Origin": "https://attacker.example"})
     if a.header("Access-Control-Allow-Origin"):
@@ -350,6 +370,15 @@ def _(g):
         if a.status == 200 and a.body != home:
             problems.append(f"GET {path} answered with {len(a.body)} characters")
     return problems
+
+
+@check("api-list", "Every route of the server is in the API list, and so in this scan", "Medium", "A02", "API9")
+def _(g):
+    code = "".join((ROOT / "code/internal/server" / f).read_text() for f in ("server.go", "admin.go"))
+    served = [f"{m} {re.sub(r':(\w+)', r'{\1}', p)}" for m, p in re.findall(r'\.(GET|POST|PUT|PATCH|DELETE)\("(/[^"]*)"', code) if p != "/healthz"]
+    if len(served) == len(g.routes) and all(any(str(r).startswith(s.split()[0]) and r.path.endswith(s.split()[1]) for r in g.routes) for s in served):
+        return []
+    return [f"the server has {len(served)} routes and the list {len(g.routes)}, or their names differ"]
 
 
 @check("directory-lists", "Folders do not list their files", "Low", "A01", "A02")
@@ -533,20 +562,23 @@ def _(g):
             if (a := send("PUT", "/api/session/password", {}, f"{name}={v}")).status != 401]
 
 
-BROKEN = [b"{", b"[]", b"null", b'{"name":1,"password":2}', b'{"name":"\\u0000","password":"\\u0000"}', b"\xff\xfe", b"[" * 3000,
-          b'{"type":"play","player":99999999999999999999}', b'{"on":"yes"}', b""]
+UNREADABLE = [b"{", b"[]", b'{"name":1,"password":2,"current":1,"on":"yes","startedAt":"x"}', b"\xff\xfe", b"[" * 3000, b""]
+ODD = [b"null", b'{"name":"\\u0000","password":"\\u0000"}', b'{"type":"play","player":99999999999999999999}']
 
 
 @check("broken-input", "Broken requests get a short error, without details of the program", "Medium", "A10", "A02", "API8")
 def _(g):
     problems = []
-    # PUT /api/session/password is left out for the admin: null fields there
-    # would count as wrong passwords.
     for r in g.routes:
-        if r.method == "GET" or not (r.fields or r.path.endswith("/actions")) or r.path.endswith("/session/password"):
+        if r.method == "GET" or not (r.fields or r.path.endswith("/actions")):
             continue
-        for body in BROKEN:
-            a = send(r.method, r.concrete, body, g.player)
+        # These two count an empty password as a wrong one, and lock the account.
+        bodies = UNREADABLE if r.path.endswith(("/session/password", "/admin/session")) else UNREADABLE + ODD
+        path = r.path.replace("{id}", "wild-cancel" if "/features/" in r.path else "1")
+        for body in bodies:
+            a = send(r.method, path, body, g.admin if is_admin_route(r) else g.player)
+            if a.status in (401, 403) and r.who != "Anyone" and a.code() not in ("not_in_game", "not_starter"):
+                raise RuntimeError(f"{r} refused the caller ({a.code()}), so its input was not checked")
             if a.status >= 500 or a.status < 400 or a.code() is None:
                 problems.append(f"{r} answered {a.status} to {body[:30]!r}")
             elif re.search(r"goroutine|\.go:\d|json:|panic|SQLSTATE", a.body):
@@ -565,6 +597,8 @@ def app_log():
                        capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("cannot read the server's log: " + r.stderr.strip()[-200:])
+    if "listening on" not in r.stdout + r.stderr:
+        raise RuntimeError("the server's log does not start with its first line, so it cannot be checked")
     return r.stdout + r.stderr
 
 
@@ -612,6 +646,8 @@ def run_checks(out, argument, after):
 
 # ---- ZAP
 
+ZAP_MINUTES = 8  # a scan that takes this long was cut short, and is reported as not complete
+
 # ZAP attacks every route in the API list except these.
 NOT_FOR_ZAP = {
     "GET /api/events": "a stream that never ends",
@@ -658,7 +694,7 @@ def zap_plan(cookie):
             {"type": "openapi", "parameters": {"apiFile": "/zap/wrk/openapi.json", "targetUrl": base, "context": "game"}},
             {"type": "spider", "parameters": {"context": "game", "maxDuration": 1}},
             {"type": "passiveScan-wait", "parameters": {"maxDuration": 2}},
-            {"type": "activeScan", "parameters": {"context": "game", "maxScanDurationInMins": 5},
+            {"type": "activeScan", "parameters": {"context": "game", "maxScanDurationInMins": ZAP_MINUTES},
              "policyDefinition": {"defaultStrength": "medium", "defaultThreshold": "medium"}},
             {"type": "passiveScan-wait", "parameters": {"maxDuration": 2}},
             {"type": "report", "parameters": {"template": "traditional-json-plus", "reportDir": "/zap/wrk", "reportFile": "zap.json"}},
@@ -689,8 +725,29 @@ def after(out):
 
 
 def clean(out):
-    for name in ("state.json", "zap/plan.yaml"):
-        (out / name).unlink(missing_ok=True)
+    """Takes sessions, passwords and recorded answers out of the results, which
+    are published. ZAP's own report holds whole requests, so only the parts
+    the report needs are kept."""
+    state, raw, log = out / "state.json", out / "zap/zap.json", out / "zap.log"
+    values = list(json.loads(state.read_text())["secrets"].values()) if state.exists() else []
+    if raw.exists() and values:
+        data = json.loads(raw.read_text())
+        short = {"afPlanErrors": data.get("afPlanErrors"), "site": [
+            {"@name": site["@name"], "alerts": [
+                {k: a.get(k) for k in ("pluginid", "alert", "riskcode", "confidence", "tags")}
+                | {"instances": [{k: i[k] for k in ("method", "uri")} for i in a["instances"]]} for a in site["alerts"]]}
+            for site in data["site"]]}
+        (out / "zap.json").write_text(json.dumps(short, indent=1))
+    raw.unlink(missing_ok=True)
+    (out / "zap/plan.yaml").unlink(missing_ok=True)
+    if log.exists() and not values:
+        log.unlink()
+    for f in (p for p in out.rglob("*") if p.is_file() and p != state):
+        text = f.read_text(errors="replace")
+        for v in values:
+            text = text.replace(v, "[REDACTED]")
+        f.write_text(text)
+    state.unlink(missing_ok=True)
 
 
 # ---- The report
@@ -719,11 +776,18 @@ def own_results(out, errors):
 
 
 def zap_results(out, errors):
-    data = read_json(out / "zap/zap.json", errors, "OWASP ZAP")
+    data = read_json(out / "zap.json", errors, "OWASP ZAP") or {}
+    log = (out / "zap.log").read_text() if (out / "zap.log").exists() else ""
+    took = re.search(r"Job activeScan finished, time taken: (\d+):(\d+):", log)
+    if "Automation plan succeeded!" not in log or data.get("afPlanErrors"):
+        errors.append("OWASP ZAP did not finish its plan: see zap.log")
+    elif not took or int(took[1]) * 60 + int(took[2]) >= ZAP_MINUTES:
+        errors.append(f"OWASP ZAP's attack was cut short after {ZAP_MINUTES} minutes")
+    sites = [s for s in data.get("site", []) if urllib.parse.urlsplit(s["@name"]).netloc == URL.netloc]
+    if not sites:
+        errors.append("OWASP ZAP did not reach the game")
     found = []
-    for site in (data or {}).get("site", []):
-        if urllib.parse.urlsplit(site["@name"]).netloc != URL.netloc:
-            continue
+    for site in sites:
         for a in site["alerts"]:
             severity = {"3": "High", "2": "Medium", "1": "Low"}.get(a["riskcode"])
             # Informational alerts are hints for a person, and confidence 0
@@ -749,6 +813,8 @@ def semgrep_results(out, errors):
         found.append(finding(f"semgrep:{rule}:{r['path']}", "Semgrep", rule, severity, categories or ["A06"], [f"{r['path']}:{r['start']['line']}"]))
     if data is not None and not data["paths"]["scanned"]:
         errors.append("Semgrep scanned no files")
+    if data is not None and data["errors"]:
+        errors.append(f"Semgrep reported {len(data['errors'])} errors: see semgrep.json")
     return found
 
 
@@ -925,6 +991,7 @@ def page(d):
                  f"<p class='soft'>Found by {f['tool']}, {', '.join(f['categories'])}</p><ul>" + "".join(f"<li>{e(x)}</li>" for x in f["details"][:10])
                  + (f"<li>and {more} more</li>" if more > 0 else "") + "</ul></details>")
     p.append("<h2>What was used</h2><p class='box'>Own checks of the running game, an active scan by OWASP ZAP signed in as an admin, "
+             f"without {e(', '.join(NOT_FOR_ZAP))}, "
              "Semgrep's OWASP Top Ten rules on the code, and Trivy on the packages. A scan finds known kinds of mistakes. "
              "Flaws in the design are in the threat model.</p></main></body></html>")
     return "".join(p)

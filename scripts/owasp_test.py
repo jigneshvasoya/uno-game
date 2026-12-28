@@ -43,7 +43,7 @@ class Careless(http.server.BaseHTTPRequestHandler):
 
 class FindsFlaws(unittest.TestCase):
     # These read files of the repository or the log, not the server's answers.
-    OTHER = {"pinned-actions", "pinned-images", "package-checksums"}
+    OTHER = {"pinned-actions", "pinned-images", "package-checksums", "api-list"}
 
     def test_every_check_fails_on_a_careless_server(self):
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Careless)
@@ -105,14 +105,48 @@ class Reporting(unittest.TestCase):
         for risk in sum(owasp.read_known()[1].values(), []):
             self.assertIn(risk, risks)
 
-    def test_zap_alerts_are_read_with_their_category(self):
-        alert = {"pluginid": "1", "alert": "SQL Injection", "riskcode": "3", "confidence": "2", "tags": [{"tag": "OWASP_2025_A05"}],
-                 "instances": [{"method": "GET", "uri": owasp.URL.geturl() + "/x"}]}
+    ALERT = {"pluginid": "1", "alert": "SQL Injection", "riskcode": "3", "confidence": "2", "tags": [{"tag": "OWASP_2025_A05"}],
+             "instances": [{"method": "GET", "uri": owasp.URL.geturl() + "/x", "request-header": "Cookie: uno_session=s3cret"}]}
+    LOG = "Job activeScan finished, time taken: 00:01:00\nAutomation plan succeeded!\n"
+
+    def zap(self, sites=None, log=LOG, plan_errors=()):
+        """Cleans and reads a ZAP result. Returns the findings, the errors and every byte that is left."""
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "zap").mkdir()
-            (Path(d) / "zap/zap.json").write_text(json.dumps({"site": [{"@name": owasp.URL.geturl(), "alerts": [alert]}]}))
-            found = owasp.zap_results(Path(d), [])
+            out = Path(d)
+            (out / "zap").mkdir()
+            sites = [{"@name": owasp.URL.geturl(), "alerts": [self.ALERT]}] if sites is None else sites
+            (out / "zap/zap.json").write_text(json.dumps({"site": sites, "afPlanErrors": list(plan_errors)}))
+            (out / "zap/plan.yaml").write_text("uno_session=s3cret")
+            (out / "zap.log").write_text(log + "Cookie: uno_session=s3cret")
+            (out / "state.json").write_text(json.dumps({"secrets": {"a session": "s3cret"}}))
+            owasp.clean(out)
+            errors = []
+            found = owasp.zap_results(out, errors)
+            return found, errors, "".join(f.read_text() for f in out.rglob("*") if f.is_file())
+
+    def test_zap_alerts_are_read_with_their_category(self):
+        found, errors, _ = self.zap()
         self.assertEqual([(f["severity"], f["categories"], f["details"]) for f in found], [("High", ["A05"], ["GET /x"])])
+        self.assertEqual(errors, [])
+
+    def test_published_files_hold_no_session(self):
+        left = self.zap()[2]
+        self.assertIn("SQL Injection", left)
+        self.assertNotIn("s3cret", left)
+
+    def test_a_zap_scan_that_did_not_finish_never_passes(self):
+        for name, args in {"no site": {"sites": []}, "another site": {"sites": [{"@name": "https://other", "alerts": []}]},
+                           "failed plan": {"plan_errors": ["x"]}, "stopped": {"log": ""},
+                           "cut short": {"log": self.LOG.replace("00:01:00", f"00:{owasp.ZAP_MINUTES:02}:01")}}.items():
+            with self.subTest(name):
+                self.assertTrue(self.zap(**args)[1])
+
+    def test_semgrep_errors_never_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "semgrep.json").write_text(json.dumps({"results": [], "errors": [{"level": "error"}], "paths": {"scanned": ["a"]}}))
+            errors = []
+            owasp.semgrep_results(Path(d), errors)
+        self.assertTrue(errors)
 
 
 if __name__ == "__main__":

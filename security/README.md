@@ -38,7 +38,7 @@ Exit code 1 means a scan found something, and 2 means a scan could not run. The 
 
 ## Scan for the OWASP Top 10
 
-The scan attacks the running stack: it signs up players, guesses passwords and sends harmful input to every route in the [API list](../design/api.md). **Never run it on the game people play on.** It starts only when you confirm that the stack's data can be thrown away. It takes about two minutes and needs Python 3.
+The scan attacks the running stack: it signs up players, guesses passwords and sends harmful input to the routes in the [API list](../design/api.md). ZAP leaves out five of them, which the report names. **Never run it on the game people play on**, so not in the clone on the owner's computer: `scripts/stack.sh` there rebuilds the real game. Use another computer or a cloud session. The scan starts only when you confirm that the stack's data can be thrown away, and stops if it finds players that no test made. It takes about two minutes and needs Python 3.
 
 ```sh
 scripts/stack.sh rebuild
