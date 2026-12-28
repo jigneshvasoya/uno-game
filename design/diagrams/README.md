@@ -44,7 +44,8 @@ Then colour the nodes by what they are, with `classDef` and `class`:
 | Waiting, attention | `#FFF7E6` | `#F59E0B` | `#78350F` | Inputs, volumes, notes; the Paused state |
 | Done | `#E0F2FE` | `#0284C7` | `#0C4A6E` | The Finished state |
 | Failure, ended | `#FEF2F2` | `#DC2626` | `#7F1D1D` | The Abandoned state |
-| Outside the stack | `#FFFFFF` | `#94A3B8`, dashed | `#334155` | The HTTPS proxy |
+| Proxy | `#F1F5F9` | `#64748B` | `#334155` | The HTTPS proxy |
+| Outside the stack | `#FFFFFF` | `#94A3B8`, dashed | `#334155` | Outside services |
 
 For example:
 

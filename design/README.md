@@ -6,7 +6,7 @@
 
 | ID | Title | Status |
 |---|---|---|
-| [DES-001](architecture/DES-001-system-architecture.md) | System architecture | Approved |
+| [DES-001](architecture/DES-001-system-architecture.md) | System architecture | Approved; HTTPS proxy in draft |
 | [DES-002](features/DES-002-screens.md) | Screens | Approved |
 | [DES-003](features/DES-003-web-client.md) | Web client | Approved |
 | [DES-004](features/DES-004-card-themes.md) | Card themes | Approved |
@@ -17,6 +17,7 @@
 | [ADR-005](decisions/ADR-005-gin-server.md) | Build the server with Gin | Accepted |
 | [ADR-006](decisions/ADR-006-postgres-storage.md) | Store games in PostgreSQL (supersedes ADR-001) | Accepted |
 | [ADR-007](decisions/ADR-007-pregenerated-theme-images.md) | Ship each card theme as generated image files | Accepted |
+| [ADR-008](decisions/ADR-008-https-proxy.md) | Add HTTPS with Traefik in the Compose stack | Proposed |
 
 [Traceability](traceability.md) links every requirement to its design, code and tests.
 
