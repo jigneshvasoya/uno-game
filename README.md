@@ -69,7 +69,9 @@ The [code README](code/README.md) lists the configuration variables, such as `PO
 |---|---|
 | `scripts/build.sh` | Compile the server to `code/bin/`, embedding the client when `npm` is available |
 | `scripts/run.sh` | Run the server locally (`PORT`, default 8080; `DATABASE_URL` required) |
-| `scripts/stack.sh [up\|rebuild\|status\|logs\|down]` | Manage the Docker Compose stack |
+| `scripts/stack.sh [up\|rebuild\|candidate\|status\|logs\|down]` | Manage the Docker Compose stack |
+| `scripts/version.sh [base\|next\|rc]` | Work out the version number, which goes up on each build |
+| `scripts/release-check.sh` | Check that the project's records are ready for a release |
 | `scripts/test.sh [unit\|smoke\|uat\|regression\|full]` | Run tests (default `full`). Set `TEST_DATABASE_URL` to include the store tests. |
 | `scripts/security.sh [secrets\|staged\|code\|deps\|image\|lint\|full]` | Run the security scans in Docker (default `full`) |
 
@@ -118,7 +120,7 @@ flowchart LR
 2. Have each agent do its stage, for example `Use the requirements-agent to process requirements/inbox/my-ask.md`.
 3. Review and approve the result before starting the next stage. Only the project owner approves.
 
-Five more agents check the work without changing it:
+Six more agents check the work without changing it:
 
 | Agent | Checks |
 |---|---|
@@ -126,6 +128,7 @@ Five more agents check the work without changing it:
 | `static-analysis-agent` | Code, packages and git history, for flaws and secrets |
 | `image-scan-agent` | Docker images, Dockerfile and Compose settings |
 | `soc2-agent` | Controls and evidence against the SOC 2 criteria |
+| `release-agent` | Every stage and record before a release, which it then cuts with the [`release` skill](.claude/skills/release/SKILL.md) |
 | `review-agent` | Each change before it merges: tests, scans and code practice |
 
 Pull requests follow the [`github-pr` skill](.claude/skills/github-pr/SKILL.md): each one needs passing tests and security scans, a `review-agent` review when it changes code, scripts, Docker files or workflows, an assignee and a label. Security-related ones also get the `SECURITY` label. Each is merged only on the owner's ask.

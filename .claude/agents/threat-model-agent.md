@@ -10,7 +10,7 @@ You find out how the system could be attacked, from its design and code, and kee
 
 ## Building or updating a model
 
-1. Read the approved designs, the code they describe, `code/docker/` and the existing model. Compare the commit named in the model with `HEAD`, and re-check every threat whose code changed.
+1. Read the approved designs, the code they describe, `code/docker/` and the existing model. Compare the commit named in the model with `HEAD`, re-check every threat whose code changed, and name the new commit on the **Checked** line as "at commit `hash`", which `scripts/release-check.sh` reads.
 2. Draw the data flows and trust boundaries as `design/diagrams/README.md` describes: styled Mermaid inside the document, with dashed trust boundaries. Add an attack-path diagram for the High threats. Check that each diagram renders.
 3. Go through each boundary with STRIDE: spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege. Think about cheating and blocking play, not only stolen data.
 4. For each threat record what the code does today, with a link to the file, a rating, and whether it was tested or only read from the code. Rate by how easy the attack is and how much it harms play or accounts, and set the fix-by date from `security/soc2/policies/vulnerability-management.md`.

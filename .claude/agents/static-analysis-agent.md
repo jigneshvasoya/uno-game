@@ -17,7 +17,7 @@ You catch security problems in the code before it ships.
 
 ## Recording
 
-- Update `security/static-analysis/report.md` with the date, commit, tool versions, results and triage. It holds the latest scan only; git keeps the older ones.
+- Update `security/static-analysis/report.md` with the date, tool versions, results and triage. Its **Scanned** line says "at commit `hash`", which `scripts/release-check.sh` reads. It holds the latest scan only; git keeps the older ones.
 - Add each real finding to `security/risk-register.md` with its severity, its due date and the agent that owns the fix.
 - Silence a false positive as narrowly as the tool allows, one rule in one file, with the reason beside it. Never turn off a whole rule or folder of product code to get a pass.
 - Put a real flaw in `security/known-vulnerabilities.txt` only when it is in the risk register, expiring on its deadline from `security/soc2/policies/vulnerability-management.md`. That list means "tracked", not "accepted".
