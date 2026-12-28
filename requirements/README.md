@@ -31,5 +31,6 @@ What the game must do. Each feature is one requirement with numbered acceptance 
 | [REQ-011](features/REQ-011-sign-up-approval.md) | Approve new sign-ups | Must | Approved |
 | [REQ-012](features/REQ-012-admin-area.md) | Admin area and user management | Must | Approved |
 | [REQ-013](features/REQ-013-feature-flags.md) | Feature flags | Must | Approved |
+| [REQ-014](features/REQ-014-sample-users.md) | Sample users | Should | Approved |
 
 [Traceability](../design/traceability.md) maps every criterion to its design, code and tests.

@@ -20,13 +20,28 @@ The Go server, the React client, their Docker files and their tests. To run the 
 
 ## Admins
 
-New players wait until an admin accepts them, so make the first admin right after installing or updating. Sign up on the site, then run this on the server computer. It asks for a new password twice, of at least 12 characters:
+New players wait until an admin accepts them. The server creates the first admin when it starts, from two settings in `code/docker/.env`:
+
+| Setting | Meaning |
+|---|---|
+| `ADMIN_NAME` | The admin's player name, `Admin` if not set. A player who already has this name becomes the admin and keeps their history. |
+| `ADMIN_PASSWORD` | At least 12 characters, not a common password, and without the admin's name. Put it in single quotes. |
+
+To change the password, or if it is forgotten, edit the file and run `scripts/stack.sh up`. The password in the file replaces any other at each start. If it is refused, the game runs without the change, and `scripts/stack.sh` shows the reason.
+
+For another admin, that person signs up on the site first. Then run this on the server computer. It asks for a new password twice:
 
 ```sh
 docker compose -f code/docker/compose.yaml exec app uno-server admin set NAME
 ```
 
-`admin remove NAME` makes an ordinary player again, and `admin list` shows the admins. An admin who forgot their password gets a new one with `admin set`. For other players, use **Reset password** in the admin area at `/admin`.
+`admin remove NAME` makes an ordinary player again, and `admin list` shows the admins. An admin made this way who forgot their password gets a new one with `admin set`. For other players, use **Reset password** in the admin area at `/admin`.
+
+### Sample users
+
+To try the admin area, set `SAMPLE_USERS=true` in `code/docker/.env` and run `scripts/stack.sh up`. It adds three accepted and three waiting users, all named "Sample ...". Nobody can sign in as one of them until an admin resets its password.
+
+Set it to `false` and run the script again to delete them. A sample account for which someone chose a password stays.
 
 ## Updating from a version with PINs
 
@@ -43,6 +58,8 @@ Run `scripts/test.sh`, `scripts/security.sh code` and `scripts/security.sh deps`
 | `PORT` | Port to listen on, default 8080 |
 | `DATABASE_URL` | PostgreSQL connection string. Required. The server retries for 30 seconds at start-up, then applies migrations. |
 | `TRUSTED_PROXIES` | Comma-separated proxy addresses or CIDRs whose forwarding headers are trusted. Default none. |
+| `ADMIN_NAME`, `ADMIN_PASSWORD` | The [admin](#admins) to set up at start. Without a password, none is set up. |
+| `SAMPLE_USERS` | `true` adds the [sample users](#sample-users); anything else deletes them |
 | `GIN_MODE` | `release` in production |
 | `TEST_DATABASE_URL` | A disposable database for the store tests, which are skipped without it |
 

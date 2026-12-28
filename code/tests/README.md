@@ -26,7 +26,7 @@ Some tests are skipped unless these variables are set:
 | Variable | Needed by |
 |---|---|
 | `TEST_DATABASE_URL` | The store tests in the unit suite. Use a disposable PostgreSQL database. |
-| `BASE_URL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | The [UAT suite](uat/README.md) |
+| `BASE_URL`, `UAT_ADMIN_NAME`, `UAT_ADMIN_PASSWORD` | The [UAT suite](uat/README.md) |
 
 The smoke suite starts its own server. When `BASE_URL` is set it checks that deployed server instead, with two more tests.
 

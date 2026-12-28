@@ -1,7 +1,7 @@
 # Runs the complete UNO game: an HTTPS proxy, the Go server and its PostgreSQL
 # database (DES-001, ADR-008).
 #
-#   cp code/docker/.env.example code/docker/.env   # then set a password
+#   cp code/docker/.env.example code/docker/.env   # then set the passwords
 #   scripts/stack.sh up                                    # also makes the certificate
 #
 # The game is then at https://localhost:8443 (change with HTTPS_PORT). Ports are
@@ -63,6 +63,10 @@ services:
       # The proxy's address below, and nothing else: whoever is trusted here
       # can claim any player address and avoid the limit on wrong passwords.
       TRUSTED_PROXIES: 172.31.250.2
+      # The admin and sample users to set up at start (DES-006).
+      ADMIN_NAME: ${ADMIN_NAME:-Admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SAMPLE_USERS: ${SAMPLE_USERS:-false}
     ports:
       # Plain HTTP, for checks and tests on this computer.
       - "127.0.0.1:${PORT:-8080}:8080"

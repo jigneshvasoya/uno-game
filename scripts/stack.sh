@@ -34,6 +34,12 @@ if [[ ! -f code/docker/.env ]]; then
   echo "code/docker/.env not found: copy code/docker/.env.example and set POSTGRES_PASSWORD" >&2; exit 1
 fi
 
+# The file holds the database and admin passwords (SEC-029).
+if [[ -n "$(find code/docker/.env -perm /077)" ]]; then
+  chmod 600 code/docker/.env
+  echo "code/docker/.env can now be read only by its owner"
+fi
+
 # The published port of a running service, whether set in the shell or in .env.
 published() {
   local at
@@ -60,6 +66,15 @@ wait_healthy() {
   echo "stack did not become healthy within 60s" >&2
   docker compose logs --tail 50 app >&2
   return 1
+}
+
+# Shows what the server did at this start about the admin and the sample users.
+# It is only information, so a failure here does not stop the script.
+show_setup() {
+  local since
+  since="$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q app)")" &&
+    docker compose logs --no-log-prefix --since "$since" app 2>&1 | sed -n 's/^.* setup: //p' ||
+    echo "could not read the server's log: see scripts/stack.sh logs" >&2
 }
 
 # Makes the self-signed certificate for localhost, or a new one in the last 30
@@ -107,6 +122,7 @@ restart_app() {
   docker compose up -d --wait db
   docker compose up -d --no-deps --force-recreate app
   wait_healthy
+  show_setup
   record_build
   start_proxy
 }
@@ -155,6 +171,7 @@ case "${1:-status}" in
       record_build
     fi
     wait_healthy
+    show_setup
     start_proxy ;;
   rebuild)
     ensure_cert

@@ -31,12 +31,14 @@ The criteria are the AICPA's [2017 Trust Services Criteria, with revised points 
 | Player name | `players` | Public by design | No limit set |
 | Password | `players.password_hash` | Argon2id hash. A PIN from before passwords stays a bcrypt hash until its player chooses a password, or until it is deleted 30 days after the update (SEC-012). Older backups keep it. | No limit set |
 | Account state, and who is an admin | `players` | Shown only to admins and the player | No limit set |
+| Mark of a sample user | `players.is_sample` | Not shown to anyone | Until someone chooses a password for the account, or the sample users are turned off |
 | Admin activity: who changed what, with names | `admin_activity` | Shown only to admins | No limit set, also after an account is declined |
 | Session | `sessions.token_hash`, browser cookie | SHA-256 hash; `HttpOnly` cookie | 90 days |
 | Game results and times | `games`, `results` | Public by design | No limit set |
 | Game in progress, with all hands | `current_game` | Readable only by the server | Until the game ends |
 | Network address of a failed sign-in | Server memory | Not stored | Until restart |
-| Database password | `code/docker/.env` on the host | Ignored by git | Until changed |
+| Database password | `code/docker/.env` on the host, settings of the `app` and `db` containers | Ignored by git; plain text. `scripts/stack.sh` makes the file readable by its owner only. | Until changed |
+| Admin name and password | `code/docker/.env` on the host, settings of the `app` container | Ignored by git; plain text. `scripts/stack.sh` makes the file readable by its owner only (SEC-029). The database holds only the hash. | Until changed |
 
 ## Questions for the owner
 

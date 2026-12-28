@@ -73,9 +73,9 @@ func accountOf(p store.Player) account {
 	return account{ID: p.ID, Name: p.Name, State: p.State, MustChoosePassword: p.MustChoosePassword(), Admin: p.Admin}
 }
 
-// checkName trims a name and checks it: 1 to 20 characters, letters,
+// CheckName trims a name and checks it: 1 to 20 characters, letters,
 // digits, spaces and simple punctuation, no control characters.
-func checkName(name string) (string, bool) {
+func CheckName(name string) (string, bool) {
 	name = strings.Join(strings.Fields(name), " ")
 	n := utf8.RuneCountInString(name)
 	if n == 0 || n > maxNameRunes {
@@ -95,7 +95,7 @@ func readCredentials(c *gin.Context) (credentials, bool) {
 		writeError(c, http.StatusBadRequest, "invalid_request", "The request could not be read.")
 		return cr, false
 	}
-	name, ok := checkName(cr.Name)
+	name, ok := CheckName(cr.Name)
 	if !ok {
 		writeError(c, http.StatusBadRequest, "invalid_name", "Use 1 to 20 letters, digits or spaces for your name.")
 		return cr, false

@@ -57,7 +57,7 @@ Record the result per criterion in `design/traceability.md`: start it with `Pass
 
 ## A throwaway stack
 
-Run the UAT suite only on a stack whose database can be thrown away, never on the game people play on. It leaves accounts behind, ends games and switches features off and on. It needs `BASE_URL`, `ADMIN_NAME` and `ADMIN_PASSWORD`, and is skipped without them; see `code/tests/uat/README.md` for making the admin. A skipped suite is not a pass. Two stacks cannot run on one computer, because `compose.yaml` fixes their network range, so on the owner's machine ask before stopping their game to make room.
+Run the UAT suite only on a stack whose database can be thrown away, never on the game people play on. It leaves accounts behind, ends games and switches features off and on. It needs `BASE_URL`, `UAT_ADMIN_NAME` and `UAT_ADMIN_PASSWORD`, and is skipped without them; see `code/tests/uat/README.md` for making the admin. A skipped suite is not a pass. Two stacks cannot run on one computer, because `compose.yaml` fixes their network range, so on the owner's machine ask before stopping their game to make room.
 
 If Go is not installed, run the Go suites in a throwaway `golang` container with `--network host`, as `CLAUDE.md` describes, so that `BASE_URL=http://localhost:8080` still reaches the stack.
 

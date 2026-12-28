@@ -58,7 +58,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose,
    cp code/docker/.env.example code/docker/.env
    ```
 
-2. Set your own `POSTGRES_PASSWORD` in `code/docker/.env`, then start the game:
+2. In `code/docker/.env`, set your own `POSTGRES_PASSWORD`, and an `ADMIN_PASSWORD` of at least 12 characters. Then start the game:
 
    ```sh
    scripts/stack.sh up
@@ -66,11 +66,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose,
 
 3. Open <https://localhost:8443>. The certificate is self-signed, so the browser warns until you accept or [trust it](code/docker/README.md#the-certificate).
 
-4. Sign up on the site, then make yourself the [admin](code/README.md#admins), using your player name for `NAME`. Until there is an admin, nobody can be accepted to play.
-
-   ```sh
-   docker compose -f code/docker/compose.yaml exec app uno-server admin set NAME
-   ```
+4. Sign in as `Admin` with that password, and accept new players in the **Admin area**. [Admins](code/README.md#admins) explains how to use another name, add more admins and try the area with sample users.
 
 | To | Run |
 |---|---|

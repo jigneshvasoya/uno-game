@@ -1,14 +1,14 @@
 # DES-006: Admin area and feature flags
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); the last game's winner hidden, approved [2026-12-28](../../requirements/inbox/2026-12-28-last-game-winner-approval.md)
-- **Requirements:** REQ-012, REQ-013, and REQ-007-AC11
-- **Decisions:** [ADR-010](../decisions/ADR-010-built-in-feature-flags.md)
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); the last game's winner hidden, approved [2026-12-28](../../requirements/inbox/2026-12-28-last-game-winner-approval.md); the admin from `.env` and the sample users approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md), with one row corrected [the same day](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md)
+- **Requirements:** REQ-012, REQ-013, REQ-014, and REQ-007-AC11
+- **Decisions:** [ADR-010](../decisions/ADR-010-built-in-feature-flags.md), [ADR-012](../decisions/ADR-012-admin-from-env.md)
 
 ## Overview
 
 The admin area is part of the same site, at `/admin`, with four pages: Users, Current game, Features and Activity. An admin is an ordinary player with a mark on their account. They enter their password again to open the area, and after 30 minutes without use.
 
-Admins are made only by a command on the server computer. Features are switched with flags kept in the database.
+Admins are made only on the server computer: the first from `.env` when the server starts, others with a command. Features are switched with flags kept in the database.
 
 ## Components
 
@@ -50,7 +50,7 @@ flowchart LR
 
 | Where | Work |
 |---|---|
-| `cmd/server` | The `admin` command |
+| `cmd/server` | The `admin` command, and the admin and sample users set up at start |
 | `internal/feature` (new) | The flags with their names, descriptions and defaults; reading and changing them |
 | `internal/server` | The `/api/admin` routes and the admin check; flags on sign-up and history routes |
 | `internal/table` | Removing a blocked player, ending a game for an admin, and the two flags that affect the table |
@@ -62,6 +62,32 @@ The tables are in [DES-005, Data](DES-005-accounts-and-approval.md#data).
 
 ## Making an admin
 
+### From the settings file
+
+`code/docker/.env` has three new settings, which `compose.yaml` passes to the server:
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `ADMIN_NAME` | The admin's player name | `Admin` |
+| `ADMIN_PASSWORD` | Their password, at least 12 characters | Empty: no admin is made |
+| `SAMPLE_USERS` | `true` adds the [sample users](#sample-users) | `false` |
+
+`.env.example` leaves the password empty, so that nobody runs the game with a password from the public repository.
+
+Before the server answers any request, so that nobody can sign up with the name first, it does the following:
+
+1. Without `ADMIN_PASSWORD`, it changes nothing.
+2. It checks the name by the sign-up rules and the password by the admin rules. If one fails, it logs the reason, never the password, and goes on without a change.
+3. If no player has the name, it creates an accepted admin with that password.
+4. If the player is an accepted admin and the password matches the saved hash, it changes nothing.
+5. Otherwise it does what `admin set` does: the player becomes an accepted admin with that password, and their sessions end.
+
+Steps 3 and 5 write an activity entry as "Server computer". The log says what was done, and `scripts/stack.sh` prints that line after a start.
+
+To change the password, edit `.env` and run `scripts/stack.sh up`. Changing `ADMIN_NAME` makes another admin and leaves the first one an admin.
+
+### With the command
+
 On the server computer, with the stack running:
 
 ```sh
@@ -71,6 +97,21 @@ docker compose -f code/docker/compose.yaml exec app uno-server admin list
 ```
 
 `set` asks for the new password twice without showing it, and never takes it as an argument, where it would stay in the shell's history. The player must have signed up first. It accepts them if they were waiting, unblocks them if they were blocked, and ends their sessions. `remove` ends their sessions too. Both are written to the activity list as "Server computer".
+
+## Sample users
+
+With `SAMPLE_USERS=true`, the server adds these at start if the database has no sample users (REQ-014):
+
+| Accepted | Waiting |
+|---|---|
+| Sample Asha, Sample Ben, Sample Chloe | Sample Dev, Sample Elena, Sample Farid |
+
+- Migration `005_sample_users.sql` adds `is_sample` to `PLAYER`, false for everyone who exists. Deleting goes by this mark, never by the name.
+- Each gets the hash of its own random password, which is thrown away. Signing in answers `401 wrong_password` until an admin resets the password.
+- The mark is removed when someone chooses a password for the account or `admin set` names it. An account that can play is therefore never deleted.
+- Without `SAMPLE_USERS=true`, the server deletes every player who still has the mark when it starts.
+- Adding and deleting them is logged but writes no activity entries, since no person is affected.
+- They take part in no games, so the ranking and history do not show them.
 
 ## Opening the admin area
 
@@ -193,7 +234,9 @@ Everything works with a keyboard. Dialogs hold the focus and close with Escape, 
 | An admin loses the role while on a page | The next request answers `403 not_admin`, and the client goes to Home |
 | The area closes while a page is open | The password dialog opens over the page, and the action can be repeated |
 | Another site sends an admin request | Refused by the `Origin` check and the `SameSite` cookie (DES-001) |
-| The only admin is lost | Make another with the server command |
+| The only admin is lost, or forgot the password | Set `ADMIN_PASSWORD` in `.env` and start the stack again, or use the server command |
+| `ADMIN_PASSWORD` or `ADMIN_NAME` breaks a rule | Logged, and the game runs without the change |
+| Someone can read `.env`, or run Docker on the server computer | They get the admin password. Whoever controls that computer could already make themselves an admin, but a copy of the file alone is now enough to sign in wherever the site can be reached. `scripts/stack.sh` makes the file readable by its owner only. |
 
 The database password is needed to run the `admin` command, so it works only for someone who already controls the server.
 
@@ -205,7 +248,7 @@ The database password is needed to run the `admin` command, so it works only for
 | Unit, `internal/feature` | Defaults, unknown IDs, a failed save leaving the value as it was |
 | Unit, `internal/table`, `internal/game` | Blocking in each state; an admin ending a game; themes and Wild cancelling with the flag off, changed mid-game, and after a restart |
 | Store, PostgreSQL | Each change with its activity entry, and both undone when one fails |
-| Command | `admin set`, `remove` and `list` against PostgreSQL |
+| Command | `admin set`, `remove` and `list` against PostgreSQL; the admin and sample users at start, for each case |
 | Unit, client | Each page, the password dialog, and what Home, Lobby and History show with each flag off |
 | UAT | REQ-012 and REQ-013 through the HTTP API |
 | By hand | Each page in a browser and at phone width, with the keyboard only |
@@ -227,6 +270,7 @@ The database password is needed to run the `admin` command, so it works only for
 | REQ-012-AC10 | `403 is_admin` |
 | REQ-012-AC11 | Current game page; `ended.reason` is `admin` |
 | REQ-012-AC12 | `ADMIN_ACTIVITY`, written with each change; no route edits it |
+| REQ-012-AC13 to AC16 | [From the settings file](#from-the-settings-file) |
 | REQ-013-AC1 | Features page and `GET /features` |
 | REQ-013-AC2 | Values in memory, changed after saving; `features` event |
 | REQ-013-AC3, AC4 | `feature_flags` holds changed values; defaults come from the code |
@@ -236,6 +280,7 @@ The database password is needed to run the `admin` command, so it works only for
 | REQ-013-AC8, AC9 | `wild-cancel` copied into the game's settings at the start |
 | REQ-013-AC10 | `public-history` on the history, player and ranking routes |
 | REQ-013-AC11 | The view for anyone but an accepted player has `playerCount` and an empty `players` list, and `ended.by` is 0 |
+| REQ-014-AC1 to AC5 | [Sample users](#sample-users) |
 
 ## Open questions
 

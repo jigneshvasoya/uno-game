@@ -96,8 +96,8 @@ func (s *Store) PlayerByName(ctx context.Context, name string) (Player, error) {
 // reset at the same moment.
 func (s *Store) SetPassword(ctx context.Context, id int64, oldHash, newHash, keep string) error {
 	return s.inTx(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE players SET password_hash = $3, secret_kind = 'password', secret_ends_at = NULL
-			WHERE id = $1 AND password_hash = $2`, id, oldHash, newHash)
+		tag, err := tx.Exec(ctx, `UPDATE players SET password_hash = $3, secret_kind = 'password', secret_ends_at = NULL,
+			is_sample = false WHERE id = $1 AND password_hash = $2`, id, oldHash, newHash)
 		if err != nil {
 			return err
 		}

@@ -33,7 +33,7 @@ func TestAdminAcceptance(t *testing.T) {
 	maya.wantCode(403, "not_admin", "POST", arjun.user("block"), nil)
 	// REQ-012-AC3: only after entering the password, on each device.
 	tablet := newPlayer(t, base, admin.name)
-	tablet.want(200, "POST", "/api/session", login(admin.name, os.Getenv("ADMIN_PASSWORD")))
+	tablet.want(200, "POST", "/api/session", login(admin.name, os.Getenv("UAT_ADMIN_PASSWORD")))
 	tablet.wantCode(401, "admin_password_needed", "GET", "/api/admin/users", nil)
 
 	// REQ-012-AC6: users, with a search.

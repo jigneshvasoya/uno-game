@@ -19,13 +19,13 @@ The Docker images and the Compose stack that run the game: an HTTPS proxy, the s
 From the repository root:
 
 ```sh
-cp code/docker/.env.example code/docker/.env   # set POSTGRES_PASSWORD
+cp code/docker/.env.example code/docker/.env   # set POSTGRES_PASSWORD and ADMIN_PASSWORD
 scripts/stack.sh up
 ```
 
 Open <https://localhost:8443>. The script makes the certificate, starts the stack and waits until it answers. Without the certificate, `docker compose up` refuses to start the proxy.
 
-On a new installation, [make the first admin](../README.md#admins) next, because an admin has to accept each player.
+The server creates the [admin](../README.md#admins) with the password from `.env`. An admin has to accept each new player.
 
 Stop with `scripts/stack.sh down`. The database is kept.
 
@@ -36,7 +36,7 @@ Use one address to play. `http://localhost:8080` also answers, for checks and te
 | Service | Image | Notes |
 |---|---|---|
 | `proxy` | Built from `proxy/Dockerfile` | Ends HTTPS, on `HTTPS_PORT` (default 8443). Runs as you, without extra rights, and cannot reach the database. |
-| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release`, `DATABASE_URL` and `TRUSTED_PROXIES`. Published on `PORT` (default 8080), without HTTPS. Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
+| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release`, `DATABASE_URL`, `TRUSTED_PROXIES`, and the [admin and sample user settings](../README.md#admins). Published on `PORT` (default 8080), without HTTPS. Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
 | `db` | Built from `db/Dockerfile` | Runs as the `postgres` user. Data in the `pgdata` volume. Not published to the host. The app starts once it is healthy. |
 
 ## The certificate
