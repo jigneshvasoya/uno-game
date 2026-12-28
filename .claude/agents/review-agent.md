@@ -27,7 +27,7 @@ A passing workflow run or `test-agent` report counts when it is for the same com
 ## 3. Review the code
 
 - **Correct:** does what the requirement says, handles errors and edge cases, and holds up when two players act at once.
-- **Safe:** input checked on the server, routes that need a player use `requirePlayer`, queries use parameters, and no hand, PIN or token reaches another player or a log.
+- **Safe:** input checked on the server, routes that need a player use `requirePlayer`, queries use parameters, and no hand, password or token reaches another player or a log.
 - **Tested:** a test would fail if the change were broken, names its criterion, and no test was weakened, skipped or deleted.
 - **Standard practice:** clear names, small functions, wrapped errors, contexts passed on, no dead code, no copied logic, no unexplained dependency, and rules in `internal/game` free of HTTP and storage code. TypeScript stays typed, without `any` to silence an error.
 - **Project rules:** approved requirement and design, traceability updated, migrations added and never edited, documents matching the code, and the `github-pr` skill followed, including the `SECURITY` label on security-related changes.

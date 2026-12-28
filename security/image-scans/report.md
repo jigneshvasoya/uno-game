@@ -1,6 +1,6 @@
 # Image scan report
 
-- **Scanned:** 2026-12-28, the three images built from PR 28 on amd64. The owner's arm64 images of PR 26 passed the scan of that day.
+- **Scanned:** 2026-12-28, the three images built at commit [`ae3866e`](https://github.com/jigneshvasoya/uno-game/commit/ae3866e) on amd64. The owner's arm64 images were last scanned from PR 26, and passed.
 - **Tools:** Trivy 0.77.0, hadolint 2.18.0
 - **Kept by:** `image-scan-agent`, with `scripts/security.sh image`
 

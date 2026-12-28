@@ -25,7 +25,7 @@ cp code/docker/.env.example code/docker/.env
 scripts/stack.sh up
 ```
 
-Open <https://localhost:8443>. The certificate is self-signed, so the browser warns until you accept or [trust it](code/docker/README.md#the-certificate). Only the computer that runs the game can open it. [`scripts/stack.sh`](scripts/README.md) also has `rebuild`, `status`, `logs` and `down`. See the [Docker README](code/docker/README.md) for the services, settings, building the image alone and backups.
+Open <https://localhost:8443>. The certificate is self-signed, so the browser warns until you accept or [trust it](code/docker/README.md#the-certificate). Only the computer that runs the game can open it. New players wait until an admin accepts them, so sign up first and then [make yourself an admin](code/README.md#admins). [`scripts/stack.sh`](scripts/README.md) also has `rebuild`, `status`, `logs` and `down`. See the [Docker README](code/docker/README.md) for the services, settings, building the image alone and backups.
 
 ## Repository layout
 
@@ -45,11 +45,11 @@ Open <https://localhost:8443>. The certificate is self-signed, so the browser wa
 
 ## Requirements
 
-Each feature is a requirement `REQ-nnn` with numbered acceptance criteria, citing the knowledge base for game rules. Raw asks go in [`requirements/inbox/`](requirements/inbox/) and become files in [`requirements/features/`](requirements/features/). Ten requirements are approved so far, from joining and playing a game to history, ranking, pause and resume, card rules and card themes. The [requirements index](requirements/README.md#index) lists them with their status.
+Each feature is a requirement `REQ-nnn` with numbered acceptance criteria, citing the knowledge base for game rules. Raw asks go in [`requirements/inbox/`](requirements/inbox/) and become files in [`requirements/features/`](requirements/features/). Thirteen requirements are approved, from joining and playing a game to history, ranking, card themes, sign-up approval, the admin area and feature flags. The [requirements index](requirements/README.md#index) lists them with their status.
 
 ## Design
 
-[DES-001](design/architecture/DES-001-system-architecture.md) describes the system architecture, and feature designs cover the [screens](design/features/DES-002-screens.md), the [web client](design/features/DES-003-web-client.md) and [card themes](design/features/DES-004-card-themes.md). Decision records in [`design/decisions/`](design/decisions/README.md) explain choices such as Gin, React, server-sent events and PostgreSQL. [Traceability](design/traceability.md) maps every acceptance criterion to its design, code and tests, and the [diagrams guide](design/diagrams/README.md) sets how diagrams are drawn. Start at the [design index](design/README.md).
+[DES-001](design/architecture/DES-001-system-architecture.md) describes the system architecture, and feature designs cover the [screens](design/features/DES-002-screens.md), the [web client](design/features/DES-003-web-client.md) and [card themes](design/features/DES-004-card-themes.md). Decision records in [`design/decisions/`](design/decisions/README.md) explain choices such as Gin, React, server-sent events and PostgreSQL. The [API list](design/api.md) names every route of the server. [Traceability](design/traceability.md) maps every acceptance criterion to its design, code and tests, and the [diagrams guide](design/diagrams/README.md) sets how diagrams are drawn. Start at the [design index](design/README.md).
 
 ## Code
 

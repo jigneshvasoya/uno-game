@@ -1,6 +1,6 @@
 # Static analysis report
 
-- **Scanned:** 2026-12-28, the code of PR 23 and the full git history
+- **Scanned:** 2026-12-28, at commit [`ae3866e`](https://github.com/jigneshvasoya/uno-game/commit/ae3866e), with the full git history
 - **Kept by:** `static-analysis-agent`, with `scripts/security.sh secrets`, `code` and `deps`
 
 ## Result
@@ -9,12 +9,19 @@ No secrets, no code flaws, and no known High or Critical flaws with a fix in the
 
 | Tool | Checks | Result |
 |---|---|---|
+| shellcheck 0.12.0, actionlint 1.7.12 | Scripts and workflows | Clean |
 | gitleaks 8.30.1 | Secrets in history and files | None |
 | golangci-lint 2.16.0 with gosec | Go security and quality | Clean, with two reviewed exceptions |
 | Semgrep 1.190.0 | Go, TypeScript, React, Docker, Compose and workflows | Clean, with one reviewed exception |
 | govulncheck 1.11.0 | Go flaws the code can reach | None |
 | Trivy 0.77.0 | Go modules | No High or Critical with a fix |
 | Trivy 0.77.0 | npm packages, with development ones | None |
+
+Checked by reading, for what the tools cannot see:
+
+- Every route under `/api/game` uses `requirePlayer`. Every route under `/api/admin` uses `requireAdmin`, and all but opening and closing the area also need the admin's password from the last 30 minutes. The [API list](../../design/api.md) shows each one.
+- Log lines name players by number and hold no password, session or card.
+- Wrong passwords are counted before they are checked, so parallel tries cannot pass the limit. Sign-ups have no limit yet (SEC-005, SEC-022).
 
 ## Go modules updated (SEC-013)
 
@@ -28,7 +35,7 @@ No secrets, no code flaws, and no known High or Critical flaws with a fix in the
 | `github.com/jackc/pgx/v5` | 5.7.6 | 5.9.2 | 1, plus two Critical ones with no path from our code |
 | `golang.org/x/crypto` | 0.40.0 | 0.60.0 | 0 |
 
-`golang.org/x/mod` is no longer needed. The new versions need Go 1.26 or later; the image builds with 1.27.
+`golang.org/x/mod` is no longer needed. PR 31 added `golang.org/x/term` 0.49.0, for typing an admin's password unseen, and uses `golang.org/x/text` directly. The new versions need Go 1.26 or later; the image builds with 1.27.
 
 ## Reviewed exceptions
 
