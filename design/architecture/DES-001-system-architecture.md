@@ -280,8 +280,8 @@ sequenceDiagram
 - **Hidden cards:** views are built per player and never contain another hand or the draw pile's contents. The only exception is `revealed`, which shows one hand to a challenger. A test must check this for every action.
 - **Shuffling:** uses `crypto/rand` in production and a fixed source in tests.
 - **Passwords:** at least 8 characters, or 12 for an admin, stored as Argon2id hashes. After 5 wrong attempts, a name is locked for 15 minutes; for an admin's name, only for the address the attempts came from ([ADR-011](../decisions/ADR-011-admin-sign-in-lock.md)). Attempts are also limited by network address. Details, and the move from PINs, are in [DES-005](../features/DES-005-accounts-and-approval.md).
-- **Forgotten passwords:** an admin resets one in the admin area ([DES-006](../features/DES-006-admin-area-and-features.md)). An admin's own is changed with a command on the server.
-- **Admins:** made only by a command on the server computer. The admin area asks for the password again and closes after 30 minutes without use.
+- **Forgotten passwords:** an admin resets one in the admin area ([DES-006](../features/DES-006-admin-area-and-features.md)). An admin's own is changed on the server computer.
+- **Admins:** made only on the server computer: the first from `code/docker/.env` when the server starts, others with a command ([ADR-012](../decisions/ADR-012-admin-from-env.md)). The admin area asks for the password again and closes after 30 minutes without use.
 - **Sessions:** a random 128-bit token in an `HttpOnly`, `SameSite=Lax` cookie, also `Secure` over HTTPS, which the proxy reports in `X-Forwarded-Proto`. Only its hash is stored. It lasts 90 days.
 - **Input:** request bodies are limited to 4 KB and names to 20 characters. Names are shown only as text. Changes from other sites are refused by checking `Origin`.
 

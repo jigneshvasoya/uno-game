@@ -9,8 +9,8 @@ Run `scripts/test.sh uat`. The tests run against the server at `BASE_URL`, and s
 | Variable | Value |
 |---|---|
 | `BASE_URL` | Such as `http://localhost:8080` |
-| `ADMIN_NAME` | The [admin](../../README.md#admins), such as `Admin` |
-| `ADMIN_PASSWORD` | Their password |
+| `UAT_ADMIN_NAME` | The [admin](../../README.md#admins), such as `Admin` |
+| `UAT_ADMIN_PASSWORD` | Their password |
 
 Start the stack with `SAMPLE_USERS=true`, or the test of the sample users is skipped.
 

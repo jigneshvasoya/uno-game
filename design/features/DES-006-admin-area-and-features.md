@@ -236,7 +236,7 @@ Everything works with a keyboard. Dialogs hold the focus and close with Escape, 
 | Another site sends an admin request | Refused by the `Origin` check and the `SameSite` cookie (DES-001) |
 | The only admin is lost, or forgot the password | Set `ADMIN_PASSWORD` in `.env` and start the stack again, or use the server command |
 | `ADMIN_PASSWORD` or `ADMIN_NAME` breaks a rule | Logged, and the game runs without the change |
-| Someone can read `.env`, or run Docker on the server computer | They get the admin password. They could already read the database password there and make themselves an admin. |
+| Someone can read `.env`, or run Docker on the server computer | They get the admin password. Whoever controls that computer could already make themselves an admin, but a copy of the file alone is now enough to sign in wherever the site can be reached. `scripts/stack.sh` makes the file readable by its owner only. |
 
 The database password is needed to run the `admin` command, so it works only for someone who already controls the server.
 

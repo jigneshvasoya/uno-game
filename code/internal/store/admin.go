@@ -198,8 +198,8 @@ func (s *Store) ResetPassword(ctx context.Context, id int64, hash, actor string)
 }
 
 // SetAdmin makes a player an admin with a new password, accepts or unblocks
-// them, and ends their sessions (REQ-012-AC1). Only the admin command on the
-// server calls it.
+// them, and ends their sessions (REQ-012-AC1, AC14). Only the admin command and
+// the setup at start call it.
 func (s *Store) SetAdmin(ctx context.Context, name, hash string) error {
 	p, err := s.PlayerByName(ctx, name)
 	if err != nil {

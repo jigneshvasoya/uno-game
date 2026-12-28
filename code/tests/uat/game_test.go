@@ -2,7 +2,7 @@
 // players, against a running server named by BASE_URL (DES-003, Testing).
 // The tests play on the site's one table, so they skip unless it is empty,
 // and end their game before finishing. They sign up new players, whom an
-// admin accepts, so they also need ADMIN_NAME and ADMIN_PASSWORD.
+// admin accepts, so they also need UAT_ADMIN_NAME and UAT_ADMIN_PASSWORD.
 //
 // Run them against a throwaway stack only: they leave accounts behind and
 // switch features off and on.
@@ -171,9 +171,9 @@ func (p *player) ended() {
 // admin area. It skips the test without one.
 func newAdmin(t *testing.T, base string) *player {
 	t.Helper()
-	name, pw := os.Getenv("ADMIN_NAME"), os.Getenv("ADMIN_PASSWORD")
+	name, pw := os.Getenv("UAT_ADMIN_NAME"), os.Getenv("UAT_ADMIN_PASSWORD")
 	if name == "" || pw == "" {
-		t.Skip("ADMIN_NAME and ADMIN_PASSWORD not set")
+		t.Skip("UAT_ADMIN_NAME and UAT_ADMIN_PASSWORD not set")
 	}
 	p := newPlayer(t, base, name)
 	p.want(200, "POST", "/api/session", login(name, pw))
