@@ -29,7 +29,7 @@ The criteria are the AICPA's [2017 Trust Services Criteria, with revised points 
 | Data | Where | Protection | Kept |
 |---|---|---|---|
 | Player name | `players` | Public by design | No limit set |
-| Password | `players.password_hash` | Argon2id hash. A PIN from before passwords stays a bcrypt hash until its player signs in (SEC-012). | No limit set |
+| Password | `players.password_hash` | Argon2id hash. A PIN from before passwords stays a bcrypt hash until its player chooses a password, or until it is deleted 30 days after the update (SEC-012). Older backups keep it. | No limit set |
 | Account state, and who is an admin | `players` | Shown only to admins and the player | No limit set |
 | Admin activity: who changed what, with names | `admin_activity` | Shown only to admins | No limit set, also after an account is declined |
 | Session | `sessions.token_hash`, browser cookie | SHA-256 hash; `HttpOnly` cookie | 90 days |

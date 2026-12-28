@@ -19,8 +19,8 @@ Every open security finding, whatever found it. Reports explain a finding; this 
 | SEC-008 | No security log; the admin activity list covers admin changes only (T8) | Medium | Threat model | `design-agent` | 2027-03-28 | Open |
 | SEC-009 | No database backup (T9) | Medium | Threat model | `build-agent` | 2027-03-28 | Open |
 | SEC-010 | One person can play several seats or farm the ranking (T10) | Medium | Threat model | `requirements-agent` | 2027-03-28 | Open |
-| SEC-011 | A named player can be locked out for 15 minutes (T11) | Medium | Threat model | none | none | Accepted in ADR-004, 2026-12-15, and again for passwords in [ADR-009](../design/decisions/ADR-009-name-and-password.md), 2026-12-28. Admins are SEC-023. |
-| SEC-012 | PINs not yet replaced by a password can be guessed offline from a stolen database copy (T12) | Low | Threat model | `build-agent` | 2027-06-26 | Open |
+| SEC-011 | A named player can be locked out for 15 minutes (T11) | Medium | Threat model | none | none | Accepted in ADR-004, 2026-12-15, and again for passwords in [ADR-009](../design/decisions/ADR-009-name-and-password.md), 2026-12-28. Players only: SEC-023 is fixed for admins. |
+| SEC-012 | PINs not yet replaced by a password can be guessed offline from a stolen database copy (T12) | Low | Threat model | `build-agent` | 2027-06-26 | In progress. [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32) deletes these PINs 30 days after it is installed. Left: backups made before then still hold them. |
 | SEC-013 | Go modules behind their fixed versions (T13); see the [static analysis report](static-analysis/report.md) | Critical | Static analysis | `development-agent` | 2027-01-12 | Fixed in [PR 23](https://github.com/jigneshvasoya/uno-game/pull/23), 2026-12-28 |
 | SEC-014 | App uses the database superuser; the app and database containers have no limits (T14) | Low | Threat model | `design-agent`, `build-agent` | 2027-06-26 | Open |
 | SEC-015 | Look-alike names from other alphabets or with invisible letters (T15) | Low | Threat model | `requirements-agent` | 2027-06-26 | Open |
@@ -31,9 +31,9 @@ Every open security finding, whatever found it. Reports explain a finding; this 
 | SEC-020 | No incident response, access, backup or data retention policy | Medium | SOC 2 | `soc2-agent`, project owner | 2027-03-28 | Open |
 | SEC-021 | Test players from UAT runs are stored in the game's own database | Low | SOC 2 | `development-agent`, `build-agent` | 2027-06-26 | In progress. Since [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31) the UAT suite needs an admin account and runs only on a throwaway stack. Left: test players from earlier runs may still be in the owner's game. |
 | SEC-022 | A flood of sign-ups slows or blocks sign-in for everyone (T17) | Medium | Threat model | `design-agent` | 2027-03-28 | Open |
-| SEC-023 | Anyone can keep an admin's name locked for sign-in (T18) | Medium | Threat model | `design-agent` | 2027-03-28 | Open; the owner is asked whether to accept it |
-| SEC-024 | An old account can be taken over with its unused PIN (T19) | Medium | Threat model | `requirements-agent` | 2027-03-28 | Open |
+| SEC-023 | Anyone can keep an admin's name locked for sign-in (T18) | Medium | Threat model | `design-agent` | 2027-03-28 | Fixed in [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), 2026-12-28: wrong passwords lock an admin's name only for the address they came from. Someone on the admin's own network can still do it; see [ADR-011](../design/decisions/ADR-011-admin-sign-in-lock.md). |
+| SEC-024 | An old account can be taken over with its unused PIN (T19) | Medium | Threat model | `development-agent`, project owner | 2027-03-28 | In progress. [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32) ends unused PINs 30 days after it is installed. Until then they still work. |
 | SEC-025 | Temporary passwords never expire (T20) | Low | Threat model | `requirements-agent` | 2027-06-26 | Open |
 | SEC-026 | An open admin area has no overall time limit, so a stolen admin session can keep it open (T21) | Medium | Threat model | `requirements-agent` | 2027-03-28 | Open |
 | SEC-027 | An admin can reset a player's password and see their cards (T22) | Low | Threat model | project owner | 2027-06-26 | Open |
-| SEC-028 | Visitors still see names at the table while the public history is off (T23) | Low | Threat model | `requirements-agent` | 2027-06-26 | Open |
+| SEC-028 | Visitors still see names at the table while the public history is off (T23) | Low | Threat model | `requirements-agent` | 2027-06-26 | Fixed in [PR 32](https://github.com/jigneshvasoya/uno-game/pull/32), 2026-12-28 |
