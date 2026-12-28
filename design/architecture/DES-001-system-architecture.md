@@ -1,12 +1,12 @@
 # DES-001: System architecture
 
-- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture)
+- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture); accounts, passwords and admin changes pending approval
 - **Requirements:** REQ-001 to REQ-009
-- **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-004](../decisions/ADR-004-name-and-pin.md), [ADR-005](../decisions/ADR-005-gin-server.md), [ADR-008](../decisions/ADR-008-https-proxy.md)
+- **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-009](../decisions/ADR-009-name-and-password.md) (replaces [ADR-004](../decisions/ADR-004-name-and-pin.md)), [ADR-005](../decisions/ADR-005-gin-server.md), [ADR-008](../decisions/ADR-008-https-proxy.md)
 
 ## Overview
 
-One Go program serves the React client, runs the game and stores the results in PostgreSQL. Docker Compose starts both together, with a proxy that adds HTTPS. The whole site has one game at a time. Players sign in with a name and PIN, join before the game starts, and can pause and resume it. Every move is saved, so neither a refresh nor a server restart loses the game.
+One Go program serves the React client, runs the game and stores the results in PostgreSQL. Docker Compose starts both together, with a proxy that adds HTTPS. The whole site has one game at a time. Players sign in with a name and password and, once an admin has accepted them, join before the game starts, and can pause and resume it. Every move is saved, so neither a refresh nor a server restart loses the game.
 
 The card rules follow Mattel 42001pr. The points that sheet leaves open are kept apart from everything else as settings.
 
@@ -42,7 +42,8 @@ stateDiagram-v2
   Playing --> Paused: a player pauses, leaves or is gone 60 s
   Paused --> Playing: starter resumes, everyone connected
   Playing --> Finished: a player plays their last card
-  Paused --> Abandoned: starter ends it, or 24 hours pass
+  Paused --> Abandoned: starter or admin ends it, or 24 hours pass
+  Playing --> Abandoned: admin ends it
   Finished --> Waiting: result saved
   Abandoned --> Waiting: nothing saved to history
 
@@ -93,7 +94,7 @@ erDiagram
   PLAYER {
     bigint id
     text name "unique, ignoring case"
-    text pin_hash
+    text password_hash
   }
   SESSION {
     text token_hash
@@ -137,8 +138,8 @@ Requests and responses use JSON. A session cookie identifies the player.
 
 | Method and path | Purpose |
 |---|---|
-| `POST /api/players` | Create a player: `{name, pin}` |
-| `POST /api/session` | Sign in: `{name, pin}`. Never creates a player. |
+| `POST /api/players` | Sign up: `{name, password}`. The player waits for an admin (DES-005). |
+| `POST /api/session` | Sign in: `{name, password}`. Never creates a player. |
 | `DELETE /api/session` | Sign out |
 | `GET /api/events` | Stream of table views. Visitors get only the state and the players' names. |
 | `GET /api/games` | Finished games, newest first, 20 at a time |
@@ -147,7 +148,7 @@ Requests and responses use JSON. A session cookie identifies the player.
 | `GET /api/ranking` | All players with finished games, in order |
 | `GET /healthz` | Health check (exists). 200 when the server can reach the database, otherwise 503. Running the binary with `-healthcheck` calls it on `localhost:PORT` and exits 0 on 200, 1 otherwise. |
 
-### Signed-in players
+### Signed-in players an admin has accepted
 
 | Method and path | Purpose |
 |---|---|
@@ -158,6 +159,10 @@ Requests and responses use JSON. A session cookie identifies the player.
 | `POST /api/game/resume` | Resume (the player who started, with everyone connected) |
 | `POST /api/game/end` | End a paused game without a winner (the player who started) |
 | `POST /api/game/actions` | Take a game action |
+
+### Accounts and admins
+
+Choosing a password and the account states are in [DES-005](../features/DES-005-accounts-and-approval.md). The `/api/admin` routes are in [DES-006](../features/DES-006-admin-area-and-features.md).
 
 ### Actions
 
@@ -217,8 +222,8 @@ The body is `{"error": "code", "message": "text for the player"}`.
 
 | Status | Codes |
 |---|---|
-| 400 | `invalid_request`, `invalid_name`, `invalid_pin` |
-| 401 | `no_session`, `wrong_pin` |
+| 400 | `invalid_request`, `invalid_name`, `weak_password` |
+| 401 | `no_session`, `wrong_password` |
 | 403 | `not_starter`, `not_in_game` |
 | 404 | `not_found`, `unknown_name` (the client then offers to create the player) |
 | 409 | `name_taken`, `game_started`, `game_full`, `not_enough_players`, `not_your_turn`, `illegal_move`, `stale_version`, `game_paused`, `players_missing` |
@@ -273,17 +278,16 @@ sequenceDiagram
 
 - **Hidden cards:** views are built per player and never contain another hand or the draw pile's contents. The only exception is `revealed`, which shows one hand to a challenger. A test must check this for every action.
 - **Shuffling:** uses `crypto/rand` in production and a fixed source in tests.
-- **PINs:** 6 digits, stored as bcrypt hashes. After 5 wrong attempts, a name is locked for 15 minutes. Attempts are also limited by network address.
-- **Forgotten PINs:** the owner resets one with a command on the server, run with `docker compose exec`.
+- **Passwords:** at least 8 characters, or 12 for an admin, stored as Argon2id hashes. After 5 wrong attempts, a name is locked for 15 minutes. Attempts are also limited by network address. Details, and the move from PINs, are in [DES-005](../features/DES-005-accounts-and-approval.md).
+- **Forgotten passwords:** an admin resets one in the admin area ([DES-006](../features/DES-006-admin-area-and-features.md)). An admin's own is changed with a command on the server.
+- **Admins:** made only by a command on the server computer. The admin area asks for the password again and closes after 30 minutes without use.
 - **Sessions:** a random 128-bit token in an `HttpOnly`, `SameSite=Lax` cookie, also `Secure` over HTTPS, which the proxy reports in `X-Forwarded-Proto`. Only its hash is stored. It lasts 90 days.
 - **Input:** request bodies are limited to 4 KB and names to 20 characters. Names are shown only as text. Changes from other sites are refused by checking `Origin`.
 
 - **HTTPS:** players use the proxy's HTTPS address. The proxy and the app's own port listen on `127.0.0.1`, so nothing outside the computer can reach the game.
-- **Player addresses:** the app believes forwarding headers only from the proxy's fixed address, so the limit on wrong PINs counts each player's own address. While the game is on one computer, that is a single address.
+- **Player addresses:** the app believes forwarding headers only from the proxy's fixed address, so the limit on wrong passwords counts each player's own address. While the game is on one computer, that is a single address.
 - **Proxy:** runs without root, without Linux capabilities and on a read-only file system. It shares a network with `app` and cannot reach `db`.
 - **Database:** reachable only inside the Compose network, never published on a host port. The password comes from an `.env` file that Git ignores, and is never built into an image.
-
-A 6-digit PIN is light protection. It suits game results, not sensitive data.
 
 ## Testing
 
@@ -304,12 +308,14 @@ A 6-digit PIN is light protection. It suits game results, not sensitive data.
 | REQ-001 | One current game; join, start and player limits are checked by `internal/table` |
 | REQ-002 | Server-checked actions and per-player views. |
 | REQ-003 | `GAME` and `RESULT` tables in PostgreSQL, open to anyone |
-| REQ-004 | Name and PIN, with lockout |
+| REQ-004 | Name and password, with lockout (DES-005) |
 | REQ-005 | Ranking calculated from `RESULT` |
 | REQ-006 | Server clock that stops while paused |
 | REQ-007 | Paused state saved in `CURRENT_GAME` |
 | REQ-008 | Complete view on reconnecting, with a 60-second wait before pausing |
 | REQ-009 | Rules in `internal/game`, with the settled points as settings |
+| REQ-011 | Account states, checked before every game route (DES-005) |
+| REQ-012, REQ-013 | The admin area and feature flags (DES-006) |
 
 ## Deployment
 

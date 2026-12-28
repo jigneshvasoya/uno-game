@@ -1,6 +1,6 @@
 # DES-003: Web client
 
-- **Status:** Approved by the project owner, 2026-12-16
+- **Status:** Approved by the project owner, 2026-12-16; password and account changes pending approval
 - **Requirements:** REQ-001 to REQ-008, and REQ-009 where a rule shows on screen
 - **Decisions:** [ADR-003](../decisions/ADR-003-react-client.md), [ADR-002](../decisions/ADR-002-server-sent-events.md)
 
@@ -104,7 +104,7 @@ The client uses the routes of DES-001 as they are. It needs these additions, whi
 
 | Method and path | Response |
 |---|---|
-| `GET /api/session` | `200 {"id": 1, "name": "Maya"}`, or `401 no_session` |
+| `GET /api/session` | `200` with the account of [DES-005](DES-005-accounts-and-approval.md#interfaces), or `401 no_session` |
 
 `POST /api/players` and `POST /api/session` answer with the same body and set the session cookie, so creating a player also signs them in.
 
@@ -161,7 +161,7 @@ sequenceDiagram
   participant P as Player
   participant C as Client
   participant S as Server
-  P->>C: name, PIN, Join the game
+  P->>C: name, password, Join the game
   C->>S: POST /api/session
   alt unknown_name
     S-->>C: 404 unknown_name
@@ -171,7 +171,7 @@ sequenceDiagram
   end
   S-->>C: 200, cookie
   C->>C: reopen /api/events
-  opt state is waiting
+  opt account accepted, and the game is waiting to start
     C->>S: POST /api/game/join
   end
   S-->>C: view with "you"
@@ -264,9 +264,9 @@ The client cannot work until the routes it calls do. This change implements them
 |---|---|
 | `internal/store` | Players, sessions, saving and loading the current game, saving a finished game's results in one transaction, history, player summaries and ranking |
 | `internal/table` | Joining, leaving, starting, pausing, resuming, ending; connections and the 60-second and 24-hour timers; times to UNO and finish; one action at a time; a view per player |
-| `internal/server` | The handlers, session cookies, PIN lockout and address rate limit, the `Origin` check, and a view per player on the event stream |
+| `internal/server` | The handlers, session cookies, password lockout and address rate limit, the `Origin` check, and a view per player on the event stream |
 
-Not in this change: the owner's command to reset a PIN (REQ-004-AC6), which has no screen.
+Accounts, passwords and the admin pages were added later, in [DES-005](DES-005-accounts-and-approval.md) and [DES-006](DES-006-admin-area-and-features.md).
 
 ## Testing
 

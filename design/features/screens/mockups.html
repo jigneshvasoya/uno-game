@@ -3,7 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screen mockups</title>
-<!-- Static mockups. Open with ?screen=home, lobby, table, color, paused, results, history or player. -->
+<!-- Static mockups. Open with ?screen=home, lobby, table, color, paused, results, history, player,
+     waiting, password, admin-password, users, reset, game, features or activity. -->
 <style>
 @font-face { font-family: Fredoka; src: url(fredoka-600.woff2); font-weight: 600 }
 :root { --paper:#FBF6EA; --ink:#23243A; --table:#DCE3E1; --line:#B4C0BD; --soft:#56586B;
@@ -67,7 +68,30 @@ table { width: 760px; max-width: 100%; border-collapse: collapse; font-size: 18p
 .pick p { margin-bottom: 18px } .pick small { display: block; margin-top: 16px }
 button.main:disabled { background: none; color: #6A6C7C }
 
+.wide { width: 860px; max-width: 100%; display: grid; gap: 20px }
+#users, #reset, #game, #features, #activity, #adminpw { justify-content: center; padding: 28px 24px; align-items: flex-start; position: relative }
+.tabs { display: flex; gap: 6px; border-bottom: 2px solid var(--ink); flex-wrap: wrap }
+.tabs a { font-family: Fredoka, system-ui, sans-serif; font-weight: 600; padding: 10px 16px; text-decoration: none; border-radius: 10px 10px 0 0 }
+.tabs a.at { background: var(--ink); color: var(--paper) }
+.wide h1 { font-size: 34px } .wide h2 { font-size: 22px }
+.wide table { width: 100% } .wide td:nth-child(n+3), .wide th:nth-child(n+3) { text-align: left } .wide td:last-child, .wide th:last-child { text-align: right }
+#activity td, #activity th { text-align: left !important }
+.wide td button { min-height: 44px; font-size: 16px; padding: 0 14px; margin-left: 6px }
+.tag { display: inline-block; font-size: 14px; font-weight: 600; padding: 2px 10px; border-radius: 99px; border: 2px solid var(--line) }
+.tag.w { background: #FFF1C9; border-color: #C98F00 } .tag.b { background: #F9DDDD; border-color: var(--red) }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap }
+.find { display: flex; gap: 12px; align-items: end } .find div { flex: 1 }
+.flag { display: grid; grid-template-columns: 1fr auto; gap: 4px 24px; align-items: center; padding: 16px 4px; border-bottom: 2px solid var(--line) }
+.flag b { font-size: 18px } .flag small, .flag p { grid-column: 1 }
+.sw { grid-column: 2; grid-row: 1 / span 3; min-width: 104px; display: flex; gap: 10px; align-items: center; justify-content: center }
+.sw i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor } .sw.on { background: var(--green); border-color: var(--green); color: #fff } .sw.on i { background: #fff }
+.code { font: 600 24px/1.4 ui-monospace, "DejaVu Sans Mono", monospace; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px }
+.card { background: var(--paper); border-radius: 18px; padding: 24px; display: grid; gap: 14px }
+
 @media (max-width: 600px) {
+  #users, #reset, #game, #features, #activity, #adminpw { padding: 16px 12px } .wide h1 { font-size: 28px } .tabs a { padding: 10px }
+  .wide tr { display: grid; grid-template-columns: 1fr auto; padding: 12px 0; border-bottom: 2px solid var(--line); gap: 4px 12px } .wide tr:has(th) { display: none }
+  .wide td, .wide td:last-child { border: 0; padding: 0; text-align: left } .wide td:last-child { grid-column: 1 / -1 } .wide td button { margin: 6px 6px 0 0 } .wide td:last-child:empty { display: none }
   #home { flex-direction: column; align-items: stretch; gap: 40px } .form, .side, .people { width: 100% } h1, .form h1 { font-size: 36px }
   #table, #color, #paused { padding: 12px 10px 0 }
   .seats { gap: 2px } .seat { padding: 8px 6px }
@@ -84,9 +108,9 @@ button.main:disabled { background: none; color: #6A6C7C }
     <h1>Play cards with friends</h1>
     <p>No game is running. Join now and wait for others.</p>
     <div><label for="n">Name</label><input id="n" value="Maya"></div>
-    <div><label for="p">6-digit PIN</label><input id="p" type="password" value="000000"></div>
+    <div><label for="p">Password</label><input id="p" type="password" value="0000000000"></div>
     <button class="main">Join the game</button>
-    <small>New here? Choose any name and PIN, and remember them for next time. Your name and results can be seen by anyone who visits this site.</small>
+    <small>New here? Choose any name and a password of at least 8 characters. An admin accepts new players before they can play. Your name and results can be seen by anyone who visits this site.<br><br>Still have a PIN? Enter it as your password once, then choose a password.</small>
   </div>
   <div class="side">
     <h2>Ranking</h2>
@@ -142,6 +166,69 @@ button.main:disabled { background: none; color: #6A6C7C }
     <tr><td><a href="#">Dec 15, 9:42 PM</a></td><td>Won</td><td class="num">87</td><td>11 min 20 s</td><td>12 min 8 s</td></tr>
     <tr><td><a href="#">Dec 15, 9:20 PM</a></td><td>Lost</td><td class="num">0</td><td>Not reached</td><td>Not reached</td></tr></table>
 </section>
+
+<section id="waiting" class="page">
+  <h1>Waiting for an admin</h1>
+  <p style="max-width:520px;text-align:center">Hi Priya. Your sign-up is saved. An admin must accept you before you can play. You can leave this page open, or come back and sign in later.</p>
+  <div class="row"><button>See past games</button><button>Sign out</button></div>
+</section>
+
+<section id="password" class="page">
+  <div class="form"><h1 style="font-size:36px">Choose a password</h1>
+    <p>Passwords replace PINs. Choose one now to keep playing as Arjun. Your games and ranking stay the same.</p>
+    <div><label for="p1">New password</label><input id="p1" type="password" value="000000000000"><small>At least 8 characters. Spaces are fine. Do not use your name or a common password.</small></div>
+    <div><label for="p2">New password again</label><input id="p2" type="password" value="000000000000"></div>
+    <button class="main">Save password</button></div>
+</section>
+
+<section id="admin-password"><div id="adminpw" style="width:100%;display:flex"><div class="wide"><div class="top"><h1>Admin area</h1><a href="#">Back to the site</a></div>
+    <nav class="tabs" aria-label="Admin pages"><a href="#" class="at" aria-current="page">Users</a><a href="#">Current game</a><a href="#">Features</a><a href="#">Activity</a></nav></div>
+  <div class="veil"><div class="pick" role="dialog" aria-label="Enter your password"><h2>Enter your password</h2><p>The admin area asks again after 30 minutes without use.</p>
+    <p style="text-align:left"><label for="ap">Password for Maya</label><input id="ap" type="password" value="00000000000000"></p>
+    <span class="row" style="justify-content:center"><button class="main">Open admin area</button><button>Cancel</button></span></div></div></div></section>
+
+<section id="users"><div class="wide"><div class="top"><h1>Admin area</h1><a href="#">Back to the site</a></div>
+    <nav class="tabs" aria-label="Admin pages"><a href="#" class="at" aria-current="page">Users</a><a href="#">Current game</a><a href="#">Features</a><a href="#">Activity</a></nav>
+    <div class="find"><div><label for="q">Find a user</label><input id="q" placeholder="Name"></div><button>Search</button></div>
+    <h2>2 people are waiting for you</h2>
+    <table><tr><th>Name</th><th>State</th><th>Signed up</th><th>Actions</th></tr>
+      <tr><td><b>Priya</b></td><td><span class="tag w">Waiting</span></td><td>Dec 28, 9:12 AM</td><td><button class="main">Accept</button><button>Decline</button></td></tr>
+      <tr><td><b>Tom</b></td><td><span class="tag w">Waiting</span></td><td>Dec 27, 8:40 PM</td><td><button class="main">Accept</button><button>Decline</button></td></tr>
+      <tr><td><b>Arjun</b></td><td><span class="tag">Accepted</span></td><td>Dec 15, 7:02 PM</td><td><button>Reset password</button><button>Block</button></td></tr>
+      <tr><td><b>Ben</b></td><td><span class="tag b">Blocked</span></td><td>Dec 15, 7:05 PM</td><td><button>Reset password</button><button>Unblock</button></td></tr>
+      <tr><td><b>Maya (you)</b></td><td><span class="tag">Admin</span></td><td>Dec 15, 7:01 PM</td><td></td></tr></table></div></section>
+<section id="reset"><div class="wide"><div class="top"><h1>Admin area</h1><a href="#">Back to the site</a></div>
+    <nav class="tabs" aria-label="Admin pages"><a href="#" class="at" aria-current="page">Users</a><a href="#">Current game</a><a href="#">Features</a><a href="#">Activity</a></nav>
+    <div class="find"><div><label for="q">Find a user</label><input id="q" placeholder="Name"></div><button>Search</button></div>
+    <h2>2 people are waiting for you</h2>
+    <table><tr><th>Name</th><th>State</th><th>Signed up</th><th>Actions</th></tr>
+      <tr><td><b>Priya</b></td><td><span class="tag w">Waiting</span></td><td>Dec 28, 9:12 AM</td><td><button class="main">Accept</button><button>Decline</button></td></tr>
+      <tr><td><b>Tom</b></td><td><span class="tag w">Waiting</span></td><td>Dec 27, 8:40 PM</td><td><button class="main">Accept</button><button>Decline</button></td></tr>
+      <tr><td><b>Arjun</b></td><td><span class="tag">Accepted</span></td><td>Dec 15, 7:02 PM</td><td><button>Reset password</button><button>Block</button></td></tr>
+      <tr><td><b>Ben</b></td><td><span class="tag b">Blocked</span></td><td>Dec 15, 7:05 PM</td><td><button>Reset password</button><button>Unblock</button></td></tr>
+      <tr><td><b>Maya (you)</b></td><td><span class="tag">Admin</span></td><td>Dec 15, 7:01 PM</td><td></td></tr></table></div>
+  <div class="veil"><div class="pick" role="dialog" aria-label="Temporary password"><h2>New password for Arjun</h2><p class="code">mango-tidal-crisp-otter</p>
+    <p>Give this to Arjun yourself. It is shown only once. Arjun must choose a new password after signing in.</p>
+    <span class="row" style="justify-content:center"><button>Copy</button><button class="main">Done</button></span></div></div></section>
+
+<section id="game"><div class="wide"><div class="top"><h1>Admin area</h1><a href="#">Back to the site</a></div>
+    <nav class="tabs" aria-label="Admin pages"><a href="#">Users</a><a href="#" class="at" aria-current="page">Current game</a><a href="#">Features</a><a href="#">Activity</a></nav>
+  <div class="card"><h2>Paused for 3 h 20 min</h2><p>Started December 28, 6:05 AM by <b>Sofia</b>. Sofia paused it.</p>
+    <p>Players: Sofia, Arjun (offline), Tom (offline)</p><div><button>End this game</button></div><small>Ending it leaves no winner, and nothing goes to the history. Players are told that an admin ended it.</small></div></div></section>
+
+<section id="features"><div class="wide"><div class="top"><h1>Admin area</h1><a href="#">Back to the site</a></div>
+    <nav class="tabs" aria-label="Admin pages"><a href="#">Users</a><a href="#">Current game</a><a href="#" class="at" aria-current="page">Features</a><a href="#">Activity</a></nav><div><div class="flag"><b>New sign-ups</b><button class="sw on" role="switch" aria-checked="true" aria-label="New sign-ups"><i></i>On</button><p>Anyone can sign up and wait to be accepted. When off, sign-ups are closed.</p><small>Never changed</small></div><div class="flag"><b>Card themes</b><button class="sw on" role="switch" aria-checked="true" aria-label="Card themes"><i></i>On</button><p>The player who starts a game can choose its cards. When off, every card is Classic.</p><small>Never changed</small></div><div class="flag"><b>Wild cancels Wild Draw 4</b><button class="sw " role="switch" aria-checked="false" aria-label="Wild cancels Wild Draw 4"><i></i>Off</button><p>A plain Wild cancels a Wild Draw 4. When off, players can only challenge or accept. Applies from the next game.</p><small>Turned off by Maya, December 28, 9:30 AM</small></div><div class="flag"><b>Public history</b><button class="sw on" role="switch" aria-checked="true" aria-label="Public history"><i></i>On</button><p>Anyone can see past games and the ranking. When off, only accepted players can.</p><small>Turned on by Maya, December 27, 8:15 PM</small></div></div></div></section>
+
+<section id="activity"><div class="wide"><div class="top"><h1>Admin area</h1><a href="#">Back to the site</a></div>
+    <nav class="tabs" aria-label="Admin pages"><a href="#">Users</a><a href="#">Current game</a><a href="#">Features</a><a href="#" class="at" aria-current="page">Activity</a></nav>
+  <table><tr><th>When</th><th>Who</th><th>What</th></tr>
+    <tr><td>Dec 28, 9:30 AM</td><td>Maya</td><td>Turned off Wild cancels Wild Draw 4</td></tr>
+    <tr><td>Dec 28, 9:26 AM</td><td>Maya</td><td>Ended the game started by Sofia</td></tr>
+    <tr><td>Dec 28, 9:20 AM</td><td>Maya</td><td>Blocked Ben</td></tr>
+    <tr><td>Dec 28, 9:15 AM</td><td>Maya</td><td>Reset the password of Arjun</td></tr>
+    <tr><td>Dec 28, 9:14 AM</td><td>Maya</td><td>Accepted Sofia</td></tr>
+    <tr><td>Dec 28, 9:01 AM</td><td>Server computer</td><td>Made Maya an admin</td></tr></table>
+  <div><button>Show older activity</button></div></div></section>
 
 <script>
 const deck = "../../../knowledge-base/card-deck/svg/";
