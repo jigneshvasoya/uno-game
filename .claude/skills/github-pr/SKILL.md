@@ -17,8 +17,11 @@ description: Rules for pull requests in this repository, including the required 
 | `DESIGN` | Design | `design/` |
 | `FEATURE` | Code for a new feature | `code/`, except `code/docker/` |
 | `BUG` | Code that fixes a bug | `code/`, except `code/docker/` |
-| `BUILD` | CI/CD, build and security scans | `.github/workflows/`, `code/docker/`, `scripts/` |
-| `DOCS` | Documentation | `README.md`, `CLAUDE.md`, `security/`, other guides, agents and skills |
+| `BUILD` | CI/CD, Docker and build scripts | `.github/workflows/`, `code/docker/`, `scripts/` |
+| `DOCS` | Documentation | `README.md`, `CLAUDE.md`, other guides, agents and skills |
+| `SECURITY` | Anything about security: fixes, updates for known flaws, scans, reports, security agents | `security/`, `scripts/security.sh`, `.gitleaks.toml`, `.githooks/`, any fix for a `SEC-` finding |
+
+`SECURITY` goes on every security-related pull request and issue, together with the label of the area it changes: a fix in `code/` for `SEC-001` is `SECURITY` and `BUG`. Name the `SEC-` findings it fixes in the body, and update their rows in `security/risk-register.md`.
 
 Small supporting edits do not need their own label: a knowledge-base change that also updates a README is only `KB`, and tests that ship with a feature are only `FEATURE`. If no label fits, such as for a refactor, ask the user which to use. Do not create labels without asking.
 

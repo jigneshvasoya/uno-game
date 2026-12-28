@@ -21,7 +21,7 @@ Every open security finding, whatever found it. Reports explain a finding; this 
 | SEC-010 | One person can play several seats or farm the ranking (T10) | Medium | Threat model | `requirements-agent` | 2027-03-28 | Open |
 | SEC-011 | A named player can be locked out for 15 minutes (T11) | Medium | Threat model | none | none | Accepted in [ADR-004](../design/decisions/ADR-004-name-and-pin.md), 2026-12-15 |
 | SEC-012 | PINs can be guessed offline from a stolen database copy (T12) | Low | Threat model | `build-agent` | 2027-06-26 | Open |
-| SEC-013 | Go modules behind their fixed versions (T13). Little risk today, but the deadline follows the published scores; see the [static analysis report](static-analysis/report.md) | Critical | Static analysis | `development-agent` | 2027-01-12 | Open |
+| SEC-013 | Go modules behind their fixed versions (T13); see the [static analysis report](static-analysis/report.md) | Critical | Static analysis | `development-agent` | 2027-01-12 | Fixed in [PR 23](https://github.com/jigneshvasoya/uno-game/pull/23), 2026-12-28 |
 | SEC-014 | App uses the database superuser; containers have no limits (T14) | Low | Threat model | `design-agent`, `build-agent` | 2027-06-26 | Open |
 | SEC-015 | Look-alike names from other alphabets (T15) | Low | Threat model | `requirements-agent` | 2027-06-26 | Open |
 | SEC-016 | No security headers (T16) | Low | Threat model | `design-agent` | 2027-06-26 | Open |

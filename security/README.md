@@ -17,6 +17,8 @@ Threat models, scan reports and compliance records for the game. Five agents wor
 
 Reports hold the latest result only; git keeps the older ones. Full scanner output goes to `var/security/`, which git ignores, and is kept for 30 days with each run of the Security workflow.
 
+Pull requests and issues about security carry the [`SECURITY` label](https://github.com/jigneshvasoya/uno-game/issues?q=label%3ASECURITY), next to the label of the area they change.
+
 ## Run the scans
 
 Only Docker is needed. Each tool runs from an image pinned by digest.

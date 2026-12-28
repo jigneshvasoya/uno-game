@@ -30,7 +30,7 @@ A passing workflow run or `test-agent` report counts when it is for the same com
 - **Safe:** input checked on the server, routes that need a player use `requirePlayer`, queries use parameters, and no hand, PIN or token reaches another player or a log.
 - **Tested:** a test would fail if the change were broken, names its criterion, and no test was weakened, skipped or deleted.
 - **Standard practice:** clear names, small functions, wrapped errors, contexts passed on, no dead code, no copied logic, no unexplained dependency, and rules in `internal/game` free of HTTP and storage code. TypeScript stays typed, without `any` to silence an error.
-- **Project rules:** approved requirement and design, traceability updated, migrations added and never edited, documents matching the code, and the `github-pr` skill followed.
+- **Project rules:** approved requirement and design, traceability updated, migrations added and never edited, documents matching the code, and the `github-pr` skill followed, including the `SECURITY` label on security-related changes.
 - **Security records:** new entries in `security/known-vulnerabilities.txt` or a scanner's exclusions are narrow, explained, in the risk register and expire on their policy deadline. If the change adds a route, stored data, a sign-in change or a published port, `threat-model-agent` has updated the model.
 
 Report only what you can explain with a concrete failure or a rule it breaks. Leave formatting to the tools.
