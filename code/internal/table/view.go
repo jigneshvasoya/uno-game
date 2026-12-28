@@ -11,26 +11,29 @@ import (
 // DES-003 adds). It never holds another player's cards, except Revealed,
 // which only the challenger gets (REQ-002-AC4, REQ-009-AC11).
 type View struct {
-	Version     int64        `json:"version"`
-	State       string       `json:"state"`
-	You         *You         `json:"you,omitempty"`
-	Players     []ViewPlayer `json:"players"`
-	Starter     int64        `json:"starter,omitempty"`
-	Turn        int64        `json:"turn,omitempty"`
-	Direction   int          `json:"direction,omitempty"`
-	Discard     game.Card    `json:"discard,omitempty"`
-	Color       game.Color   `json:"color,omitempty"`
-	DrawPile    *int         `json:"drawPile,omitempty"`
-	WaitingFor  game.Phase   `json:"waitingFor,omitempty"`
-	LastCard    bool         `json:"lastCard,omitempty"`
-	Catchable   *int64       `json:"catchable"`
-	Revealed    *Revealed    `json:"revealed"`
-	PausedBy    *int64       `json:"pausedBy"`
-	PauseReason string       `json:"pauseReason,omitempty"`
-	LastAction  *LastAction  `json:"lastAction,omitempty"`
-	LastGame    int64        `json:"lastGame"`
-	PlayedMs    int64        `json:"playedMs"`
-	Ended       *Ended       `json:"ended,omitempty"`
+	Version int64        `json:"version"`
+	State   string       `json:"state"`
+	You     *You         `json:"you,omitempty"`
+	Players []ViewPlayer `json:"players"`
+	// PlayerCount is sent to people without a seat, who may get no names
+	// (REQ-013-AC11).
+	PlayerCount *int        `json:"playerCount,omitempty"`
+	Starter     int64       `json:"starter,omitempty"`
+	Turn        int64       `json:"turn,omitempty"`
+	Direction   int         `json:"direction,omitempty"`
+	Discard     game.Card   `json:"discard,omitempty"`
+	Color       game.Color  `json:"color,omitempty"`
+	DrawPile    *int        `json:"drawPile,omitempty"`
+	WaitingFor  game.Phase  `json:"waitingFor,omitempty"`
+	LastCard    bool        `json:"lastCard,omitempty"`
+	Catchable   *int64      `json:"catchable"`
+	Revealed    *Revealed   `json:"revealed"`
+	PausedBy    *int64      `json:"pausedBy"`
+	PauseReason string      `json:"pauseReason,omitempty"`
+	LastAction  *LastAction `json:"lastAction,omitempty"`
+	LastGame    int64       `json:"lastGame"`
+	PlayedMs    int64       `json:"playedMs"`
+	Ended       *Ended      `json:"ended,omitempty"`
 	// Theme is the table's card theme, sent to everyone; ThemeHolder is who
 	// can change it, sent to seated players (DES-004, Interfaces).
 	Theme       string `json:"theme"`
@@ -61,7 +64,8 @@ type Revealed struct {
 	Cards  []game.Card `json:"cards"`
 }
 
-// ViewFor builds the view for viewer, a player ID or 0 for a visitor.
+// ViewFor builds the view for viewer, the ID of an accepted player, or 0 for
+// anyone else.
 func (t *Table) ViewFor(viewer int64) View {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -74,6 +78,11 @@ func (t *Table) view(viewer int64) View {
 		Theme: t.shownTheme(s.Theme)}
 	seat := s.seatOf(viewer)
 	if seat < 0 {
+		n := len(s.Seats)
+		v.PlayerCount = &n
+		if viewer == 0 && !t.features.On(feature.PublicHistory) {
+			return v // REQ-013-AC11
+		}
 		for _, p := range s.Seats {
 			v.Players = append(v.Players, ViewPlayer{ID: p.ID, Name: p.Name})
 		}
@@ -135,7 +144,7 @@ type Subscription struct {
 	C      chan []byte
 }
 
-// Subscribe opens a view stream for viewer (0 for a visitor) and counts a
+// Subscribe opens a view stream for viewer (0 for anyone but an accepted player) and counts a
 // seated player as connected. The first view is ready on C at once.
 func (t *Table) Subscribe(viewer int64) *Subscription {
 	t.mu.Lock()

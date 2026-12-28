@@ -41,7 +41,7 @@ var list = []Flag{
 	{ID: WildCancel, Name: "Wild cancels Wild Draw 4", Default: true, NextGame: true,
 		Description: "A plain Wild cancels a Wild Draw 4. When off, players can only challenge or accept."},
 	{ID: PublicHistory, Name: "Public history", Default: true,
-		Description: "Anyone can see past games and the ranking. When off, only accepted players can."},
+		Description: "Anyone can see past games and the ranking. When off, only accepted players can, and others see no names at the table."},
 }
 
 // Change is a flag's stored value and who set it.

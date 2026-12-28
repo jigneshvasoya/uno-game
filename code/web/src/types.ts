@@ -57,6 +57,8 @@ export interface View {
   state: TableState;
   you?: You;
   players: ViewPlayer[];
+  /** Sent to people without a seat, whose list of players may be empty. */
+  playerCount?: number;
   starter?: number;
   turn?: number;
   direction?: number;

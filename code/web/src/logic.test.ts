@@ -69,6 +69,8 @@ group("home", () => {
     expect(homeStatus(null, false).button).toBe("Join the game");
     expect(homeStatus(view({ state: "waiting", players: [] }), false).line).toMatch(/No game is running/);
     expect(homeStatus(view({ state: "waiting" }), false).line).toBe("3 players are waiting to start.");
+    // REQ-013-AC11: the names can be hidden
+    expect(homeStatus(view({ state: "waiting", you: undefined, players: [], playerCount: 1 }), false).line).toBe("1 player is waiting to start.");
     expect(homeStatus(view(), false)).toEqual({ line: "A game is in progress. You can join the next one.", button: "Sign in" });
     expect(homeStatus(view(), true).button).toBe("Return to your game");
   });

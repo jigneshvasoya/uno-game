@@ -1,6 +1,6 @@
 # DES-006: Admin area and feature flags
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md). **Draft: names at the table while public history is off**
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md)
 - **Requirements:** REQ-012, REQ-013, and REQ-007-AC11
 - **Decisions:** [ADR-010](../decisions/ADR-010-built-in-feature-flags.md)
 

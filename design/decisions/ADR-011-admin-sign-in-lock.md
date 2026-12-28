@@ -1,6 +1,6 @@
 # ADR-011: Count wrong passwords for an admin by network address
 
-- **Status:** Proposed
+- **Status:** Accepted by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md)
 - **Date:** 2026-12-28
 - **Requirements:** REQ-004-AC13. Changes one consequence of [ADR-009](ADR-009-name-and-password.md) for admins
 

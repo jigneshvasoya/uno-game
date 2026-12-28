@@ -96,6 +96,8 @@ func run(port string) error {
 	}
 	defer db.Close()
 
+	go endPins(ctx, db)
+
 	tb, err := table.New(ctx, db, table.RealClock{}, game.CryptoRand, game.DefaultSettings())
 	if err != nil {
 		return err
@@ -135,6 +137,33 @@ func run(port string) error {
 		return err
 	}
 	return nil
+}
+
+// pinStore is what endPins needs from internal/store.
+type pinStore interface {
+	EndPins(ctx context.Context, now time.Time) (int64, error)
+}
+
+// endPins deletes the PINs that have ended, now and once an hour, until ctx is
+// done (DES-005, The end of PINs). A PIN is refused from its end on, so one
+// that is deleted a little later does no harm.
+func endPins(ctx context.Context, db pinStore) {
+	tick := time.NewTicker(time.Hour)
+	defer tick.Stop()
+	for {
+		n, err := db.EndPins(ctx, time.Now())
+		if err != nil && ctx.Err() == nil {
+			log.Printf("end PINs: %v", err)
+		}
+		if n > 0 {
+			log.Printf("deleted %d PINs that nobody replaced with a password", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 func splitList(s string) []string {

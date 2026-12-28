@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -101,6 +102,32 @@ func readCredentials(c *gin.Context) (credentials, bool) {
 	}
 	cr.Name = name
 	return cr, true
+}
+
+// limitName is the name under which wrong passwords for p are counted. For an
+// admin it includes the address, so that nobody elsewhere can lock them out
+// (REQ-004-AC13, ADR-011).
+func limitName(p store.Player, addr string) string {
+	if p.Admin {
+		return p.Name + "\n" + addr // no name has a line break
+	}
+	return p.Name
+}
+
+// addressOf is the network address that wrong passwords are counted for. One
+// connection has every IPv6 address with the same first 64 bits (ADR-011).
+func addressOf(c *gin.Context) string { return network(c.ClientIP()) }
+
+func network(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	addr = addr.Unmap()
+	if addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr.WithZone(""), 64).Masked().String()
 }
 
 // limiter locks a name after 5 wrong passwords for 15 minutes, and limits wrong
@@ -400,13 +427,17 @@ func (a *api) signIn(c *gin.Context) {
 	if !ok {
 		return
 	}
-	try := a.limits.begin(cr.Name, c.ClientIP())
+	ctx, addr := c.Request.Context(), addressOf(c)
+	p, err := a.store.PlayerByName(ctx, cr.Name)
+	limited := cr.Name
+	if err == nil {
+		limited = limitName(p, addr)
+	}
+	try := a.limits.begin(limited, addr)
 	if try == nil {
 		tooMany(c)
 		return
 	}
-	ctx := c.Request.Context()
-	p, err := a.store.PlayerByName(ctx, cr.Name)
 	if errors.Is(err, store.ErrNotFound) {
 		try.cancel()
 		writeError(c, http.StatusNotFound, "unknown_name", "Nobody uses that name yet.")
@@ -415,6 +446,11 @@ func (a *api) signIn(c *gin.Context) {
 	if err != nil {
 		try.cancel()
 		unavailable(c)
+		return
+	}
+	if p.PinEnded(a.now()) {
+		try.cancel()
+		pinEnded(c)
 		return
 	}
 	right, err := password.Check(ctx, p.PasswordHash, cr.Password)
@@ -454,6 +490,10 @@ func (a *api) rehash(ctx context.Context, p store.Player, pw string) {
 	}
 }
 
+func pinEnded(c *gin.Context) {
+	writeError(c, http.StatusForbidden, "pin_ended", "The PIN for this name has ended. Ask an admin for a new password.")
+}
+
 func tooMany(c *gin.Context) {
 	writeError(c, http.StatusTooManyRequests, "too_many_attempts", "Too many tries. Wait 15 minutes, then try again.")
 }
@@ -471,6 +511,10 @@ func (a *api) choosePassword(c *gin.Context) {
 	}
 	s, ctx := sessionOf(c), c.Request.Context()
 	p := s.Player
+	if p.PinEnded(a.now()) {
+		pinEnded(c)
+		return
+	}
 	problem := password.Problem(req.New, p.Name, p.Admin)
 	if problem == "" && p.SecretKind == store.SecretTemporary && req.New == req.Current {
 		problem = "Choose a password other than the temporary one."
@@ -479,7 +523,7 @@ func (a *api) choosePassword(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "weak_password", problem)
 		return
 	}
-	if !a.checkPassword(c, a.limits, p, req.Current, "That is not your current password. Try again.") {
+	if !a.checkPassword(c, a.limits, limitName(p, addressOf(c)), p, req.Current, "That is not your current password. Try again.") {
 		return
 	}
 	hash, err := password.Hash(ctx, req.New)
@@ -500,10 +544,11 @@ func (a *api) choosePassword(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// checkPassword checks a signed-in player's password against limits, and
+// checkPassword checks a signed-in player's password, counts it under name in
+// limits, and
 // answers the request when it is wrong or cannot be checked.
-func (a *api) checkPassword(c *gin.Context, limits *limiter, p store.Player, pw, wrongText string) bool {
-	try := limits.begin(p.Name, c.ClientIP())
+func (a *api) checkPassword(c *gin.Context, limits *limiter, name string, p store.Player, pw, wrongText string) bool {
+	try := limits.begin(name, addressOf(c))
 	if try == nil {
 		tooMany(c)
 		return false

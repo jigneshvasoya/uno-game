@@ -11,7 +11,7 @@ import { canPlay, type Session } from "../useSession";
 export function homeStatus(view: View | null, seated: boolean): { line: string; button: string } {
   if (seated) return { line: "Your game is waiting for you.", button: "Return to your game" };
   if (!view || view.state === "waiting") {
-    const n = view?.players.length ?? 0;
+    const n = view?.playerCount ?? view?.players.length ?? 0;
     if (n === 0) return { line: "No game is running. Join now and wait for others.", button: "Join the game" };
     return { line: `${n} ${n === 1 ? "player is" : "players are"} waiting to start.`, button: "Join the game" };
   }

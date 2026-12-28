@@ -188,7 +188,7 @@ func (s *Store) Unblock(ctx context.Context, id int64, actor string) error {
 func (s *Store) ResetPassword(ctx context.Context, id int64, hash, actor string) error {
 	return s.changeUser(ctx, id, actor, ActionResetPassword, notAdmin(func(Player) error { return nil }),
 		func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, `UPDATE players SET password_hash = $2, secret_kind = 'temporary' WHERE id = $1`, id, hash); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE players SET password_hash = $2, secret_kind = 'temporary', secret_ends_at = NULL WHERE id = $1`, id, hash); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, endSessions, id)
@@ -207,7 +207,7 @@ func (s *Store) SetAdmin(ctx context.Context, name, hash string) error {
 	return s.changeUser(ctx, p.ID, ServerComputer, ActionSetAdmin, func(Player) error { return nil },
 		func(tx pgx.Tx) error {
 			if _, err := tx.Exec(ctx, `UPDATE players SET is_admin = true, state = 'accepted',
-				password_hash = $2, secret_kind = 'password' WHERE id = $1`, p.ID, hash); err != nil {
+				password_hash = $2, secret_kind = 'password', secret_ends_at = NULL WHERE id = $1`, p.ID, hash); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, endSessions, p.ID)

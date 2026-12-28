@@ -104,7 +104,7 @@ func (a *api) openAdmin(c *gin.Context) {
 		return
 	}
 	s := sessionOf(c)
-	if !a.checkPassword(c, a.adminLimits, s.Player, req.Password, "That is not your password. Try again.") {
+	if !a.checkPassword(c, a.adminLimits, s.Player.Name, s.Player, req.Password, "That is not your password. Try again.") {
 		return
 	}
 	a.setAdminUntil(c, a.now().Add(adminIdle))
