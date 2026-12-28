@@ -9,4 +9,6 @@ FROM postgres:18-alpine
 RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
     && rm /usr/local/bin/gosu
 
+COPY backup.sh /usr/local/bin/backup
+
 USER postgres

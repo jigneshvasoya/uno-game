@@ -46,7 +46,9 @@ type Store interface {
 	CreateSession(ctx context.Context, tokenHash string, p store.Player, expires time.Time) error
 	SessionByToken(ctx context.Context, tokenHash string, now time.Time) (store.Session, error)
 	DeleteSession(ctx context.Context, tokenHash string, now time.Time) error
-	SetPassword(ctx context.Context, id int64, oldHash, newHash, keep string) error
+	SetPassword(ctx context.Context, id int64, oldHash, newHash string, token store.NewToken) error
+	LogSecurity(ctx context.Context, e store.SecurityEvent) error
+	SecurityLog(ctx context.Context, before int64, limit int) ([]store.SecurityEvent, bool, error)
 	RehashPassword(ctx context.Context, id int64, oldHash, newHash string) error
 	Games(ctx context.Context, before int64, limit int) ([]store.GameSummary, bool, error)
 	Game(ctx context.Context, id int64) (store.GameDetail, error)
@@ -137,15 +139,34 @@ type limiter struct {
 	now   func() time.Time
 	names map[string]*attempts
 	addrs map[string]*attempts
+	sweep time.Time // when the old entries were last forgotten
 }
 
 type attempts struct {
-	fails int
-	since time.Time
+	fails  int
+	since  time.Time
+	locked bool // a wrong password has reached the limit
 }
 
 func newLimiter(now func() time.Time) *limiter {
-	return &limiter{now: now, names: map[string]*attempts{}, addrs: map[string]*attempts{}}
+	return &limiter{now: now, names: map[string]*attempts{}, addrs: map[string]*attempts{}, sweep: now()}
+}
+
+// forget drops the entries whose 15 minutes are over, at most once in that
+// time, so that the maps cannot grow forever (SEC-006).
+func (l *limiter) forget() {
+	now := l.now()
+	if now.Sub(l.sweep) < lockFor {
+		return
+	}
+	l.sweep = now
+	for _, m := range []map[string]*attempts{l.names, l.addrs} {
+		for key, a := range m {
+			if now.Sub(a.since) >= lockFor {
+				delete(m, key)
+			}
+		}
+	}
 }
 
 func (l *limiter) get(m map[string]*attempts, key string) *attempts {
@@ -174,9 +195,11 @@ type try struct {
 func (l *limiter) begin(name, addr string) *try {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.forget()
 	name = strings.ToLower(name)
 	t := &try{l: l, name: name, addr: addr, byName: l.get(l.names, name), byAddr: l.get(l.addrs, addr)}
 	if t.byName.fails >= lockAfter || t.byAddr.fails >= addressLimit {
+		t.dropEmpty()
 		return nil
 	}
 	t.byName.fails++
@@ -184,16 +207,19 @@ func (l *limiter) begin(name, addr string) *try {
 	return t
 }
 
-// wrong keeps the try counted. A lock lasts 15 minutes from here.
-func (t *try) wrong() {
+// wrong keeps the try counted, and reports whether it is the one that locks
+// the name or the address. A lock lasts 15 minutes from here.
+func (t *try) wrong() (locked bool) {
 	t.l.mu.Lock()
 	defer t.l.mu.Unlock()
-	if t.byName.fails >= lockAfter {
-		t.byName.since = t.l.now()
+	for a, limit := range map[*attempts]int{t.byName: lockAfter, t.byAddr: addressLimit} {
+		if a.fails >= limit {
+			a.since = t.l.now()
+			locked = locked || !a.locked
+			a.locked = true
+		}
 	}
-	if t.byAddr.fails >= addressLimit {
-		t.byAddr.since = t.l.now()
-	}
+	return locked
 }
 
 // right takes the try back and forgets the name's earlier wrong passwords.
@@ -210,6 +236,11 @@ func (t *try) cancel() {
 	defer t.l.mu.Unlock()
 	t.byName.fails--
 	t.byAddr.fails--
+	t.dropEmpty()
+}
+
+// dropEmpty forgets the name and the address when no try is counted for them.
+func (t *try) dropEmpty() {
 	if t.byName.fails == 0 && t.l.names[t.name] == t.byName {
 		delete(t.l.names, t.name)
 	}
@@ -223,14 +254,22 @@ func hashToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// startSession creates a session and sets its cookie.
-func (a *api) startSession(c *gin.Context, p store.Player) bool {
+// newToken returns a random session token, or answers the request.
+func newToken(c *gin.Context) (string, bool) {
 	b := make([]byte, 16) // 128 bits
 	if _, err := rand.Read(b); err != nil {
 		writeError(c, http.StatusInternalServerError, "internal", "Something went wrong. Try again.")
+		return "", false
+	}
+	return base64.RawURLEncoding.EncodeToString(b), true
+}
+
+// startSession creates a session and sets its cookie.
+func (a *api) startSession(c *gin.Context, p store.Player) bool {
+	token, ok := newToken(c)
+	if !ok {
 		return false
 	}
-	token := base64.RawURLEncoding.EncodeToString(b)
 	err := a.store.CreateSession(c.Request.Context(), hashToken(token), p, a.now().Add(sessionLifetime))
 	if errors.Is(err, store.ErrChanged) {
 		writeError(c, http.StatusConflict, "already_changed", "Your account was changed at the same time. Sign in again.")
@@ -383,6 +422,10 @@ func (a *api) createPlayer(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if strings.EqualFold(cr.Name, store.ServerComputer) { // REQ-004-AC14
+		writeError(c, http.StatusBadRequest, "invalid_name", "That name can't be used. Choose another.")
+		return
+	}
 	if problem := password.Problem(cr.Password, cr.Name, false); problem != "" {
 		writeError(c, http.StatusBadRequest, "weak_password", problem)
 		return
@@ -397,9 +440,28 @@ func (a *api) createPlayer(c *gin.Context) {
 		unavailable(c)
 		return
 	}
-	hash, err := password.Hash(ctx, cr.Password)
+	cancel, ok := a.signUps.begin(addressOf(c))
+	if !ok { // REQ-011-AC8
+		writeError(c, http.StatusTooManyRequests, "too_many_sign_ups", "Too many new players from your network. Try again in an hour.")
+		return
+	}
+	made := false
+	defer func() {
+		if !made {
+			cancel()
+		}
+	}()
+	if a.waitingListFull(c) {
+		return
+	}
+	hash, err := password.HashSignUp(ctx, cr.Password)
 	if err != nil {
 		passwordError(c, err)
+		return
+	}
+	// Counted again, because others may have come in while this one waited for
+	// its password work, which is done for one sign-up at a time.
+	if a.waitingListFull(c) {
 		return
 	}
 	p, err := a.store.CreatePlayer(ctx, cr.Name, hash)
@@ -411,9 +473,26 @@ func (a *api) createPlayer(c *gin.Context) {
 		unavailable(c)
 		return
 	}
+	made = true
+	a.logSecurity(c, store.EventSignUp, p)
 	if a.startSession(c, p) {
 		c.JSON(http.StatusCreated, accountOf(p))
 	}
+}
+
+// waitingListFull refuses a sign-up when too many wait for an admin
+// (REQ-011-AC9), or when that cannot be counted.
+func (a *api) waitingListFull(c *gin.Context) bool {
+	n, err := a.store.WaitingCount(c.Request.Context())
+	switch {
+	case err != nil:
+		unavailable(c)
+	case n >= maxWaiting:
+		writeError(c, http.StatusForbidden, "sign_ups_full", "Too many people are waiting for an admin. Try again later.")
+	default:
+		return false
+	}
+	return true
 }
 
 func nameTaken(c *gin.Context) {
@@ -460,11 +539,12 @@ func (a *api) signIn(c *gin.Context) {
 		return
 	}
 	if !right {
-		try.wrong()
+		a.logWrong(c, store.EventWrongPassword, p, try.wrong())
 		writeError(c, http.StatusUnauthorized, "wrong_password", "That name and password don't match. Try again.")
 		return
 	}
 	try.right()
+	a.logSecurity(c, store.EventSignIn, p)
 	if p.State == store.StateBlocked { // REQ-012-AC7
 		writeError(c, http.StatusForbidden, "blocked", blockedText)
 		return
@@ -499,7 +579,8 @@ func tooMany(c *gin.Context) {
 }
 
 // choosePassword: PUT /api/session/password. Ends the player's sessions on
-// other devices (REQ-004-AC8, AC10).
+// other devices, and gives this one a new cookie, so that a copy of the old one
+// is worth nothing (REQ-004-AC8, AC10).
 func (a *api) choosePassword(c *gin.Context) {
 	var req struct {
 		Current string `json:"current"`
@@ -523,7 +604,7 @@ func (a *api) choosePassword(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "weak_password", problem)
 		return
 	}
-	if !a.checkPassword(c, a.limits, limitName(p, addressOf(c)), p, req.Current, "That is not your current password. Try again.") {
+	if !a.checkPassword(c, a.limits, limitName(p, addressOf(c)), p, req.Current, store.EventWrongPassword, "That is not your current password. Try again.") {
 		return
 	}
 	hash, err := password.Hash(ctx, req.New)
@@ -531,7 +612,12 @@ func (a *api) choosePassword(c *gin.Context) {
 		passwordError(c, err)
 		return
 	}
-	err = a.store.SetPassword(ctx, p.ID, p.PasswordHash, hash, s.token)
+	token, ok := newToken(c)
+	if !ok {
+		return
+	}
+	err = a.store.SetPassword(ctx, p.ID, p.PasswordHash, hash,
+		store.NewToken{Old: s.token, New: hashToken(token), Expires: a.now().Add(sessionLifetime)})
 	if errors.Is(err, store.ErrChanged) {
 		writeError(c, http.StatusConflict, "already_changed", "Your password was changed at the same time. Sign in again.")
 		return
@@ -540,13 +626,19 @@ func (a *api) choosePassword(c *gin.Context) {
 		unavailable(c)
 		return
 	}
-	a.streams.closePlayer(p.ID)
+	a.logSecurity(c, store.EventPasswordChanged, p)
+	setCookie(c, token, int(sessionLifetime/time.Second))
 	c.Status(http.StatusNoContent)
+	// The browser needs the new cookie before its streams end and it opens
+	// them again.
+	c.Writer.WriteHeaderNow()
+	c.Writer.Flush()
+	a.streams.closePlayer(p.ID)
 }
 
 // checkPassword checks a signed-in player's password, counts it under name in
-// limits, and answers the request when it is wrong or cannot be checked.
-func (a *api) checkPassword(c *gin.Context, limits *limiter, name string, p store.Player, pw, wrongText string) bool {
+// limits, logs a wrong one as wrongEvent, and answers the request when it is wrong or cannot be checked.
+func (a *api) checkPassword(c *gin.Context, limits *limiter, name string, p store.Player, pw, wrongEvent, wrongText string) bool {
 	try := limits.begin(name, addressOf(c))
 	if try == nil {
 		tooMany(c)
@@ -559,7 +651,7 @@ func (a *api) checkPassword(c *gin.Context, limits *limiter, name string, p stor
 		return false
 	}
 	if !right {
-		try.wrong()
+		a.logWrong(c, wrongEvent, p, try.wrong())
 		writeError(c, http.StatusUnauthorized, "wrong_password", wrongText)
 		return false
 	}

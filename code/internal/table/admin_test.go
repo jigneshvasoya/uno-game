@@ -49,21 +49,21 @@ func TestAdminEndsAGameWithoutAWinner(t *testing.T) {
 func adminEnds(t *testing.T, paused bool) {
 	t.Helper()
 	tb, st, clock := newTable(t)
-	wantCode(t, tb.AdminEnd(ctx, "Admin", time.Time{}), "already_changed") // no game
+	wantCode(t, tb.AdminEnd(ctx, Player{ID: 9, Name: "Admin"}, time.Time{}), "already_changed") // no game
 	seat(t, tb, maya, arjun)
 	must(t, tb.Start(ctx, maya))
 	if paused {
 		must(t, tb.Pause(ctx, arjun))
 	}
 	g := tb.ForAdmin()
-	wantCode(t, tb.AdminEnd(ctx, "Admin", g.StartedAt.Add(-time.Hour)), "already_changed")
+	wantCode(t, tb.AdminEnd(ctx, Player{ID: 9, Name: "Admin"}, g.StartedAt.Add(-time.Hour)), "already_changed")
 	st.failSave = true
-	wantCode(t, tb.AdminEnd(ctx, "Admin", *g.StartedAt), "unavailable")
+	wantCode(t, tb.AdminEnd(ctx, Player{ID: 9, Name: "Admin"}, *g.StartedAt), "unavailable")
 	if tb.ViewFor(maya.ID).State == StateWaiting {
 		t.Fatal("the game ended without being saved")
 	}
 	st.failSave = false
-	must(t, tb.AdminEnd(ctx, "Admin", *g.StartedAt))
+	must(t, tb.AdminEnd(ctx, Player{ID: 9, Name: "Admin"}, *g.StartedAt))
 	v := tb.ViewFor(maya.ID)
 	if v.State != StateWaiting || v.Ended == nil || v.Ended.Reason != EndAdmin || v.Ended.By != 0 || len(v.Players) != 0 {
 		t.Fatalf("after the end: %+v", v)
@@ -200,5 +200,22 @@ func TestVisitorsSeeNoNamesWhileTheHistoryIsPrivate(t *testing.T) {
 	}
 	if v := tb.ViewFor(sofia.ID); v.Ended == nil || v.Ended.By != maya.ID {
 		t.Errorf("an accepted player gets %+v", v.Ended)
+	}
+}
+
+// REQ-012-AC18: games are in the security log, with who started and ended
+// them.
+func TestGamesAreInTheSecurityLog(t *testing.T) {
+	tb, st, _ := newTable(t)
+	seat(t, tb, maya, arjun)
+	must(t, tb.Start(ctx, maya))
+	must(t, tb.Pause(ctx, arjun))
+	must(t, tb.End(ctx, maya))
+	seat(t, tb, arjun, maya)
+	must(t, tb.Start(ctx, arjun))
+	must(t, tb.AdminEnd(ctx, Player{ID: 9, Name: "Admin"}, *tb.ForAdmin().StartedAt))
+	want := "game-started Maya, game-ended Maya, game-started Arjun, game-ended Admin"
+	if got := strings.Join(st.security, ", "); got != want {
+		t.Errorf("log %q, want %q", got, want)
 	}
 }

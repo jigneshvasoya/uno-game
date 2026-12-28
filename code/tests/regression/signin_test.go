@@ -58,6 +58,8 @@ func (s signInStore) SessionByToken(_ context.Context, token string, _ time.Time
 	return store.Session{Player: p.(store.Player)}, nil
 }
 
+func (s signInStore) LogSecurity(context.Context, store.SecurityEvent) error { return nil }
+
 // emptyTable has no saved game.
 type emptyTable struct{ table.Store }
 

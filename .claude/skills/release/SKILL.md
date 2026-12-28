@@ -71,7 +71,7 @@ Run all of these on the candidate's commit and images, without rebuilding:
 | Tests | the **Full** level of `test-agent`, including the store tests (`TEST_DATABASE_URL`) and `go test -race ./...` |
 | Test report | a passing Tests workflow, started by the push to `main`, on the commit. Its `test-reports` file goes on the release. |
 | Upgrade | start the candidate on a copy of the previous release's database. Before the first release, use the database of an earlier build. |
-| Security scans | `OWASP_THROWAWAY=yes scripts/security.sh full`, and a passing Security workflow on the commit. Its `security-owasp` file goes on the release. |
+| Security scans | `OWASP_THROWAWAY=yes scripts/security.sh full`, with the stack's admin in `UAT_ADMIN_NAME` and `UAT_ADMIN_PASSWORD`, and a passing Security workflow on the commit. Its `security-owasp` file goes on the release. |
 
 Report the results without editing files: an edit would not be part of the candidate. A check that was skipped or could not run is not a pass. If anything fails, do not release: tell the user what failed, have the owning agent fix it through a pull request, and start again with a new candidate.
 
@@ -124,7 +124,7 @@ Write for someone who plays games and does not write software.
 
 ## 6. Back up the game's database
 
-**On `jignesh-pc`**, once the release is published. This is the only time the project backs up the owner's game: a candidate, a rebuild or an ordinary update makes no backup. Only the newest three are kept.
+**On `jignesh-pc`**, once the release is published. The game's `backup` service also makes a copy each day, in the same folder. A candidate, a rebuild or an ordinary update makes none. Only the newest three are kept, daily and release copies together.
 
 1. Save the running game's database in `var/backups/`, which git ignores. The file gets its final name only after `pg_restore` can read it:
 
@@ -142,7 +142,7 @@ Write for someone who plays games and does not write software.
 2. Only when that printed the new file, list the backups beyond the newest three:
 
    ```sh
-   ls -1t var/backups/uno-*.dump | tail -n +4
+   ls -1t var/backups/uno-daily-*.dump var/backups/uno-v*.dump 2>/dev/null | tail -n +4
    ```
 
    Delete each listed file by its exact name, never with a wildcard. Leave everything else in the folder alone.
@@ -179,7 +179,7 @@ If the backup fails, delete only the unfinished `.part` file. The release stands
 
    It must say `built version: X.Y.Z`. A number with `-dev` means that the clone is not exactly the release.
 
-4. Check it: `scripts/stack.sh status` shows three healthy containers and the new version, the counts are the same as before, and the smoke suite passes. Never run the UAT suite here.
+4. Check it: `scripts/stack.sh status` shows four healthy containers and the new version, the counts are the same as before, and the smoke suite passes. Never run the UAT suite here.
 
    ```sh
    docker run --rm --network host -e BASE_URL=http://localhost:8080 -v "$PWD/code:/src:ro" \

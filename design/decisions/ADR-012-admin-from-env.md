@@ -1,6 +1,6 @@
 # ADR-012: Create the admin from the settings file
 
-- **Status:** Accepted by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md)
+- **Status:** Accepted by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md). [ADR-013](ADR-013-admin-password-hash.md) changes how the file keeps the password
 - **Date:** 2026-12-28
 - **Requirements:** REQ-012-AC13 to AC16
 

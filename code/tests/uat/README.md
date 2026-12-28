@@ -12,7 +12,9 @@ Run `scripts/test.sh uat`. The tests run against the server at `BASE_URL`, and s
 | `UAT_ADMIN_NAME` | The [admin](../../README.md#admins), such as `Admin` |
 | `UAT_ADMIN_PASSWORD` | Their password |
 
-Start the stack with `SAMPLE_USERS=true`, or the test of the sample users is skipped.
+Start the stack with `SAMPLE_USERS=true`, or the test of the sample users is skipped. Set `SIGN_UPS_PER_HOUR=1000` in its `.env` too: the tests sign up more players from one address than the usual 10 an hour.
+
+`scripts/stack.sh` takes the admin password out of `.env`, so note it before the first start.
 
 **Use a throwaway stack, never the game people play on.** The tests leave accounts and finished games behind, end games and switch features off and on.
 

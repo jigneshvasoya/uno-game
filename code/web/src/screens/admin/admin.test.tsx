@@ -7,6 +7,7 @@ import type { Account, AdminGame, User } from "../../types";
 import { activityText } from "./ActivityPage";
 import Admin from "./Admin";
 import { pausedLine } from "./GamePage";
+import { eventText } from "./SecurityPage";
 import { waitingLine } from "./UsersPage";
 
 const me: Account = { id: 1, name: "Maya", state: "accepted", mustChoosePassword: false, admin: true };
@@ -199,5 +200,18 @@ describe("Admin features and activity", () => {
     expect(screen.queryByText("Show older activity")).toBeNull();
     // An action added later still shows something.
     expect(activityText({ ...a, action: "new-thing" })).toBe("new-thing Ben");
+  });
+  // REQ-012-AC18
+  it("the security page lists who came in, and from where", async () => {
+    const e = { id: 3, at, event: "wrong-password", playerId: 2, name: "Ben", address: "203.0.113.9" };
+    answer("GET /api/admin/security", 200, { events: [e], more: true });
+    const u = open("/admin/security");
+    expect(await screen.findByText("Entered a wrong password")).toBeTruthy();
+    expect(screen.getByText("203.0.113.9")).toBeTruthy();
+    answer("GET /api/admin/security", 200, { events: [{ ...e, id: 2, event: "game-ended", playerId: 0, name: "", address: "" }], more: false });
+    await u.click(screen.getByText("Show older entries"));
+    expect(await screen.findByText("Game ended without a winner")).toBeTruthy();
+    expect(screen.queryByText("Show older entries")).toBeNull();
+    expect(eventText({ ...e, event: "new-thing" })).toBe("new-thing");
   });
 });

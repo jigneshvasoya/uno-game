@@ -17,7 +17,7 @@ Every route the server registers, kept by `design-agent`. The designs hold the d
 | Player | An account an admin has accepted | `401 no_session`; `403 must_choose_password`, `blocked` or `not_accepted` |
 | History | Anyone, or a Player only when the Public history feature is off | As for Player |
 | Admin | An accepted admin | `401 no_session`; `403 must_choose_password` or `not_admin` |
-| Open admin area | An admin who entered their password in the last 30 minutes of use | As for Admin; `401 admin_password_needed` |
+| Open admin area | An admin who entered their password at most 4 hours ago and used the area in the last 30 minutes | As for Admin; `401 admin_password_needed` |
 
 ## Accounts
 
@@ -25,17 +25,17 @@ Details: [DES-005, Interfaces](features/DES-005-accounts-and-approval.md#interfa
 
 | Method and path | Who | What it does | Errors |
 |---|---|---|---|
-| `POST /api/players` | Anyone | Sign up with `{name, password}`. `201` with a waiting account. | 400 `invalid_name`, `weak_password`; 403 `sign_ups_closed`; 409 `name_taken`, `already_changed` |
+| `POST /api/players` | Anyone | Sign up with `{name, password}`. `201` with a waiting account. | 400 `invalid_name`, `weak_password`; 403 `sign_ups_closed`, `sign_ups_full`; 409 `name_taken`, `already_changed`; 429 `too_many_sign_ups` |
 | `POST /api/session` | Anyone | Sign in with `{name, password}` | 400 `invalid_name`; 401 `wrong_password`; 403 `blocked`, `pin_ended`; 404 `unknown_name`; 409 `already_changed`; 429 `too_many_attempts` |
 | `GET /api/session` | Signed in | The account | |
 | `DELETE /api/session` | Anyone | Sign out | |
-| `PUT /api/session/password` | Signed in | Choose a password with `{current, new}`. Ends the player's other sessions. | 400 `weak_password`; 401 `wrong_password`; 403 `pin_ended`; 409 `already_changed`; 429 `too_many_attempts` |
+| `PUT /api/session/password` | Signed in | Choose a password with `{current, new}`. Ends the player's other sessions and replaces this one's cookie. | 400 `weak_password`; 401 `wrong_password`; 403 `pin_ended`; 409 `already_changed`; 429 `too_many_attempts` |
 
 ## Live updates
 
 | Method and path | Who | What it does |
 |---|---|---|
-| `GET /api/events` | Anyone | A stream of server-sent events: `account`, `features`, then a `view` after every change ([ADR-002](decisions/ADR-002-server-sent-events.md)). The view is in [DES-001, Table view](architecture/DES-001-system-architecture.md#table-view), with more fields in [DES-003](features/DES-003-web-client.md#interfaces) and [DES-004](features/DES-004-card-themes.md). |
+| `GET /api/events` | Anyone | A stream of server-sent events: `account`, `features`, then a `view` after every change ([ADR-002](decisions/ADR-002-server-sent-events.md)). The view is in [DES-001, Table view](architecture/DES-001-system-architecture.md#table-view), with more fields in [DES-003](features/DES-003-web-client.md#interfaces) and [DES-004](features/DES-004-card-themes.md). `429 too_many_streams` when [too many are open](features/DES-005-accounts-and-approval.md#limits-against-floods). |
 
 ## History and ranking
 
@@ -82,6 +82,7 @@ Details: [DES-006, Interfaces](features/DES-006-admin-area-and-features.md#inter
 | `GET /api/admin/features` | Open admin area | Every feature with its value and last change | |
 | `PUT /api/admin/features/{id}` | Open admin area | Turn a feature on or off with `{on}` | 404 `not_found` |
 | `GET /api/admin/activity?before=` | Open admin area | What admins changed, newest first, 50 at a time | 400 `invalid_request` |
+| `GET /api/admin/security?before=` | Open admin area | Who signed up and in or failed to, with the address, and the games played, newest first, 50 at a time | 400 `invalid_request` |
 
 ## Health
 

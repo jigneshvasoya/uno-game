@@ -24,6 +24,8 @@ type fakeStore struct {
 	sessions map[string]fakeSession
 	flags    map[string]feature.Change
 	activity []store.Activity
+	security []store.SecurityEvent
+	noLog    bool // the security log fails
 	current  []byte
 	version  int64
 	finished int64
@@ -36,6 +38,7 @@ type fakeSession struct {
 	player     int64
 	expires    time.Time
 	adminUntil time.Time
+	adminEnds  time.Time
 }
 
 var errBroken = errors.New("fake store: down")
@@ -107,7 +110,7 @@ func (f *fakeStore) SessionByToken(_ context.Context, hash string, now time.Time
 	if !ok || !s.expires.After(now) {
 		return store.Session{}, store.ErrNotFound
 	}
-	return store.Session{Player: f.players[s.player], AdminUntil: s.adminUntil}, nil
+	return store.Session{Player: f.players[s.player], AdminUntil: s.adminUntil, AdminEnds: s.adminEnds}, nil
 }
 
 func (f *fakeStore) DeleteSession(_ context.Context, hash string, _ time.Time) error {
@@ -124,7 +127,7 @@ func (f *fakeStore) endSessions(id int64, keep string) {
 	}
 }
 
-func (f *fakeStore) SetPassword(_ context.Context, id int64, oldHash, newHash, keep string) error {
+func (f *fakeStore) SetPassword(_ context.Context, id int64, oldHash, newHash string, token store.NewToken) error {
 	defer f.lock()()
 	p := f.players[id]
 	if p.PasswordHash != oldHash {
@@ -132,7 +135,12 @@ func (f *fakeStore) SetPassword(_ context.Context, id int64, oldHash, newHash, k
 	}
 	p.PasswordHash, p.SecretKind, p.SecretEndsAt = newHash, store.SecretPassword, nil
 	f.players[id] = p
-	f.endSessions(id, keep)
+	f.endSessions(id, token.Old)
+	if s, ok := f.sessions[token.Old]; ok {
+		delete(f.sessions, token.Old)
+		s.expires = token.Expires
+		f.sessions[token.New] = s
+	}
 	return nil
 }
 
@@ -144,13 +152,46 @@ func (f *fakeStore) RehashPassword(_ context.Context, id int64, _, newHash strin
 	return nil
 }
 
-func (f *fakeStore) SetAdminUntil(_ context.Context, hash string, until time.Time) error {
+func (f *fakeStore) setAdmin(hash string, change func(s *fakeSession)) error {
 	defer f.lock()()
 	if s, ok := f.sessions[hash]; ok {
-		s.adminUntil = until
+		change(&s)
 		f.sessions[hash] = s
 	}
 	return nil
+}
+
+func (f *fakeStore) OpenAdmin(_ context.Context, hash string, until, ends time.Time) error {
+	return f.setAdmin(hash, func(s *fakeSession) { s.adminUntil, s.adminEnds = until, ends })
+}
+
+func (f *fakeStore) KeepAdmin(_ context.Context, hash string, until time.Time) error {
+	return f.setAdmin(hash, func(s *fakeSession) { s.adminUntil = until })
+}
+
+func (f *fakeStore) CloseAdmin(_ context.Context, hash string) error {
+	return f.setAdmin(hash, func(s *fakeSession) { s.adminUntil, s.adminEnds = time.Time{}, time.Time{} })
+}
+
+func (f *fakeStore) LogSecurity(_ context.Context, e store.SecurityEvent) error {
+	defer f.lock()()
+	if f.noLog {
+		return errBroken
+	}
+	e.ID = int64(len(f.security) + 1)
+	f.security = append(f.security, e)
+	return nil
+}
+
+func (f *fakeStore) SecurityLog(_ context.Context, before int64, _ int) ([]store.SecurityEvent, bool, error) {
+	defer f.lock()()
+	out := []store.SecurityEvent{}
+	for i := len(f.security) - 1; i >= 0; i-- {
+		if e := f.security[i]; before == 0 || e.ID < before {
+			out = append(out, e)
+		}
+	}
+	return out, false, nil
 }
 
 func (f *fakeStore) Users(_ context.Context, search, after string, _ int) ([]store.User, string, error) {

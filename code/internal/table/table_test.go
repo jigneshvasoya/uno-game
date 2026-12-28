@@ -25,6 +25,15 @@ type memStore struct {
 	// adminEnds is the activity an admin's end of a game leaves.
 	adminEnds []string
 	themes    map[int64]string
+	// security is the security log, as "event name".
+	security []string
+}
+
+func (m *memStore) LogSecurity(_ context.Context, e store.SecurityEvent) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.security = append(m.security, e.Event+" "+e.Name)
+	return nil
 }
 
 func (m *memStore) PlayerTheme(_ context.Context, id int64) (string, error) {
@@ -553,6 +562,9 @@ func TestFinishedGameSavesScoresAndTimes(t *testing.T) {
 	}
 	if l.Won || l.UnoMs != nil || l.FinishMs != nil || l.CardsLeft != 4 || l.Score != 0 {
 		t.Errorf("loser %+v", l)
+	}
+	if last := st.security[len(st.security)-1]; last != "game-finished "+maya.Name { // REQ-012-AC18
+		t.Errorf("security log ends with %q", last)
 	}
 	v := tb.ViewFor(0)
 	if v.State != StateWaiting || v.LastGame != 1 || v.Ended.Reason != EndWon || v.Ended.By != maya.ID {

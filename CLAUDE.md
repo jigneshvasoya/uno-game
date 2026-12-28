@@ -43,7 +43,7 @@ Use the `uno-rules` skill to look up rules and the `uno-card-deck` skill for car
 
 - Go server (Gin) with a React client in `code/web/`, built into the image by a Node stage of `code/docker/Dockerfile` (DES-003).
 - PostgreSQL through `pgx`, reached with `DATABASE_URL` ([ADR-006](design/decisions/ADR-006-postgres-storage.md); it superseded SQLite in ADR-001).
-- The game runs as a Docker Compose stack of three services: `proxy` (Traefik, HTTPS with a self-signed certificate), `app` and `db` ([ADR-008](design/decisions/ADR-008-https-proxy.md)). Ports are published on `127.0.0.1` only.
+- The game runs as a Docker Compose stack of four services: `proxy` (Traefik, HTTPS with a self-signed certificate), `app`, `db` and `backup` (a daily copy of the database) ([ADR-008](design/decisions/ADR-008-https-proxy.md)). Ports are published on `127.0.0.1` only.
 - Diagrams follow `design/diagrams/README.md`: styled Mermaid with the shared theme, and draw.io `.drawio.svg` for the architecture picture.
 
 ## The owner's machine
@@ -52,7 +52,7 @@ The project owner runs the stack on `jignesh-pc` (Ubuntu, arm64, Docker) from `~
 
 - Go is not installed there. Run Go commands in a throwaway container, for example `docker run --rm --network host -v "$PWD/code:/src" -w /src golang:1.27-alpine go test ./...`, with the same `golang` image as `code/docker/Dockerfile`. Add `-v go-mod-cache:/go/pkg/mod` to keep downloaded modules between runs.
 - Its DNS server breaks Go module downloads during image builds. The git-ignored `var/stack/dns-workaround.yaml` pins the hosts; include it with `COMPOSE_FILE=code/docker/compose.yaml:var/stack/dns-workaround.yaml`. If the database image cannot download from `cdn.alpinelinux.org`, pin that host there too. Keep it out of git, and keep the committed compose file free of machine-specific settings.
-- Back up the game's database only when a final release is published, not before rebuilds or updates, and keep only the newest three copies in `var/backups/`. The `release` skill has the steps.
+- Back up the game's database once a day and when a final release is published, not before rebuilds or updates, and keep only the newest three copies in `var/backups/`. The stack's `backup` service makes the daily copy, and the `release` skill has the steps for the other. Deleting the oldest copies beyond three is part of both.
 
 ## Pull requests
 
@@ -70,6 +70,6 @@ Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one need
 - `scripts/version.sh [base|next|rc]`: the version number, which goes up on each build. `VERSION` holds the release being worked towards.
 - `scripts/release-check.sh`: check that approvals, test results, the risk register and the reports are ready for a release
 - `scripts/test.sh [unit|smoke|uat|regression|full]`: run tests (default `full`). With `TEST_REPORTS=DIR` it also saves the results, and `scripts/test-report.py DIR` makes a readable report of them.
-- `scripts/security.sh [secrets|staged|code|deps|image|lint|owasp|full]`: run the security scans in Docker (default `full`). `owasp`, also part of `full`, attacks the running stack: only on a throwaway one, with `OWASP_THROWAWAY=yes`, never on the owner's game.
+- `scripts/security.sh [secrets|staged|code|deps|image|lint|owasp|full]`: run the security scans in Docker (default `full`). `owasp`, also part of `full`, attacks the running stack: only on a throwaway one, with `OWASP_THROWAWAY=yes` and its admin in `UAT_ADMIN_NAME` and `UAT_ADMIN_PASSWORD`, never on the owner's game.
 
 The root `.gitignore` ignores directories named `build/`, `dist/`, `lib/` and `var/`. Do not use those names for files that must be committed.

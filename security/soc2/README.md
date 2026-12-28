@@ -15,7 +15,7 @@ The criteria are the AICPA's [2017 Trust Services Criteria, with revised points 
 | Availability (A1) | Yes, proposed | One table and one database volume; losing either stops the game |
 | Confidentiality (C1) | Yes, proposed | Password hashes, sessions and hidden cards |
 | Processing Integrity | No, proposed | Game rules are covered by the requirements and tests |
-| Privacy | No, proposed | No contact details are collected. Review if that changes. |
+| Privacy | No, proposed | No contact details are collected. Network addresses are, for 90 days, and only admins see them. |
 
 ## Records
 
@@ -28,20 +28,22 @@ The criteria are the AICPA's [2017 Trust Services Criteria, with revised points 
 
 | Data | Where | Protection | Kept |
 |---|---|---|---|
-| Player name | `players` | Public by design | No limit set |
-| Password | `players.password_hash` | Argon2id hash. A PIN from before passwords stays a bcrypt hash until its player chooses a password, or until it is deleted 30 days after the update (SEC-012). Older backups keep it. | No limit set |
-| Account state, and who is an admin | `players` | Shown only to admins and the player | No limit set |
+| Player name | `players` | Public by design | As long as the site runs |
+| Password | `players.password_hash` | Argon2id hash. PINs from before passwords are deleted; backups made before then keep their hashes (SEC-012). | As long as the site runs |
+| Account state, and who is an admin | `players` | Shown only to admins and the player | As long as the site runs |
 | Mark of a sample user | `players.is_sample` | Not shown to anyone | Until someone chooses a password for the account, or the sample users are turned off |
-| Admin activity: who changed what, with names | `admin_activity` | Shown only to admins | No limit set, also after an account is declined |
+| Admin activity: who changed what, with names | `admin_activity` | Shown only to admins | As long as the site runs, also after an account is declined |
+| Security log: who signed up and in, or failed to, with the network address, and games | `security_log` | Shown only to admins. No passwords or cookies. | 90 days |
+| Copies of all of this | `var/backups` on the host | Readable by the owner's account only | The newest three |
 | Session | `sessions.token_hash`, browser cookie | SHA-256 hash; `HttpOnly` cookie | 90 days |
-| Game results and times | `games`, `results` | Public by design | No limit set |
+| Game results and times | `games`, `results` | Public by design | As long as the site runs |
 | Game in progress, with all hands | `current_game` | Readable only by the server | Until the game ends |
-| Network address of a failed sign-in | Server memory | Not stored | Until restart |
-| Database password | `code/docker/.env` on the host, settings of the `app` and `db` containers | Ignored by git; plain text. `scripts/stack.sh` makes the file readable by its owner only. | Until changed |
-| Admin name and password | `code/docker/.env` on the host, settings of the `app` container | Ignored by git; plain text. `scripts/stack.sh` makes the file readable by its owner only (SEC-029). The database holds only the hash. | Until changed |
+| Network addresses that the limits count | Server memory | Not stored there | 15 minutes to an hour |
+| Database password | `code/docker/.env` on the host, settings of the `app`, `db` and `backup` containers | Ignored by git; plain text. `scripts/stack.sh` makes the file readable by its owner only. | Until changed |
+| Admin name and password hash | `code/docker/.env` on the host, settings of the `app` container | Ignored by git, and readable by its owner only. `scripts/stack.sh` replaces a new password with its Argon2id hash. | Until changed |
 
 ## Questions for the owner
 
 - Is a formal SOC 2 report ever a goal, or is this a good-practice checklist?
 - Do all GitHub accounts with access use two-factor sign-in?
-- How long should names and results be kept, and how does a player ask to be deleted?
+- The [retention policy](policies/data-retention.md) answers how long data is kept and how a player asks to be deleted. Should there be a button for it?

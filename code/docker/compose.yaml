@@ -66,7 +66,9 @@ services:
       # The admin and sample users to set up at start (DES-006).
       ADMIN_NAME: ${ADMIN_NAME:-Admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       SAMPLE_USERS: ${SAMPLE_USERS:-false}
+      SIGN_UPS_PER_HOUR: ${SIGN_UPS_PER_HOUR:-}
     ports:
       # Plain HTTP, for checks and tests on this computer.
       - "127.0.0.1:${PORT:-8080}:8080"
@@ -102,8 +104,58 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    # Only the app reaches the database, over the compose network.
+    # Only the app and the backups reach the database, over the compose network.
     # No port is published to the host.
+
+  # Copies the database to var/backups once a day and keeps the newest three.
+  # scripts/stack.sh makes the folder and starts this.
+  backup:
+    image: uno-game-db:local # which db builds
+    restart: unless-stopped
+    init: true
+    entrypoint: ["/usr/local/bin/backup"]
+    # The owner of the folder, so that only they can read the copies.
+    user: "${PROXY_UID:-1000}"
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-uno}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in code/docker/.env}
+      PGDATABASE: ${POSTGRES_DB:-uno}
+    volumes:
+      - type: bind
+        source: ../../var/backups
+        target: /backups
+        bind:
+          create_host_path: false
+    tmpfs: [/var/lib/postgresql] # the image's data folder, not used here
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      # Healthy while there is a copy from the last 25 hours.
+      test: ["CMD-SHELL", "find /backups -name 'uno-daily-*.dump' -mmin -1500 | grep -q ."]
+      interval: 1m
+      timeout: 3s
+      start_period: 2m
+      start_interval: 2s
+      retries: 3
+
+  # Prints the hash of ADMIN_PASSWORD, for scripts/stack.sh, and ends. Nothing
+  # else starts it (ADR-013).
+  admin-hash:
+    image: uno-game:local # which app builds
+    profiles: [tools]
+    command: [admin, hash]
+    environment:
+      ADMIN_NAME: ${ADMIN_NAME:-Admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 networks:
   # The proxy and the app only, so the proxy cannot reach the database. The

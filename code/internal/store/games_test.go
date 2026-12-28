@@ -16,7 +16,7 @@ func openClean(t *testing.T) *Store {
 	}
 	t.Cleanup(s.Close)
 	if _, err := s.pool.Exec(context.Background(),
-		`TRUNCATE results, games, sessions, players, current_game, feature_flags, admin_activity RESTART IDENTITY`); err != nil {
+		`TRUNCATE results, games, sessions, players, current_game, feature_flags, admin_activity, security_log RESTART IDENTITY`); err != nil {
 		t.Fatal(err)
 	}
 	return s

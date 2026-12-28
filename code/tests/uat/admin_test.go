@@ -9,7 +9,8 @@ import (
 )
 
 // REQ-012: the admin area, through the HTTP API. The 30 minutes without use
-// (AC5) and the admin lock (AC4) are left to the server tests, because they
+// (AC5), the 4 hours (AC17), the 90 days of the security log (AC19) and the
+// admin lock (AC4) are left to the server tests, because they
 // need a clock and would lock the admin out. REQ-012-AC1 is how the admin of
 // these tests was made.
 func TestAdminManagesUsersAndTheGame(t *testing.T) {
@@ -19,7 +20,7 @@ func TestAdminManagesUsersAndTheGame(t *testing.T) {
 	maya, arjun := s.signUp(admin, "Maya"), s.signUp(admin, "Arjun")
 
 	s.step("visitors and players get nothing from the admin area (REQ-012-AC2)", func() {
-		for _, path := range []string{"/users", "/game", "/features", "/activity"} {
+		for _, path := range []string{"/users", "/game", "/features", "/activity", "/security"} {
 			visitor.wantCode(401, "no_session", "GET", "/api/admin"+path, nil)
 			maya.wantCode(403, "not_admin", "GET", "/api/admin"+path, nil)
 		}
@@ -93,6 +94,22 @@ func TestAdminManagesUsersAndTheGame(t *testing.T) {
 			a := a.(map[string]any)
 			if got := a["action"].(string) + " " + a["target"].(string); got != want[i] || a["actor"] != admin.name || a["at"] == nil {
 				s.t.Errorf("activity %d: %v, want %s", i, a, want[i])
+			}
+		}
+	})
+	s.step("the security page lists who came in, from where, and the games (REQ-012-AC18)", func() {
+		seen := map[string]bool{}
+		for _, e := range admin.want(200, "GET", "/api/admin/security", nil)["events"].([]any) {
+			e := e.(map[string]any)
+			event := e["event"].(string)
+			seen[event+" "+e["name"].(string)] = true
+			if game := strings.HasPrefix(event, "game-"); e["at"] == nil || (e["address"] == "") != game {
+				s.t.Errorf("entry: %v", e)
+			}
+		}
+		for _, want := range []string{"sign-up " + maya.name, "sign-in " + arjun.name, "sign-in " + admin.name, "game-started " + maya.name, "game-ended " + admin.name} {
+			if !seen[want] {
+				s.t.Errorf("no entry %q in %v", want, seen)
 			}
 		}
 	})

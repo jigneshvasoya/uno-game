@@ -1,6 +1,6 @@
 # DES-005: Accounts, passwords and sign-up approval
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the end of PINs and the admin lock approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); `is_sample` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the end of PINs and the admin lock approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); `is_sample` approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md); [Limits against floods](#limits-against-floods), the new cookie, the end of PINs in migration 006 and the reserved name approved [2026-12-28](../../requirements/inbox/2026-12-28-medium-findings-approval.md)
 - **Requirements:** REQ-004, REQ-011
 - **Decisions:** [ADR-009](../decisions/ADR-009-name-and-password.md), [ADR-011](../decisions/ADR-011-admin-sign-in-lock.md)
 
@@ -75,6 +75,7 @@ erDiagram
     bigint player_id
     timestamptz expires_at
     timestamptz admin_until "new, null outside the admin area"
+    timestamptz admin_ends_at "4 hours after opening it (006)"
   }
   FEATURE_FLAG {
     text id
@@ -89,6 +90,14 @@ erDiagram
     text action
     text target "player or flag name, may be null"
   }
+  SECURITY_LOG {
+    bigint id
+    timestamptz at
+    text event
+    bigint player_id "no link, so that it outlives the account"
+    text name
+    text address "null for games"
+  }
 ```
 
 - Players who already exist become `accepted` with kind `pin`. New rows are `waiting` unless the code says otherwise.
@@ -98,12 +107,12 @@ erDiagram
 
 ### The end of PINs
 
-Migration `004_end_of_pins.sql` adds `secret_ends_at` to `PLAYER`, allows the kind `none`, and gives every remaining PIN an end 30 days after the moment it runs (REQ-004-AC12). It is empty for the other kinds.
+Migration `004_end_of_pins.sql` added `secret_ends_at` to `PLAYER`, allowed the kind `none`, and gave every remaining PIN an end 30 days after the moment it ran. It is empty for the other kinds.
 
 - **The rule** is checked at each use: from `secret_ends_at` on, a PIN no longer signs in, and no longer counts as the current password when choosing a new one.
 - **The clean-up** runs when the server starts and once an hour. For each PIN that ended, it deletes the hash and the player's sessions and sets the kind to `none`. The PIN is then gone from the database too, but not from older backups.
 - The account, its history and a seat in a game stay. An admin's reset gives it a temporary password, and `admin set` a password, as for anyone else.
-- Someone who installs this version straight over one with PINs gets both migrations at once, and the same 30 days.
+- Migration `006_security.sql` moves the end of every remaining PIN to the moment it runs, so the clean-up at that start deletes them all.
 
 ## Password rules
 
@@ -125,7 +134,7 @@ Migration `004_end_of_pins.sql` adds `secret_ends_at` to `PLAYER`, allows the ki
 | `POST /api/players` | Body `{name, password}`. Makes a waiting account and signs it in: `201` with the account below. |
 | `POST /api/session` | Body `{name, password}`. The password may be an old PIN or a temporary one. `200` with the account. |
 | `GET /api/session` | `200` with the account |
-| `PUT /api/session/password` (new) | Body `{current, new}`. Saves the new password, ends the player's other sessions, `204`. |
+| `PUT /api/session/password` (new) | Body `{current, new}`. Saves the new password, ends the player's other sessions, and gives this one a new cookie. The old cookie stops working. `204`. |
 
 The account:
 
@@ -144,6 +153,9 @@ New refusals:
 | 403 | `blocked` | A blocked player signed in with the right password |
 | 403 | `pin_ended` | Signing in, with any password, with a name whose PIN has ended |
 | 403 | `sign_ups_closed` | The New sign-ups flag is off (DES-006) |
+| 403 | `sign_ups_full` | 200 sign-ups are waiting |
+| 429 | `too_many_sign_ups` | 10 players signed up from this address in the last hour |
+| 429 | `too_many_streams` | Too many event streams are open; see [Limits against floods](#limits-against-floods) |
 
 Every route under `/api/game` needs an accepted account. `GET /api/players/{id}` answers `404` for a waiting player, so their name stays private (REQ-011-AC7).
 
@@ -232,6 +244,9 @@ These change or add to [DES-002](DES-002-screens.md).
 | Blocked | An admin has blocked this player. |
 | PIN ended | The PIN for this name has ended. Ask an admin for a new password. |
 | Sign-ups closed | New sign-ups are closed for now. |
+| Too many from one address | Too many new players from your network. Try again in an hour. |
+| Waiting list full | Too many people are waiting for an admin. Try again later. |
+| Reserved name | That name can't be used. Choose another. |
 | Declined while the page is open | Your sign-up was not accepted. |
 
 ## Failure handling and security
@@ -240,7 +255,25 @@ These change or add to [DES-002](DES-002-screens.md).
 - **Cost of a check:** at most 4 password checks run at once, so a burst of sign-ins cannot use up the memory. One that waits more than 5 seconds gets `503`.
 - **Two admins at once:** accept and decline act only on an account that is still waiting. The second one gets `409 already_changed`.
 - **Secrets:** passwords, PINs and temporary passwords are never logged.
-- **Not covered:** sign-ups are still not limited by address (SEC-005). A stranger can fill the waiting list, but not play.
+- **Reserved name:** sign-up refuses "Server computer", the name of the activity list for changes made on the server, with `400 invalid_name`.
+
+### Limits against floods
+
+All of these count in the server's memory and start again at a restart, except the waiting list. An address is as in ADR-011.
+
+| Limit | Value | Past it |
+|---|---|---|
+| New players from one address | 10 an hour | `429 too_many_sign_ups`, before any password work |
+| Sign-ups waiting for an admin | 200, counted in the database | `403 sign_ups_full` |
+| Password work | Sign-ups have 1 place of their own, everything else the other 3 | A sign-up waits 5 seconds, then gets `503`. Sign-ins do not wait for sign-ups. |
+| Open event streams | 50 from one address, and 1,000 in all. An accepted player can still open one past the 1,000. | `429 too_many_streams`; the page tries again, at first after 3 seconds and then less and less often, down to every 30 seconds |
+| Sending a request body | 15 seconds | The connection is closed |
+| Taking a stream message | 15 seconds | The stream is closed, and the browser opens it again |
+| An idle connection | 2 minutes | Closed |
+
+- A few sign-ups made in the same instant can still pass the 200.
+- A sign-up that fails does not count. `SIGN_UPS_PER_HOUR` changes the first limit: the tests sign up many players from one address, so their throwaway stacks raise it.
+- The lists of wrong passwords forget an entry once its 15 minutes are over, and never keep a name that was only refused.
 
 ## Testing
 
@@ -261,12 +294,13 @@ These change or add to [DES-002](DES-002-screens.md).
 | REQ-004-AC5 | Confirmation, then a waiting account |
 | REQ-004-AC6 | Kind `temporary` after an admin's reset |
 | REQ-004-AC7 | Password rules |
-| REQ-004-AC8 | `PUT /api/session/password` ends the other sessions |
+| REQ-004-AC8 | `PUT /api/session/password` ends the other sessions and replaces the cookie |
 | REQ-004-AC9 | Migration deletes sessions; kind `pin` still signs in |
 | REQ-004-AC10 | `must_choose_password` until the kind is `password` |
 | REQ-004-AC11 | `POST /api/players` applies the password rules |
-| REQ-004-AC12 | `secret_ends_at`, the check at each use, the hourly clean-up and `pin_ended` |
+| REQ-004-AC12 | Migration 006, `secret_ends_at`, the check at each use, the clean-up and `pin_ended` |
 | REQ-004-AC13 | The lock counts by name and address for admins |
+| REQ-004-AC14 | The reserved name is refused at sign-up |
 | REQ-011-AC1 | Sign-up makes a waiting account; Waiting for an admin screen |
 | REQ-011-AC2 | `not_accepted` on every game route |
 | REQ-011-AC3 | The state is stored with the account |
@@ -274,6 +308,7 @@ These change or add to [DES-002](DES-002-screens.md).
 | REQ-011-AC5 | Row deleted, with its sessions |
 | REQ-011-AC6 | Migration sets `accepted` |
 | REQ-011-AC7 | Waiting players have no results or seat, and their page answers 404 |
+| REQ-011-AC8 to AC10 | [Limits against floods](#limits-against-floods) |
 
 ## Open questions
 

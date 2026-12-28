@@ -60,6 +60,8 @@ type Store interface {
 	SetPlayerTheme(ctx context.Context, id int64, theme string) error
 	// EndGameByAdmin is ClearCurrent with an entry in the admin activity.
 	EndGameByAdmin(ctx context.Context, admin, starter string) error
+	// LogSecurity adds an entry to the security log (REQ-012-AC18).
+	LogSecurity(ctx context.Context, e store.SecurityEvent) error
 }
 
 // Features tells the table which features are on (DES-006, Feature flags).
@@ -387,7 +389,21 @@ func (t *Table) Start(ctx context.Context, p Player) error {
 	n.PlayedMs = 0
 	n.Ended = nil
 	n.LastAction = &LastAction{At: n.Version + 1, Player: p.ID, Type: "start"}
-	return t.commit(ctx, n)
+	if err := t.commit(ctx, n); err != nil {
+		return err
+	}
+	t.log(ctx, store.EventGameStarted, p.ID, p.Name)
+	return nil
+}
+
+// log adds a game to the security log. The game goes on when that fails. The
+// caller holds the table's lock, so it waits only a short time.
+func (t *Table) log(ctx context.Context, event string, player int64, name string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), store.LogTimeout)
+	defer cancel()
+	if err := t.store.LogSecurity(ctx, store.SecurityEvent{Event: event, PlayerID: player, Name: name}); err != nil {
+		log.Printf("table: security log: %s: %v", event, err)
+	}
 }
 
 // Pause pauses the game. Any player in it can (REQ-007-AC6).
@@ -469,7 +485,12 @@ func (t *Table) End(ctx context.Context, p Player) error {
 
 // abandon ends the game without a winner. Nothing goes to the history.
 func (t *Table) abandon(ctx context.Context, reason string, by int64) error {
-	return t.abandonWith(reason, by, func() error { return t.store.ClearCurrent(ctx) })
+	name := t.s.nameOf(by)
+	if err := t.abandonWith(reason, by, func() error { return t.store.ClearCurrent(ctx) }); err != nil {
+		return err
+	}
+	t.log(ctx, store.EventGameEnded, by, name)
+	return nil
 }
 
 func (t *Table) abandonWith(reason string, by int64, clear func() error) error {
@@ -593,10 +614,11 @@ func (t *Table) finish(ctx context.Context, n snapshot, played int64) error {
 		log.Printf("table: finish: %v", err)
 		return refuse(503, "unavailable", "The game could not be saved. Try again.")
 	}
-	winner := n.Seats[g.Winner].ID
+	winner := n.Seats[g.Winner]
 	la := n.LastAction
 	t.resetSeats(snapshot{State: StateWaiting, Seats: []Seat{}, LastGame: id,
-		Ended: &Ended{Reason: EndWon, By: winner}, LastAction: la, Theme: theme.Default})
+		Ended: &Ended{Reason: EndWon, By: winner.ID}, LastAction: la, Theme: theme.Default})
+	t.log(ctx, store.EventGameFinished, winner.ID, winner.Name)
 	return nil
 }
 

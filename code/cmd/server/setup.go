@@ -30,7 +30,7 @@ type setupStore interface {
 // runs before the server answers requests, so that nobody can sign up with
 // the admin's name first (DES-006). It fails only when the database does.
 func setup(ctx context.Context, db setupStore, getenv func(string) string) error {
-	msg, err := setupAdmin(ctx, db, getenv("ADMIN_NAME"), getenv("ADMIN_PASSWORD"))
+	msg, err := setupAdmin(ctx, db, getenv("ADMIN_NAME"), getenv("ADMIN_PASSWORD"), getenv("ADMIN_PASSWORD_HASH"))
 	if err != nil {
 		return fmt.Errorf("set up the admin: %w", err)
 	}
@@ -50,25 +50,66 @@ func logSetup(msg string) {
 	}
 }
 
-// setupAdmin gives the admin the password from the settings (REQ-012-AC13 to
-// AC16) and returns what it did, never with the password.
-func setupAdmin(ctx context.Context, db setupStore, name, pw string) (string, error) {
-	if pw == "" {
-		return "", nil
-	}
+// adminName returns the admin's name from the settings, or why it is refused.
+func adminName(name string) (string, error) {
 	if strings.TrimSpace(name) == "" {
 		name = defaultAdmin
 	}
 	name, ok := server.CheckName(name)
 	if !ok {
-		return "no admin was set: ADMIN_NAME needs 1 to 20 letters, digits or spaces", nil
+		return "", errors.New("no admin was set: ADMIN_NAME needs 1 to 20 letters, digits or spaces")
 	}
+	return name, nil
+}
+
+// checkAdminPassword returns why pw is refused for the admin called name
+// (REQ-012-AC15). It never holds the password.
+func checkAdminPassword(name, pw string) error {
 	problem := password.Problem(pw, name, true)
 	if problem == "" && strings.Contains(strings.ToLower(pw), strings.ToLower(name)) {
 		problem = "The password can't contain the admin's name."
 	}
 	if problem != "" {
-		return "the admin was not set: ADMIN_PASSWORD was refused. " + problem, nil
+		return errors.New("the admin was not set: ADMIN_PASSWORD was refused. " + problem)
+	}
+	return nil
+}
+
+// hashAdminPassword returns the hash that scripts/stack.sh keeps in the
+// settings file in place of the password (REQ-012-AC20, ADR-013), or "" when
+// there is no password.
+func hashAdminPassword(ctx context.Context, getenv func(string) string) (string, error) {
+	pw := getenv("ADMIN_PASSWORD")
+	if pw == "" {
+		return "", nil
+	}
+	name, err := adminName(getenv("ADMIN_NAME"))
+	if err != nil {
+		return "", err
+	}
+	if err := checkAdminPassword(name, pw); err != nil {
+		return "", err
+	}
+	return password.Hash(ctx, pw)
+}
+
+// setupAdmin gives the admin the password from the settings, or the one that
+// a hash there was made from (REQ-012-AC13 to AC16, AC20), and returns what it
+// did, never with either.
+func setupAdmin(ctx context.Context, db setupStore, name, pw, hash string) (string, error) {
+	if pw == "" && hash == "" {
+		return "", nil
+	}
+	name, err := adminName(name)
+	if err != nil {
+		return err.Error(), nil
+	}
+	if pw != "" {
+		if err := checkAdminPassword(name, pw); err != nil {
+			return err.Error(), nil
+		}
+	} else if !password.Usable(hash) {
+		return "the admin was not set: ADMIN_PASSWORD_HASH cannot be used. Set ADMIN_PASSWORD again and run scripts/stack.sh up", nil
 	}
 
 	p, err := db.PlayerByName(ctx, name)
@@ -77,22 +118,25 @@ func setupAdmin(ctx context.Context, db setupStore, name, pw string) (string, er
 	}
 	exists := err == nil
 	if exists && p.Admin && p.State == store.StateAccepted && p.SecretKind == store.SecretPassword {
-		same, err := password.Check(ctx, p.PasswordHash, pw)
-		if err != nil {
-			return "", err
+		same := pw == "" && p.PasswordHash == hash
+		if pw != "" {
+			if same, err = password.Check(ctx, p.PasswordHash, pw); err != nil {
+				return "", err
+			}
 		}
 		if same {
 			return p.Name + " is the admin", nil
 		}
 	}
-	hash, err := password.Hash(ctx, pw)
-	if err != nil {
-		return "", err
+	if pw != "" {
+		if hash, err = password.Hash(ctx, pw); err != nil {
+			return "", err
+		}
 	}
 	if !exists {
 		return "created the admin " + name, db.CreateAdmin(ctx, name, hash)
 	}
-	return p.Name + " is the admin, now with the password from ADMIN_PASSWORD", db.SetAdmin(ctx, p.Name, hash)
+	return p.Name + " is the admin, now with the password from the settings", db.SetAdmin(ctx, p.Name, hash)
 }
 
 // sampleUsers are the names from DES-006, Sample users.

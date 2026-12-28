@@ -90,11 +90,17 @@ func (s *Store) PlayerByName(ctx context.Context, name string) (Player, error) {
 	return p, err
 }
 
-// SetPassword replaces a player's secret with a password they chose, and
-// ends their sessions except keep (REQ-004-AC8, AC10). It fails with
-// ErrChanged when the secret is no longer oldHash, such as after an admin's
-// reset at the same moment.
-func (s *Store) SetPassword(ctx context.Context, id int64, oldHash, newHash, keep string) error {
+// NewToken replaces the token of a session, by their hashes.
+type NewToken struct {
+	Old, New string
+	Expires  time.Time
+}
+
+// SetPassword replaces a player's secret with a password they chose, ends
+// their sessions except the one of token, and gives that one its new token
+// (REQ-004-AC8, AC10). It fails with ErrChanged when the secret is no longer
+// oldHash, such as after an admin's reset at the same moment.
+func (s *Store) SetPassword(ctx context.Context, id int64, oldHash, newHash string, token NewToken) error {
 	return s.inTx(ctx, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE players SET password_hash = $3, secret_kind = 'password', secret_ends_at = NULL,
 			is_sample = false WHERE id = $1 AND password_hash = $2`, id, oldHash, newHash)
@@ -104,7 +110,11 @@ func (s *Store) SetPassword(ctx context.Context, id int64, oldHash, newHash, kee
 		if tag.RowsAffected() == 0 {
 			return ErrChanged
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE player_id = $1 AND token_hash <> $2`, id, keep)
+		if _, err = tx.Exec(ctx, `DELETE FROM sessions WHERE player_id = $1 AND token_hash <> $2`, id, token.Old); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE sessions SET token_hash = $2, expires_at = $3 WHERE token_hash = $1`,
+			token.Old, token.New, token.Expires)
 		return err
 	})
 }
@@ -175,32 +185,49 @@ type Session struct {
 	// AdminUntil is when the admin area closes for this session, or zero
 	// (REQ-012-AC5).
 	AdminUntil time.Time
+	// AdminEnds is when it closes even while it is used, or zero
+	// (REQ-012-AC17).
+	AdminEnds time.Time
 }
 
 // SessionByToken returns an unexpired session and its player.
 func (s *Store) SessionByToken(ctx context.Context, tokenHash string, now time.Time) (Session, error) {
 	var out Session
-	var until *time.Time
-	err := s.pool.QueryRow(ctx, `SELECT `+playerColumns+`, s.admin_until FROM sessions s
+	var until, ends *time.Time
+	err := s.pool.QueryRow(ctx, `SELECT `+playerColumns+`, s.admin_until, s.admin_ends_at FROM sessions s
 		JOIN players p ON p.id = s.player_id
-		WHERE s.token_hash = $1 AND s.expires_at > $2`, tokenHash, now).Scan(append(out.Player.fields(), &until)...)
+		WHERE s.token_hash = $1 AND s.expires_at > $2`, tokenHash, now).Scan(append(out.Player.fields(), &until, &ends)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Session{}, ErrNotFound
 	}
 	if until != nil {
 		out.AdminUntil = *until
 	}
+	if ends != nil {
+		out.AdminEnds = *ends
+	}
 	return out, err
 }
 
-// SetAdminUntil keeps the admin area open for a session until a time, or
-// closes it when until is zero.
-func (s *Store) SetAdminUntil(ctx context.Context, tokenHash string, until time.Time) error {
-	var v *time.Time
-	if !until.IsZero() {
-		v = &until
-	}
-	_, err := s.pool.Exec(ctx, `UPDATE sessions SET admin_until = $2 WHERE token_hash = $1`, tokenHash, v)
+// OpenAdmin opens the admin area for a session until a time, which KeepAdmin
+// moves on, but never past ends.
+func (s *Store) OpenAdmin(ctx context.Context, tokenHash string, until, ends time.Time) error {
+	_, err := s.pool.Exec(ctx, `UPDATE sessions SET admin_until = $2, admin_ends_at = $3 WHERE token_hash = $1`,
+		tokenHash, until, ends)
+	return err
+}
+
+// KeepAdmin keeps an open admin area open until a time. It never opens one
+// that was closed at the same moment.
+func (s *Store) KeepAdmin(ctx context.Context, tokenHash string, until time.Time) error {
+	_, err := s.pool.Exec(ctx, `UPDATE sessions SET admin_until = LEAST($2, admin_ends_at)
+		WHERE token_hash = $1 AND admin_until IS NOT NULL AND admin_ends_at IS NOT NULL`, tokenHash, until)
+	return err
+}
+
+// CloseAdmin closes the admin area for a session.
+func (s *Store) CloseAdmin(ctx context.Context, tokenHash string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE sessions SET admin_until = NULL, admin_ends_at = NULL WHERE token_hash = $1`, tokenHash)
 	return err
 }
 

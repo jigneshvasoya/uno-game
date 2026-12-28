@@ -119,6 +119,12 @@ func newGameServer(t *testing.T) *testServer { return newTestServer(t, 20*time.M
 
 func newTestServer(t *testing.T, keepAlive time.Duration) *testServer {
 	t.Helper()
+	return newLimitedServer(t, Options{KeepAlive: keepAlive})
+}
+
+// newLimitedServer sets the store, table, features and clock of opts.
+func newLimitedServer(t *testing.T, opts Options) *testServer {
+	t.Helper()
 	s := &testServer{store: newFakeStore(), clock: &testClock{now: time.Now()}}
 	var err error
 	if s.table, err = table.New(context.Background(), s.store, table.RealClock{}, rand.New(rand.NewPCG(5, 6)), game.DefaultSettings()); err != nil {
@@ -127,8 +133,8 @@ func newTestServer(t *testing.T, keepAlive time.Duration) *testServer {
 	if s.features, err = feature.Load(context.Background(), s.store); err != nil {
 		t.Fatal(err)
 	}
-	s.Server = httptest.NewServer(newHandler(t, Options{Store: s.store, Table: s.table, Features: s.features,
-		KeepAlive: keepAlive, Now: s.clock.Now}))
+	opts.Store, opts.Table, opts.Features, opts.Now = s.store, s.table, s.features, s.clock.Now
+	s.Server = httptest.NewServer(newHandler(t, opts))
 	t.Cleanup(s.Close)
 	return s
 }

@@ -68,7 +68,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose,
 
 3. Open <https://localhost:8443>. The certificate is self-signed, so the browser warns until you accept or [trust it](code/docker/README.md#the-certificate).
 
-4. Sign in as `Admin` with that password, and accept new players in the **Admin area**. [Admins](code/README.md#admins) explains how to use another name, add more admins and try the area with sample users.
+4. Sign in as `Admin` with that password, which the script has replaced with a hash in the file, and accept new players in the **Admin area**. [Admins](code/README.md#admins) explains how to use another name, add more admins and try the area with sample users.
 
 | To | Run |
 |---|---|
