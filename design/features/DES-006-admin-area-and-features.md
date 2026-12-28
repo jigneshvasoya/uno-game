@@ -235,7 +235,7 @@ The database password is needed to run the `admin` command, so it works only for
 | REQ-013-AC7 | `card-themes` in the table |
 | REQ-013-AC8, AC9 | `wild-cancel` copied into the game's settings at the start |
 | REQ-013-AC10 | `public-history` on the history, player and ranking routes |
-| REQ-013-AC11 | The view for anyone but an accepted player has `playerCount` and an empty `players` list |
+| REQ-013-AC11 | The view for anyone but an accepted player has `playerCount` and an empty `players` list, and `ended.by` is 0 |
 
 ## Open questions
 

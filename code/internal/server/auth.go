@@ -545,8 +545,7 @@ func (a *api) choosePassword(c *gin.Context) {
 }
 
 // checkPassword checks a signed-in player's password, counts it under name in
-// limits, and
-// answers the request when it is wrong or cannot be checked.
+// limits, and answers the request when it is wrong or cannot be checked.
 func (a *api) checkPassword(c *gin.Context, limits *limiter, name string, p store.Player, pw, wrongText string) bool {
 	try := limits.begin(name, addressOf(c))
 	if try == nil {

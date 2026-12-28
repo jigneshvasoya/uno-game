@@ -189,4 +189,11 @@ func TestNamesHiddenFromVisitors(t *testing.T) {
 	if v := tb.ViewFor(maya.ID); v.PlayerCount != nil || len(v.Players) != 2 {
 		t.Errorf("a seated player gets %+v", v)
 	}
+	must(t, tb.End(ctx, maya))
+	if v := tb.ViewFor(0); v.Ended == nil || v.Ended.Reason == "" || v.Ended.By != 0 {
+		t.Errorf("a visitor learns who ended the game: %+v", v.Ended)
+	}
+	if v := tb.ViewFor(sofia.ID); v.Ended == nil || v.Ended.By != maya.ID {
+		t.Errorf("an accepted player gets %+v", v.Ended)
+	}
 }

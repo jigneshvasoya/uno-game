@@ -81,7 +81,11 @@ func (t *Table) view(viewer int64) View {
 		n := len(s.Seats)
 		v.PlayerCount = &n
 		if viewer == 0 && !t.features.On(feature.PublicHistory) {
-			return v // REQ-013-AC11
+			// REQ-013-AC11: nor who won or ended the last game, by account number.
+			if v.Ended != nil {
+				v.Ended = &Ended{Reason: v.Ended.Reason}
+			}
+			return v
 		}
 		for _, p := range s.Seats {
 			v.Players = append(v.Players, ViewPlayer{ID: p.ID, Name: p.Name})
