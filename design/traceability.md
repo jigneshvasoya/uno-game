@@ -26,12 +26,17 @@
 | REQ-003-AC3 | [DES-001](architecture/DES-001-system-architecture.md#data); [DES-002](features/DES-002-screens.md): Past games, Results, Player; [DES-003](features/DES-003-web-client.md) | [`server/api.go`](../code/internal/server/api.go), [`web/src/screens/History.tsx`](../code/web/src/screens/History.tsx) | Smoke: TestEventStreamAndRankingOpen |  |
 | REQ-003-AC4 | [DES-001](architecture/DES-001-system-architecture.md#data); [DES-002](features/DES-002-screens.md): Past games, Results, Player; [DES-003](features/DES-003-web-client.md) | [`store/games.go`](../code/internal/store/games.go) | Store: TestHistoryAndRanking (PostgreSQL) |  |
 | REQ-003-AC5 | [DES-001](architecture/DES-001-system-architecture.md#data); [DES-002](features/DES-002-screens.md): Past games, Results, Player; [DES-003](features/DES-003-web-client.md) | [`table/table.go`](../code/internal/table/table.go), [`store/games.go`](../code/internal/store/games.go) | Unit: TestEndPausedGame, TestPausedForADayEnds |  |
-| REQ-004-AC1 | [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go), [`store/players.go`](../code/internal/store/players.go) | Unit: TestSignInAndCreate |  |
-| REQ-004-AC2 | [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go) | Unit: TestWrongPinLocksName; UAT: TestGameAcceptance |  |
-| REQ-004-AC3 | [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go) | Unit: TestWrongPinLocksName, TestLimiterExpires, TestLimiterTakesBackTries; regression: TestParallelSignInsCannotPassThePinLock |  |
-| REQ-004-AC4 | [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go) | Unit: TestSignInAndCreate |  |
-| REQ-004-AC5 | [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go), [`web/src/screens/Home.tsx`](../code/web/src/screens/Home.tsx) | Unit: TestSignInAndCreate; UAT: TestGameAcceptance |  |
-| REQ-004-AC6 | [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`store/players.go`](../code/internal/store/players.go) (`SetPinHash`; the owner's command is not built yet) | Store: TestPlayersAndSessions |  |
+| REQ-004-AC1 | [DES-005](features/DES-005-accounts-and-approval.md); [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go), [`store/players.go`](../code/internal/store/players.go) | Unit: TestSignInAndCreate |  |
+| REQ-004-AC2 | [DES-005](features/DES-005-accounts-and-approval.md); [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go) | Unit: TestWrongPinLocksName; UAT: TestGameAcceptance |  |
+| REQ-004-AC3 | [DES-005](features/DES-005-accounts-and-approval.md); [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go) | Unit: TestWrongPinLocksName, TestLimiterExpires, TestLimiterTakesBackTries; regression: TestParallelSignInsCannotPassThePinLock |  |
+| REQ-004-AC4 | [DES-005](features/DES-005-accounts-and-approval.md); [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go) | Unit: TestSignInAndCreate |  |
+| REQ-004-AC5 | [DES-005](features/DES-005-accounts-and-approval.md); [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`server/auth.go`](../code/internal/server/auth.go), [`web/src/screens/Home.tsx`](../code/web/src/screens/Home.tsx) | Unit: TestSignInAndCreate; UAT: TestGameAcceptance |  |
+| REQ-004-AC6 | [DES-005](features/DES-005-accounts-and-approval.md); [DES-001](architecture/DES-001-system-architecture.md#security); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`store/players.go`](../code/internal/store/players.go) (`SetPinHash`; the owner's command is not built yet) | Store: TestPlayersAndSessions |  |
+| REQ-004-AC7 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-004-AC8 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-004-AC9 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-004-AC10 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-004-AC11 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
 | REQ-005-AC1 | [DES-001](architecture/DES-001-system-architecture.md#data); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`store/games.go`](../code/internal/store/games.go), [`web/src/screens/Home.tsx`](../code/web/src/screens/Home.tsx) | Store: TestHistoryAndRanking |  |
 | REQ-005-AC2 | [DES-001](architecture/DES-001-system-architecture.md#data); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`store/games.go`](../code/internal/store/games.go) | Store: TestHistoryAndRanking |  |
 | REQ-005-AC3 | [DES-001](architecture/DES-001-system-architecture.md#data); [DES-002](features/DES-002-screens.md): Home; [DES-003](features/DES-003-web-client.md) | [`store/games.go`](../code/internal/store/games.go) | Store: TestHistoryAndRanking |  |
@@ -52,7 +57,7 @@
 | REQ-007-AC8 | [DES-001](architecture/DES-001-system-architecture.md#game-states); [DES-002](features/DES-002-screens.md): Paused; [DES-003](features/DES-003-web-client.md) | [`table/table.go`](../code/internal/table/table.go), [`web/src/screens/Table.tsx`](../code/web/src/screens/Table.tsx) | Unit: TestDisconnectPausesAndResume |  |
 | REQ-007-AC9 | [DES-001](architecture/DES-001-system-architecture.md#game-states); [DES-002](features/DES-002-screens.md): Paused; [DES-003](features/DES-003-web-client.md) | [`table/table.go`](../code/internal/table/table.go), [`web/src/App.tsx`](../code/web/src/App.tsx) | Unit: TestPausedForADayEnds; client: logic.test.ts |  |
 | REQ-007-AC10 | [DES-001](architecture/DES-001-system-architecture.md#game-states); [DES-002](features/DES-002-screens.md): Paused; [DES-003](features/DES-003-web-client.md) | [`table/table.go`](../code/internal/table/table.go) | Unit: TestRestartLoadsPaused |  |
-| REQ-007-AC11 | [DES-001](architecture/DES-001-system-architecture.md#game-states); [DES-002](features/DES-002-screens.md): Paused; [DES-003](features/DES-003-web-client.md) | [`table/table.go`](../code/internal/table/table.go), [`web/src/screens/Table.tsx`](../code/web/src/screens/Table.tsx) | Unit: TestEndPausedGame; UAT: TestGameAcceptance |  |
+| REQ-007-AC11 | [DES-006](features/DES-006-admin-area-and-features.md); [DES-001](architecture/DES-001-system-architecture.md#game-states); [DES-002](features/DES-002-screens.md): Paused; [DES-003](features/DES-003-web-client.md) | [`table/table.go`](../code/internal/table/table.go), [`web/src/screens/Table.tsx`](../code/web/src/screens/Table.tsx) | Unit: TestEndPausedGame; UAT: TestGameAcceptance |  |
 | REQ-008-AC1 | [DES-001](architecture/DES-001-system-architecture.md#failure-handling); [DES-002](features/DES-002-screens.md): Table; [DES-003](features/DES-003-web-client.md) | [`table/view.go`](../code/internal/table/view.go), [`web/src/useTableView.ts`](../code/web/src/useTableView.ts) | Unit: TestRestartLoadsPaused, TestRefreshKeepsSeat |  |
 | REQ-008-AC2 | [DES-001](architecture/DES-001-system-architecture.md#failure-handling); [DES-002](features/DES-002-screens.md): Table; [DES-003](features/DES-003-web-client.md) | [`table/view.go`](../code/internal/table/view.go) | Unit: TestRefreshKeepsSeat |  |
 | REQ-008-AC3 | [DES-001](architecture/DES-001-system-architecture.md#failure-handling); [DES-002](features/DES-002-screens.md): Table; [DES-003](features/DES-003-web-client.md) | [`table/table.go`](../code/internal/table/table.go) | Unit: TestRefreshKeepsSeat, TestConnectionChangeKeepsVersionValid |  |
@@ -105,3 +110,32 @@
 | REQ-010-AC10 | [DES-004](features/DES-004-card-themes.md) | [`web/public/themes/`](../code/web/public/themes/), [`web/src/cards.ts`](../code/web/src/cards.ts) | Unit: TestEveryThemeHasEveryImage; client: themes.test.tsx; by hand: overlapping hand per theme || Pass, 2026-12-16, `a5bc811` on jignesh-pc; by hand in a browser in the cloud |
 | REQ-010-AC11 | [DES-004](features/DES-004-card-themes.md) | [`web/src/screens/Table.tsx`](../code/web/src/screens/Table.tsx) (the color badge is not themed) | By design; by hand in a browser || Pass, 2026-12-16, `a5bc811` on jignesh-pc; by hand in a browser in the cloud |
 | REQ-010-AC12 | [DES-004](features/DES-004-card-themes.md) | [`theme/theme.go`](../code/internal/theme/theme.go), [`web/src/themes.ts`](../code/web/src/themes.ts), [`store/players.go`](../code/internal/store/players.go), [`store/games.go`](../code/internal/store/games.go) | Unit: TestUnknownSavedTheme, TestThemeRemembered, TestValid; Store: TestThemes; client: themes.test.tsx || Pass, 2026-12-16, `a5bc811` on jignesh-pc |
+| REQ-011-AC1 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-011-AC2 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-011-AC3 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-011-AC4 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-011-AC5 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-011-AC6 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-011-AC7 | [DES-005](features/DES-005-accounts-and-approval.md) |  |  |  |
+| REQ-012-AC1 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC2 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC3 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC4 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC5 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC6 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC7 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC8 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC9 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC10 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC11 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-012-AC12 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC1 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC2 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC3 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC4 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC5 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC6 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC7 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC8 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC9 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |
+| REQ-013-AC10 | [DES-006](features/DES-006-admin-area-and-features.md) |  |  |  |

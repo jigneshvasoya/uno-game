@@ -1,12 +1,12 @@
 # DES-002: Screens
 
-- **Status:** Approved by the project owner, 2026-12-15; Wild cancel changes approved 2026-12-16
+- **Status:** Approved by the project owner, 2026-12-15; Wild cancel changes approved 2026-12-16; password texts approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md)
 - **Requirements:** REQ-001 to REQ-009
 - **Decisions:** [ADR-003](../decisions/ADR-003-react-client.md)
 
 ## Overview
 
-Eight screens cover signing in, playing, and looking back at results. The images come from [`screens/mockups.html`](screens/mockups.html), which uses the reference card deck. Open that file in a browser to see the screens live. All names, scores and times are examples.
+Eight screens cover signing in, playing, and looking back at results. The images come from [`screens/mockups.html`](screens/mockups.html), which uses the reference card deck. Open that file in a browser to see the screens live. All names, scores and times are examples. The screens for waiting players, choosing a password and admins are in [DES-005](DES-005-accounts-and-approval.md#screens) and [DES-006](DES-006-admin-area-and-features.md#screens).
 
 ## Home
 
@@ -85,17 +85,18 @@ Open to anyone, from the ranking or a game.
 
 | Situation | Text |
 |---|---|
-| Wrong PIN | That name and PIN don't match. Try again. |
-| Too many wrong PINs | Too many tries. Wait 15 minutes, then try again. |
+| Wrong password | That name and password don't match. Try again. |
+| Too many wrong passwords | Too many tries. Wait 15 minutes, then try again. |
 | Game already started | This game has already started. You can join the next one. |
 | Game full | This game already has 10 players. You can join the next one. |
 | Connection lost | Reconnecting... Your seat is saved. |
-| Creating a player | Create a new player called Maya? Remember your PIN. Only the site owner can reset it. |
-| Forgot PIN | Ask the site owner to reset your PIN. |
+| Creating a player | Create a new player called Maya? An admin must accept you before you can play. |
+| Forgot password | Forgot your password? Ask an admin to reset it. |
 | Removed while waiting | You were disconnected, so you lost your place. Join again. |
 | Move out of date | The table changed. Check it and try again. |
 | Player left during a game | Ben left, so the game is paused. |
 | Ended early | Maya ended the game. There is no winner. |
+| Ended by an admin | An admin ended the game. There is no winner. |
 | Paused for 24 hours | This game was paused for 24 hours, so it ended without a winner. |
 
 ## Accessibility

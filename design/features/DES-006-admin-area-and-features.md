@@ -1,0 +1,241 @@
+# DES-006: Admin area and feature flags
+
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md)
+- **Requirements:** REQ-012, REQ-013, and REQ-007-AC11
+- **Decisions:** [ADR-010](../decisions/ADR-010-built-in-feature-flags.md)
+
+## Overview
+
+The admin area is part of the same site, at `/admin`, with four pages: Users, Current game, Features and Activity. An admin is an ordinary player with a mark on their account. They enter their password again to open the area, and after 30 minutes without use.
+
+Admins are made only by a command on the server computer. Features are switched with flags kept in the database.
+
+## Components
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
+flowchart LR
+  subgraph Client[code/web/src]
+    ADM[screens/admin<br>Users, Game, Features, Activity]
+    REST[Home, Lobby, Table, History]
+  end
+  subgraph Server[code/internal]
+    API[server<br>/api/admin, account check]
+    FEAT[feature<br>list of flags, values in memory]
+    TBL[table<br>remove player, end game, theme and rule flags]
+    ST[store<br>change and activity entry together]
+    CLI[cmd/server admin<br>make or remove an admin]
+  end
+  DB[(PostgreSQL)]
+  ADM -- "fetch" --> API
+  API -- "features event" --> REST
+  API --> FEAT
+  API --> TBL
+  TBL --> FEAT
+  API --> ST
+  FEAT --> ST
+  TBL --> ST
+  CLI --> ST
+  ST --> DB
+  classDef client fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
+  classDef app fill:#E6F8FC,stroke:#00ADD8,stroke-width:1.5px,color:#0B4F5C
+  classDef db fill:#EAF0F7,stroke:#336791,stroke-width:1.5px,color:#1E3A5F
+  classDef good fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+  classDef wait fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
+  classDef bad fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
+  class ADM,REST client
+  class API,FEAT,TBL,ST,CLI app
+  class DB db
+```
+
+| Where | Work |
+|---|---|
+| `cmd/server` | The `admin` command |
+| `internal/feature` (new) | The flags with their names, descriptions and defaults; reading and changing them |
+| `internal/server` | The `/api/admin` routes and the admin check; flags on sign-up and history routes |
+| `internal/table` | Removing a blocked player, ending a game for an admin, and the two flags that affect the table |
+| `internal/game` | One more setting: whether a Wild can cancel a Wild Draw 4 |
+| `internal/store` | Users, flags and activity. Each admin change and its activity entry are saved in one transaction. |
+| `web/src/screens/admin/` (new) | The four pages and the password dialog. Loaded only when opened. |
+
+The tables are in [DES-005, Data](DES-005-accounts-and-approval.md#data).
+
+## Making an admin
+
+On the server computer, with the stack running:
+
+```sh
+docker compose -f code/docker/compose.yaml exec app uno-server admin set Maya     # make Maya an admin, or change their password
+docker compose -f code/docker/compose.yaml exec app uno-server admin remove Maya  # back to an ordinary player
+docker compose -f code/docker/compose.yaml exec app uno-server admin list
+```
+
+`set` asks for the new password twice without showing it, and never takes it as an argument, where it would stay in the shell's history. The player must have signed up first. It accepts them if they were waiting, unblocks them if they were blocked, and ends their sessions. `remove` ends their sessions too. Both are written to the activity list as "Server computer".
+
+## Opening the admin area
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
+sequenceDiagram
+  autonumber
+  participant M as Maya, admin
+  participant S as Server
+  participant DB as PostgreSQL
+  rect rgb(255, 247, 230)
+    M->>S: GET /api/admin/users
+    S-->>M: 401 admin_password_needed
+    M->>S: POST /api/admin/session with the password
+    S->>DB: admin_until = now + 30 minutes
+    S-->>M: 204
+  end
+  rect rgb(236, 253, 245)
+    M->>S: GET /api/admin/users
+    S->>DB: admin_until = now + 30 minutes
+    S-->>M: 200, the users
+  end
+```
+
+- Every `/api/admin` request checks the session, the admin mark and `admin_until` in the database. Nothing is kept in the browser.
+- Each request adds another 30 minutes. The pages never refresh by themselves, so an open page does not keep the area open.
+- Wrong passwords here have their own count: 5 lock the admin area for that player for 15 minutes. Wrong tries on the ordinary sign-in form do not lock it.
+
+## Interfaces
+
+All under `/api/admin`:
+
+| Method and path | Purpose |
+|---|---|
+| `POST /session` | Open the area: `{password}` |
+| `DELETE /session` | Close it |
+| `GET /users?search=&after=` | Users, 50 at a time: waiting ones first (oldest first), then by name |
+| `POST /users/{id}/accept`, `/decline`, `/block`, `/unblock` | Change a user's state |
+| `POST /users/{id}/reset-password` | `200 {"password": "mango-tidal-crisp-otter"}`, shown once |
+| `GET /game` | State, start time, starter, who paused it and when, and each player's name and connection. Never cards. |
+| `POST /game/end` | End the game: `{startedAt}`, so that a page left open cannot end a later game |
+| `GET /features` | Every flag with its value and last change |
+| `PUT /features/{id}` | `{on}` |
+| `GET /activity?before=` | Activity, newest first, 50 at a time |
+
+| Status | Code | When |
+|---|---|---|
+| 401 | `admin_password_needed` | The area is closed for this session |
+| 403 | `not_admin` | Signed in, but not an admin |
+| 403 | `is_admin` | Blocking or resetting an admin |
+| 409 | `already_changed` | The user or game is no longer in the state the page showed |
+
+A visitor gets `401 no_session`. Answers carry `Cache-Control: no-store`.
+
+A temporary password is four random words from a list of 2,048, which gives 44 bits. With the 5-try lock, that cannot be guessed on the site.
+
+## What each change does
+
+| Change | Account | Sessions | At the table |
+|---|---|---|---|
+| Accept | `accepted` | Kept; streams reopened | |
+| Decline | Deleted | Deleted | |
+| Block | `blocked` | Deleted | Waiting to start: removed. Playing: the game pauses as if they left. Paused: they stay missing. |
+| Unblock | `accepted` | | |
+| Reset password | New temporary password | Deleted | As when a connection is lost: 60 seconds, then the game pauses |
+
+The account is saved first, then the table changes. If the table step fails, the player is already out, and the 60-second wait does the same job.
+
+When an admin ends a game, `ended` in the table view has the new reason `admin`, and `by` is 0. Players see "An admin ended the game. There is no winner."
+
+## Feature flags
+
+| ID | Name | When off | Where it is checked |
+|---|---|---|---|
+| `sign-ups` | New sign-ups | `POST /api/players` answers `sign_ups_closed`. Home hides "New here?" and says that sign-ups are closed. | `server` |
+| `card-themes` | Card themes | The table view says `classic` and names no theme holder, a theme change answers `403 feature_off`, and a finished game is saved as `classic`. The table's own choice and each player's remembered theme are kept. | `table` |
+| `wild-cancel` | Wild cancels Wild Draw 4 | A Wild is not playable against a Wild Draw 4. After a last-card Wild Draw 4, the next player draws at once. | `game` |
+| `public-history` | Public history | The history, player and ranking routes need an accepted player: others get `401 no_session` or `403 not_accepted`. Home and the history pages ask them to sign in. | `server` |
+
+- All four are on by default. A flag with no row in the table has its default.
+- The flags are read once at start. If that fails, the server does not start. A change is saved, then used, then sent to every open page as the `features` event (DES-005).
+- The `wild-cancel` value is copied into the game's own settings when it starts, and saved with it. A later change, a pause or a restart does not affect that game. Games saved before this release keep the house rule.
+- Changing `card-themes` redraws every table at once. The game, the turn and the move version stay the same, as with a theme change (DES-004).
+
+## Screens
+
+A signed-in admin sees an **Admin area** link on Home. The colors, type and buttons are those of DES-002.
+
+![Password dialog](screens/admin-password.png)
+
+**Users** lists waiting people first. **Decline** and **Block** ask for confirmation. Admins have no buttons beside their name.
+
+![Users](screens/admin-users.png)
+
+<img src="screens/admin-users-phone.png" alt="Users on a phone" width="300">
+
+After **Reset password** and a confirmation, the temporary password is shown once.
+
+![Temporary password](screens/admin-reset.png)
+
+**Current game** shows the game in progress or paused. **End this game** asks "End this game without a winner?" first. With no such game, it says "No game is running."
+
+![Current game](screens/admin-game.png)
+
+**Features** has one switch for each flag. A switch shows On or Off in words, not only by color.
+
+![Features](screens/admin-features.png)
+
+**Activity** is read-only.
+
+![Activity](screens/admin-activity.png)
+
+Everything works with a keyboard. Dialogs hold the focus and close with Escape, and the result of each action is announced to screen readers, as in DES-003.
+
+## Failure handling and security
+
+| Situation | Behavior |
+|---|---|
+| Saving a change fails | `503`, and neither the change nor its activity entry is kept |
+| An admin loses the role while on a page | The next request answers `403 not_admin`, and the client goes to Home |
+| The area closes while a page is open | The password dialog opens over the page, and the action can be repeated |
+| Another site sends an admin request | Refused by the `Origin` check and the `SameSite` cookie (DES-001) |
+| The only admin is lost | Make another with the server command |
+
+The database password is needed to run the `admin` command, so it works only for someone who already controls the server.
+
+## Testing
+
+| Suite | Covers |
+|---|---|
+| Unit, `internal/server` | Every admin route as a visitor, player, waiting player, admin with the area closed and open; the 30 minutes with a fake clock; the lock |
+| Unit, `internal/feature` | Defaults, unknown IDs, a failed save leaving the value as it was |
+| Unit, `internal/table`, `internal/game` | Blocking in each state; an admin ending a game; themes and Wild cancelling with the flag off, changed mid-game, and after a restart |
+| Store, PostgreSQL | Each change with its activity entry, and both undone when one fails |
+| Command | `admin set`, `remove` and `list` against PostgreSQL |
+| Unit, client | Each page, the password dialog, and what Home, Lobby and History show with each flag off |
+| UAT | REQ-012 and REQ-013 through the HTTP API |
+| By hand | Each page in a browser and at phone width, with the keyboard only |
+
+## Requirements coverage
+
+| Criterion | How this design meets it |
+|---|---|
+| REQ-007-AC11 | `POST /api/admin/game/end`; the starter's own route is unchanged |
+| REQ-012-AC1 | The `admin` command; no route changes the admin mark |
+| REQ-012-AC2 | The check before every `/api/admin` route |
+| REQ-012-AC3 | `POST /api/admin/session` with the account's password; the 12-character rule in `admin set` |
+| REQ-012-AC4 | A separate 5-try, 15-minute lock |
+| REQ-012-AC5 | `admin_until` |
+| REQ-012-AC6 | Users page and `GET /users` |
+| REQ-012-AC7 | `blocked` state, sessions deleted, streams closed |
+| REQ-012-AC8 | What each change does, Block |
+| REQ-012-AC9 | `reset-password`, kind `temporary` (DES-005) |
+| REQ-012-AC10 | `403 is_admin` |
+| REQ-012-AC11 | Current game page; `ended.reason` is `admin` |
+| REQ-012-AC12 | `ADMIN_ACTIVITY`, written with each change; no route edits it |
+| REQ-013-AC1 | Features page and `GET /features` |
+| REQ-013-AC2 | Values in memory, changed after saving; `features` event |
+| REQ-013-AC3, AC4 | `feature_flags` holds changed values; defaults come from the code |
+| REQ-013-AC5 | Checked on the server; the client hides the control |
+| REQ-013-AC6 | `sign_ups_closed`; other routes unaffected |
+| REQ-013-AC7 | `card-themes` in the table |
+| REQ-013-AC8, AC9 | `wild-cancel` copied into the game's settings at the start |
+| REQ-013-AC10 | `public-history` on the history, player and ranking routes |
+
+## Open questions
+
+1. None.
