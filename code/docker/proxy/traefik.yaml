@@ -1,0 +1,21 @@
+# What the proxy does with requests: everything goes to the app. Its ports and
+# logging are set in ../compose.yaml. HTTPS uses the certificate that
+# scripts/stack.sh makes (DES-001, Deployment).
+http:
+  routers:
+    game:
+      entryPoints: [https]
+      rule: PathPrefix(`/`)
+      service: app
+      tls: {}
+  services:
+    app:
+      loadBalancer:
+        servers:
+          - url: http://app:8080
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /certs/cert.pem
+        keyFile: /certs/key.pem

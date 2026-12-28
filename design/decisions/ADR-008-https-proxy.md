@@ -1,6 +1,6 @@
 # ADR-008: Add HTTPS with Traefik in the Compose stack
 
-- **Status:** Proposed
+- **Status:** Accepted by the project owner, 2026-12-28
 - **Date:** 2026-12-28
 - **Requirements:** REQ-004
 

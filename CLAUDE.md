@@ -43,12 +43,12 @@ Use the `uno-rules` skill to look up rules and the `uno-card-deck` skill for car
 
 - Go server (Gin) with a React client in `code/web/`, built into the image by a Node stage of `code/docker/Dockerfile` (DES-003).
 - PostgreSQL through `pgx`, reached with `DATABASE_URL` ([ADR-006](design/decisions/ADR-006-postgres-storage.md); it superseded SQLite in ADR-001).
-- The game runs as a Docker Compose stack of two services, `app` and `db`. HTTPS is handled by a proxy outside the stack (DES-001).
+- The game runs as a Docker Compose stack of three services: `proxy` (Traefik, HTTPS with a self-signed certificate), `app` and `db` ([ADR-008](design/decisions/ADR-008-https-proxy.md)). Ports are published on `127.0.0.1` only.
 - Diagrams follow `design/diagrams/README.md`: styled Mermaid with the shared theme, and draw.io `.drawio.svg` for the architecture picture.
 
 ## The owner's machine
 
-The project owner runs the stack on `jignesh-pc` (Ubuntu, arm64, Docker) from `~/workspace/uno-game`, at `http://localhost:8080`.
+The project owner runs the stack on `jignesh-pc` (Ubuntu, arm64, Docker) from `~/workspace/uno-game`, at `https://localhost:8443`. Tests there use `http://localhost:8080`.
 
 - Go is not installed there. Run Go commands in a throwaway container, for example `docker run --rm --network host -v "$PWD/code:/src" -w /src golang:1.27-alpine go test ./...`, with the same `golang` image as `code/docker/Dockerfile`. Add `-v go-mod-cache:/go/pkg/mod` to keep downloaded modules between runs.
 - Its DNS server breaks Go module downloads during image builds. The git-ignored `var/stack/dns-workaround.yaml` pins the hosts; include it with `COMPOSE_FILE=code/docker/compose.yaml:var/stack/dns-workaround.yaml`. Keep it out of git, and keep the committed compose file free of machine-specific settings.
@@ -61,7 +61,7 @@ Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one need
 
 - `scripts/build.sh`: compile to `code/bin/`
 - `scripts/run.sh`: run locally (`PORT`, default 8080)
-- `scripts/stack.sh [up|rebuild|status|logs|down]`: the Docker Compose stack (server and PostgreSQL). `build-agent` keeps it running and rebuilds it after final code changes; `test-agent` tests every build.
+- `scripts/stack.sh [up|rebuild|status|logs|down]`: the Docker Compose stack (HTTPS proxy, server and PostgreSQL). `build-agent` keeps it running and rebuilds it after final code changes; `test-agent` tests every build.
 - `scripts/test.sh [unit|smoke|uat|regression|full]`: run tests (default `full`)
 - `scripts/security.sh [secrets|staged|code|deps|image|lint|full]`: run the security scans in Docker (default `full`)
 

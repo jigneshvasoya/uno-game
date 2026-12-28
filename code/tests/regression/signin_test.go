@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -110,12 +111,11 @@ func TestParallelSignInsCannotPassThePinLock(t *testing.T) {
 // SEC-002: the Compose stack did not pass on which proxy to trust, so 20 wrong
 // PINs from one player stopped everyone behind the proxy from signing in.
 func TestWrongPinsBehindProxyBlockOnlyTheirAddress(t *testing.T) {
-	compose, err := os.ReadFile("../../docker/compose.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(compose), "TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}") {
-		t.Error("compose.yaml does not pass TRUSTED_PROXIES to the app")
+	compose := readCompose(t)
+	trusted := regexp.MustCompile(`TRUSTED_PROXIES: ([\d.]+)\n`).FindStringSubmatch(compose)
+	proxy := regexp.MustCompile(`(?s)\n  proxy:\n.*?ipv4_address: ([\d.]+)\n`).FindStringSubmatch(compose)
+	if trusted == nil || proxy == nil || trusted[1] != proxy[1] {
+		t.Errorf("compose.yaml trusts %q, want the proxy's address %q", trusted, proxy)
 	}
 	h := newServer(t, "10.0.0.1")
 	for i := range 20 {
@@ -129,4 +129,27 @@ func TestWrongPinsBehindProxyBlockOnlyTheirAddress(t *testing.T) {
 	if c := signIn(h, "203.0.113.2", "Maya", rightPin); c != http.StatusOK {
 		t.Errorf("another address = %d, want 200", c)
 	}
+}
+
+// SEC-004: the stack published plain HTTP on every network interface, so PINs
+// and session cookies could be read on the network.
+func TestStackIsPublishedOnThisComputerOnly(t *testing.T) {
+	ports := regexp.MustCompile(`(?m)^ *- "([^"]*:\d+)"$`).FindAllStringSubmatch(readCompose(t), -1)
+	if len(ports) == 0 {
+		t.Fatal("no published ports found in compose.yaml")
+	}
+	for _, p := range ports {
+		if !strings.HasPrefix(p[1], "127.0.0.1:") {
+			t.Errorf("port %s is published beyond this computer", p[1])
+		}
+	}
+}
+
+func readCompose(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("../../docker/compose.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

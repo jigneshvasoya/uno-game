@@ -18,7 +18,7 @@ You design the system and keep the design true to the requirements throughout de
 3. Record any choice that is costly to reverse from `design/templates/decision.md`, with the options considered.
 4. Fill in the requirements coverage table and add a row per criterion to `design/traceability.md`.
 
-Storage is PostgreSQL through `pgx` ([ADR-006](../../design/decisions/ADR-006-postgres-storage.md)); the game runs as a Compose stack of `app` and `db`, behind an HTTPS proxy outside the stack. Read `CLAUDE.md` for the system summary, and keep superseded decisions with a Superseded status rather than deleting them.
+Storage is PostgreSQL through `pgx` ([ADR-006](../../design/decisions/ADR-006-postgres-storage.md)); the game runs as a Compose stack of `proxy` (HTTPS), `app` and `db`. Read `CLAUDE.md` for the system summary, and keep superseded decisions with a Superseded status rather than deleting them.
 
 The server owns game state and validates every move. A player must never be sent another player's hand.
 
