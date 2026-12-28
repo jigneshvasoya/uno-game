@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Account, Features, View } from "./types";
 
-export interface Live {
+export interface TableView {
   /** null for a visitor, undefined until the server has said. */
   account: Account | null | undefined;
   /** undefined until the server has said, just after the account. */
@@ -16,7 +16,7 @@ export interface Live {
   receivedAt: number;
 }
 
-const start: Live = {
+const start: TableView = {
   account: undefined,
   features: undefined,
   view: null,
@@ -27,13 +27,13 @@ const start: Live = {
 /** How long to wait when the browser itself gives up on the stream. */
 const retryMs = 3000;
 
-export function useLive(): Live & { setAccount: (a: Account | null) => void } {
+export function useTableView(): TableView & { setAccount: (a: Account | null) => void } {
   const [live, setLive] = useState(start);
   const [opened, setOpened] = useState(0);
   useEffect(() => {
     const events = new EventSource("/api/events");
     let retry: number | undefined;
-    const on = (name: string, use: (data: never) => Partial<Live>) =>
+    const on = (name: string, use: (data: never) => Partial<TableView>) =>
       events.addEventListener(name, (e) => {
         const data = JSON.parse((e as MessageEvent<string>).data) as never;
         setLive((s) => ({ ...s, ...use(data) }));

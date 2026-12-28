@@ -121,10 +121,10 @@ func passwordPrompt(in *os.File, msgs io.Writer) func(string) (string, error) {
 		if _, err := fmt.Fprint(msgs, msg); err != nil {
 			return "", err
 		}
-		fd := int(in.Fd()) //nolint:gosec // a file descriptor fits in an int
+		fd := int(in.Fd())
 		if term.IsTerminal(fd) {
 			b, err := term.ReadPassword(fd)
-			fmt.Fprintln(msgs) //nolint:errcheck // only ends the line
+			fmt.Fprintln(msgs)
 			return string(b), err
 		}
 		line, err := lines.ReadString('\n')

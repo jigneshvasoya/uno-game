@@ -104,7 +104,7 @@ func readCredentials(c *gin.Context) (credentials, bool) {
 }
 
 // limiter locks a name after 5 wrong passwords for 15 minutes, and limits wrong
-// PINs from one address (DES-001, Security; REQ-004-AC3).
+// passwords from one address (DES-001, Security; REQ-004-AC3).
 type limiter struct {
 	mu    sync.Mutex
 	now   func() time.Time

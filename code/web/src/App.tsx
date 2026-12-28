@@ -11,7 +11,7 @@ import { Lobby } from "./screens/Lobby";
 import { Table } from "./screens/Table";
 import { ThemeContext, themeOf } from "./themes";
 import type { View } from "./types";
-import { useLive } from "./useLive";
+import { useTableView } from "./useTableView";
 import { useSession } from "./useSession";
 
 // Loaded only when an admin opens it (DES-006, Components).
@@ -38,7 +38,7 @@ export function afterSeat(before: View, now: View, leftOnPurpose: boolean): { go
 }
 
 function Shell() {
-  const { account, setAccount, features, view, connected, receivedAt } = useLive();
+  const { account, setAccount, features, view, connected, receivedAt } = useTableView();
   const { path, navigate } = useRouter();
   const [notice, setNotice] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");

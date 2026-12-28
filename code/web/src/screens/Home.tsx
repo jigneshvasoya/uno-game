@@ -127,19 +127,18 @@ export function Home({
         )}
         <p>{status.line}</p>
         {me ? (
-          <p>
-            Signed in as <b>{me.name}</b>.{" "}
-            <button type="button" className="link" onClick={() => run(session.signOut)} disabled={busy || seated}>
-              Sign out
-            </button>{" "}
-            <Link to="/password">Change password</Link>
-            {me.admin && (
-              <>
-                {" "}
-                <Link to="/admin">Admin area</Link>
-              </>
-            )}
-          </p>
+          <div>
+            <p>
+              Signed in as <b>{me.name}</b>.
+            </p>
+            <p className="row links">
+              <button type="button" className="link" onClick={() => run(session.signOut)} disabled={busy || seated}>
+                Sign out
+              </button>
+              <Link to="/password">Change password</Link>
+              {me.admin && <Link to="/admin">Admin area</Link>}
+            </p>
+          </div>
         ) : (
           <>
             <div>

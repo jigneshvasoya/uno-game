@@ -142,3 +142,4 @@ table { width: 760px; max-width: 100%; border-collapse: collapse; font-size: 18p
   .wide td, .wide td:last-child { border: 0; padding: 0; text-align: left } .wide td:last-child { grid-column: 1 / -1 }
   .wide td button { margin: 6px 6px 0 0 } .wide td:last-child:empty { display: none }
 }
+.links { gap: 4px 18px; margin-top: 6px }
