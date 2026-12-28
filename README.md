@@ -18,14 +18,14 @@ A multiplayer UNO game for the web: a Go server (Gin) with a React client, stori
 
 ## Run the game with Docker Compose
 
-The stack in [`code/docker/`](code/docker/) has two services: `app`, the server with the client built in, and `db`, PostgreSQL. From the repository root, copy the settings file, set `POSTGRES_PASSWORD`, and start it:
+The stack in [`code/docker/`](code/docker/) has three services: `proxy`, which adds HTTPS, `app`, the server with the client built in, and `db`, PostgreSQL. From the repository root, copy the settings file, set `POSTGRES_PASSWORD`, and start it:
 
 ```sh
 cp code/docker/.env.example code/docker/.env
-docker compose -f code/docker/compose.yaml up --build
+scripts/stack.sh up
 ```
 
-Open <http://localhost:8080>. [`scripts/stack.sh`](scripts/README.md) wraps the same stack (`up`, `rebuild`, `status`, `logs`, `down`) and waits for `/healthz`. HTTPS is left to a proxy outside the stack. See the [Docker README](code/docker/README.md) for the services, settings, building the image alone and backups.
+Open <https://localhost:8443>. The certificate is self-signed, so the browser warns until you accept or [trust it](code/docker/README.md#the-certificate). Only the computer that runs the game can open it. [`scripts/stack.sh`](scripts/README.md) also has `rebuild`, `status`, `logs` and `down`. See the [Docker README](code/docker/README.md) for the services, settings, building the image alone and backups.
 
 ## Repository layout
 

@@ -6,7 +6,8 @@ Dockerfiles and compose files, maintained by `build-agent`.
 |---|---|
 | `Dockerfile` | Builds the React client with Node, then the Go server with the client embedded, into a small non-root image. The build context is `code/`. |
 | `Dockerfile.dockerignore` | Files kept out of that build context |
-| `compose.yaml` | Runs the whole game: the server and PostgreSQL |
+| `compose.yaml` | Runs the whole game: the HTTPS proxy, the server and PostgreSQL |
+| `proxy/traefik.yaml` | Sends the proxy's requests to the server, and names the certificate |
 | `.env.example` | Settings for `compose.yaml`. Copy it to `.env`. |
 
 ## Run the game
@@ -15,41 +16,45 @@ From the repository root:
 
 ```sh
 cp code/docker/.env.example code/docker/.env   # set POSTGRES_PASSWORD
-docker compose -f code/docker/compose.yaml up --build
+scripts/stack.sh up
 ```
 
-Open <http://localhost:8080>. `GET /healthz` answers when the server is up.
+Open <https://localhost:8443>. The script makes the certificate, starts the stack and waits until it answers. Without the certificate, `docker compose up` refuses to start the proxy.
 
-Stop with `docker compose -f code/docker/compose.yaml down`. Add `-v` only to delete the database too.
+Stop with `scripts/stack.sh down`. The database is kept.
+
+Use one address to play. `http://localhost:8080` also answers, for checks and tests, but a sign-in at the HTTPS address does not carry over to it.
 
 ## Services
 
 | Service | Image | Notes |
 |---|---|---|
-| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release`, `DATABASE_URL` and `TRUSTED_PROXIES`. Published on `PORT` (default 8080). Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
+| `proxy` | `traefik:v3` | Ends HTTPS, on `HTTPS_PORT` (default 8443). Runs as you, without extra rights, and cannot reach the database. |
+| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release`, `DATABASE_URL` and `TRUSTED_PROXIES`. Published on `PORT` (default 8080), without HTTPS. Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
 | `db` | `postgres:18-alpine` | Data in the `pgdata` volume. Not published to the host. The app starts once it is healthy. |
 
-## Behind a proxy
+## The certificate
 
-The server refuses an address for 15 minutes after 20 wrong PINs. Behind a proxy, every player has the proxy's address until you set `TRUSTED_PROXIES` in `code/docker/.env`, so one person could block sign-in for everyone. Start the stack again after changing it.
+`scripts/stack.sh` makes a self-signed certificate for `localhost` in `var/certs/`, which Git ignores. It lasts a year, and `up` or `rebuild` replaces it in its last 30 days. The browser warns about it until you do one of these:
 
-| Where the proxy runs | Value |
-|---|---|
-| On the Docker host, forwarding to the published port | The gateway of the stack's network: `docker network inspect uno-game_default --format '{{(index .IPAM.Config 0).Gateway}}'` |
-| In a container on the stack's network | That container's address. Give it a fixed one. |
+- **Accept it:** choose Advanced, then continue to `localhost`. The browser may ask again later.
+- **Trust it, in Chrome or Chromium on Linux:** install `libnss3-tools`, run the command below and restart the browser. Run it again when the certificate is replaced.
 
-The proxy must send three headers. For nginx:
+  ```sh
+  certutil -d sql:$HOME/.pki/nssdb -A -t "P,," -n uno-game -i var/certs/cert.pem
+  ```
 
-```nginx
-proxy_set_header Host $http_host;                              # or sign-in is refused as cross-site
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;   # the player's address
-proxy_set_header X-Forwarded-Proto $scheme;                    # marks the session cookie Secure
-```
+The certificate covers only `localhost` and cannot vouch for any other site.
 
-- Let players reach only the proxy, and close the game's own port to them at the router or hosting firewall. Docker can pass on direct connections from the gateway's address, and those could then claim any address. Docker's published ports bypass `ufw`.
-- Check the gateway again after `down`, because Docker can choose another one.
-- Never use a wide range such as `0.0.0.0/0`. Anyone in a trusted range can claim any address and avoid the limit.
-- Leave it empty without a proxy.
+Never share `var/certs/key.pem`.
+
+## Who can reach the game
+
+Only this computer, because both ports are published on `127.0.0.1`. Going on the internet needs a design change first: a domain name, a public certificate, and the High findings in the [risk register](../../security/risk-register.md) closed.
+
+The server refuses an address for 15 minutes after 20 wrong PINs, and believes the player address that the proxy sends. `TRUSTED_PROXIES` in `compose.yaml` must stay the proxy's own address, because whoever is trusted there can claim any address and avoid the limit.
+
+The proxy and the app share the network `172.31.250.0/29`. If Docker reports that the range is in use, change it in all four places in `compose.yaml`.
 
 ## Build the image alone
 
@@ -60,10 +65,10 @@ docker run --rm -p 8080:8080 -e DATABASE_URL=postgres://... uno-game
 
 ## Scan the images
 
-`scripts/security.sh image` checks the Dockerfile, the app image and the PostgreSQL image. Build the stack first, or set `IMAGE` to the image to scan. The latest result is in the [image scan report](../../security/image-scans/report.md).
+`scripts/security.sh image` checks the Dockerfile and the app, PostgreSQL and proxy images. Build the stack first, or set `IMAGE` to the image to scan. The latest result is in the [image scan report](../../security/image-scans/report.md).
 
 ## Not covered yet
 
-- **HTTPS:** DES-001 puts the server behind HTTPS. That proxy depends on where the game is hosted, so it is not in this stack.
+- **The internet:** see [Who can reach the game](#who-can-reach-the-game).
 - **Backups:** back up the `pgdata` volume, for example with `pg_dump`.
 - **Hardening:** container limits, a limited database account and images pinned by digest are open in the [risk register](../../security/risk-register.md) (SEC-014, SEC-018).
