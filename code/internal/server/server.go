@@ -96,7 +96,7 @@ func New(opts Options) (http.Handler, error) {
 
 		// Players an admin has accepted.
 		game := group.Group("/game", a.requirePlayer)
-		game.POST("/join", a.tableCall(a.table.Join))
+		game.POST("/join", a.join)
 		game.POST("/leave", a.tableCall(a.table.Leave))
 		game.POST("/start", a.tableCall(a.table.Start))
 		game.POST("/pause", a.tableCall(a.table.Pause))

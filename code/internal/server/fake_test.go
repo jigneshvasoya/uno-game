@@ -15,6 +15,8 @@ import (
 // History queries return what FinishGame recorded, without ranking logic,
 // which internal/store tests against PostgreSQL.
 type fakeStore struct {
+	onTheme  func() // runs in PlayerTheme, without the lock
+	onCheck  func() // runs in CreateSession, without the lock
 	mu       sync.Mutex
 	nextID   int64
 	players  map[int64]store.Player
@@ -82,9 +84,15 @@ func (f *fakeStore) set(name string, change func(p *store.Player)) {
 	f.players[p.ID] = p
 }
 
-func (f *fakeStore) CreateSession(_ context.Context, hash string, id int64, expires time.Time) error {
+func (f *fakeStore) CreateSession(_ context.Context, hash string, p store.Player, expires time.Time) error {
+	if f.onCheck != nil {
+		f.onCheck()
+	}
 	defer f.lock()()
-	f.sessions[hash] = fakeSession{player: id, expires: expires}
+	if now, ok := f.players[p.ID]; !ok || now.PasswordHash != p.PasswordHash || now.State == store.StateBlocked {
+		return store.ErrChanged
+	}
+	f.sessions[hash] = fakeSession{player: p.ID, expires: expires}
 	return nil
 }
 

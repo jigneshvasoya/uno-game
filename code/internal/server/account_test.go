@@ -264,3 +264,47 @@ func TestAdminAnswersAreNotStored(t *testing.T) {
 		t.Errorf("%d with Cache-Control %q", resp.StatusCode, resp.Header.Get("Cache-Control"))
 	}
 }
+
+// REQ-004-AC8, REQ-012-AC7: a password change or block that lands while a
+// sign-in is checking the old password leaves no session behind.
+func TestSignInDuringAccountChange(t *testing.T) {
+	ts := newGameServer(t)
+	newBrowser(t, ts).play("Maya")
+	for name, change := range map[string]func(p *store.Player){
+		"password": func(p *store.Player) { p.PasswordHash = "new" },
+		"block":    func(p *store.Player) { p.State = store.StateBlocked },
+	} {
+		before, err := ts.store.PlayerByName(context.Background(), "Maya")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ts.store.onCheck = func() { ts.store.set("Maya", change) }
+		b := newBrowser(t, ts)
+		b.wantCode(409, "already_changed", "POST", "/api/session", login("Maya"))
+		ts.store.onCheck = nil
+		if s, _ := b.call("POST", "/api/game/join", nil); s != 401 {
+			t.Errorf("%s: joining after the refused sign-in = %d, want 401", name, s)
+		}
+		ts.store.set("Maya", func(p *store.Player) { *p = before })
+	}
+}
+
+// REQ-012-AC8: a block that lands after a join passed the account check, and
+// before it has a seat, still keeps the player off the table.
+func TestJoinDuringBlock(t *testing.T) {
+	ts := newGameServer(t)
+	b := newBrowser(t, ts)
+	b.play("Maya")
+	p, err := ts.store.PlayerByName(context.Background(), "Maya")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts.store.onTheme = func() {
+		defer ts.store.lock()()
+		ts.store.endSessions(p.ID, "")
+	}
+	b.wantCode(401, "no_session", "POST", "/api/game/join", nil)
+	if g := ts.table.ForAdmin(); len(g.Players) != 0 {
+		t.Errorf("the blocked player has a seat: %+v", g)
+	}
+}

@@ -41,7 +41,7 @@ func TestPlayersAndSessions(t *testing.T) {
 		t.Fatalf("unknown name: %v", err)
 	}
 	now := time.Now()
-	if err := s.CreateSession(ctx, "tok", p.ID, now.Add(time.Hour)); err != nil {
+	if err := s.CreateSession(ctx, "tok", p, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := s.SessionByToken(ctx, "tok", now); err != nil || got.Player.Name != "Maya" || !got.AdminUntil.IsZero() {

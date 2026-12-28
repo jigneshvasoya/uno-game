@@ -176,7 +176,7 @@ func (a *api) block(ctx context.Context, id int64, actor string) error {
 	if err := a.store.Block(ctx, id, actor); err != nil {
 		return err
 	}
-	if err := a.table.Remove(ctx, id); err != nil {
+	if err := a.table.Remove(context.WithoutCancel(ctx), id); err != nil {
 		log.Printf("server: take blocked player %d off the table: %v", id, err)
 	}
 	return nil

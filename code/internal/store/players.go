@@ -120,11 +120,27 @@ func (s *Store) inTx(ctx context.Context, f func(tx pgx.Tx) error) error {
 	return tx.Commit(ctx)
 }
 
-// CreateSession stores the hash of a session token.
-func (s *Store) CreateSession(ctx context.Context, tokenHash string, playerID int64, expires time.Time) error {
-	_, err := s.pool.Exec(ctx,
-		`INSERT INTO sessions (token_hash, player_id, expires_at) VALUES ($1, $2, $3)`, tokenHash, playerID, expires)
-	return err
+// CreateSession stores the hash of a session token for p, whose password was
+// checked. It fails with ErrChanged when p was blocked or declined, or got
+// another password, since p was read. The lock makes it wait for such a
+// change, which ends only the sessions that exist by then.
+func (s *Store) CreateSession(ctx context.Context, tokenHash string, p Player, expires time.Time) error {
+	return s.inTx(ctx, func(tx pgx.Tx) error {
+		var hash, state string
+		err := tx.QueryRow(ctx, `SELECT password_hash, state FROM players WHERE id = $1 FOR SHARE`, p.ID).Scan(&hash, &state)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrChanged
+		}
+		if err != nil {
+			return err
+		}
+		if hash != p.PasswordHash || state == StateBlocked {
+			return ErrChanged
+		}
+		_, err = tx.Exec(ctx,
+			`INSERT INTO sessions (token_hash, player_id, expires_at) VALUES ($1, $2, $3)`, tokenHash, p.ID, expires)
+		return err
+	})
 }
 
 // Session is a signed-in browser.

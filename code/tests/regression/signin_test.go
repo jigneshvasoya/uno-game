@@ -39,7 +39,7 @@ func (s signInStore) PlayerByName(_ context.Context, name string) (store.Player,
 	return store.Player{ID: 1, Name: name, PasswordHash: s.hash, SecretKind: store.SecretPassword, State: store.StateAccepted}, nil
 }
 
-func (signInStore) CreateSession(context.Context, string, int64, time.Time) error { return nil }
+func (signInStore) CreateSession(context.Context, string, store.Player, time.Time) error { return nil }
 
 // emptyTable has no saved game.
 type emptyTable struct{ table.Store }

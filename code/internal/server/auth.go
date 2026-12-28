@@ -42,7 +42,7 @@ type Store interface {
 	AdminStore
 	CreatePlayer(ctx context.Context, name, passwordHash string) (store.Player, error)
 	PlayerByName(ctx context.Context, name string) (store.Player, error)
-	CreateSession(ctx context.Context, tokenHash string, playerID int64, expires time.Time) error
+	CreateSession(ctx context.Context, tokenHash string, p store.Player, expires time.Time) error
 	SessionByToken(ctx context.Context, tokenHash string, now time.Time) (store.Session, error)
 	DeleteSession(ctx context.Context, tokenHash string, now time.Time) error
 	SetPassword(ctx context.Context, id int64, oldHash, newHash, keep string) error
@@ -204,7 +204,12 @@ func (a *api) startSession(c *gin.Context, p store.Player) bool {
 		return false
 	}
 	token := base64.RawURLEncoding.EncodeToString(b)
-	if err := a.store.CreateSession(c.Request.Context(), hashToken(token), p.ID, a.now().Add(sessionLifetime)); err != nil {
+	err := a.store.CreateSession(c.Request.Context(), hashToken(token), p, a.now().Add(sessionLifetime))
+	if errors.Is(err, store.ErrChanged) {
+		writeError(c, http.StatusConflict, "already_changed", "Your account was changed at the same time. Sign in again.")
+		return false
+	}
+	if err != nil {
 		unavailable(c)
 		return false
 	}
@@ -414,8 +419,8 @@ func (a *api) signIn(c *gin.Context) {
 		writeError(c, http.StatusForbidden, "blocked", blockedText)
 		return
 	}
-	a.rehash(ctx, p, cr.Password)
 	if a.startSession(c, p) {
+		a.rehash(ctx, p, cr.Password)
 		c.JSON(http.StatusOK, accountOf(p))
 	}
 }

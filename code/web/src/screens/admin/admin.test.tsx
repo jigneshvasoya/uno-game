@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouterProvider, useRouter } from "../../router";
 import { answer, answerOnce, sent, server } from "../../testServer";
 import type { Account, AdminGame, User } from "../../types";
@@ -105,13 +105,23 @@ describe("Users", () => {
   it("shows a temporary password until Done", async () => {
     const u = open();
     answer("POST /api/admin/users/2/reset-password", 200, { password: "mango-tidal-crisp-otter" });
+    const quick = fetch;
+    vi.stubGlobal("fetch", async (...a: Parameters<typeof fetch>) => {
+      await new Promise((r) => setTimeout(r, 30)); // so that the dialog opens before the list is back
+      return quick(...a);
+    });
     await u.click(await screen.findByRole("button", { name: "Reset password: Arjun" }));
     await u.click(within(screen.getByRole("dialog")).getByText("Reset password"));
     expect(await screen.findByText("mango-tidal-crisp-otter")).toBeTruthy();
+    // The list loads again behind the dialog, which keeps the focus.
+    await waitFor(() => expect(sent("GET /api/admin/users")).toHaveLength(2));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Block: Arjun" })).toHaveProperty("disabled", false));
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
     await u.keyboard("{Escape}");
     expect(screen.getByText("mango-tidal-crisp-otter")).toBeTruthy();
     await u.click(screen.getByText("Done"));
     expect(screen.queryByText("mango-tidal-crisp-otter")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "1 person is waiting for you" }));
   });
   it("shows the new list when another admin was faster", async () => {
     const u = open();

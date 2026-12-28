@@ -70,6 +70,9 @@ func (f *fakeStore) FinishGame(context.Context, store.FinishedGame) (int64, erro
 func (f *fakeStore) LastGameID(context.Context) (int64, error) { return f.finished, nil }
 
 func (f *fakeStore) PlayerTheme(_ context.Context, id int64) (string, error) {
+	if f.onTheme != nil {
+		f.onTheme()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if t, ok := f.themes[id]; ok {

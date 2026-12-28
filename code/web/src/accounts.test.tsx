@@ -162,6 +162,20 @@ describe("the stream", () => {
       vi.useRealTimers();
     }
   });
+  // REQ-012-AC9, AC11
+  it("leaves an admin in the admin area when their game ends", async () => {
+    window.history.replaceState(null, "", "/admin/game");
+    answer("GET /api/admin/game", 200, { state: "waiting", players: [] });
+    const seated = { ...table, state: "playing", players: [{ id: 1, name: "Maya", cards: 7, connected: true }], you: { hand: [], legal: [] } };
+    render(<App />);
+    FakeEvents.send("account", { ...maya, admin: true });
+    FakeEvents.send("features", features);
+    FakeEvents.send("view", seated);
+    expect(await screen.findByText("No game is running.")).toBeTruthy();
+    FakeEvents.send("view", { ...table, version: 2, ended: { reason: "admin", by: 0 } });
+    expect(window.location.pathname).toBe("/admin/game");
+    expect(screen.getByText("No game is running.")).toBeTruthy();
+  });
   it("keeps others out of the admin area", async () => {
     window.history.replaceState(null, "", "/admin");
     open(maya);

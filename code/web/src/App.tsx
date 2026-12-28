@@ -37,6 +37,8 @@ export function afterSeat(before: View, now: View, leftOnPurpose: boolean): { go
   return { go: "/", notice: null };
 }
 
+const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/");
+
 function Shell() {
   const { account, setAccount, features, view, connected, receivedAt } = useTableView();
   const { path, navigate } = useRouter();
@@ -71,8 +73,12 @@ function Shell() {
     const next = afterSeat(before, view, leaving.current);
     if (next) {
       leaving.current = false;
-      setNotice(next.notice);
-      navigate(next.go);
+      // The admin area stays open: it may show a temporary password, or say
+      // that this admin just ended the game (DES-006, Screens).
+      if (!isAdminPath(window.location.pathname)) {
+        setNotice(next.notice);
+        navigate(next.go);
+      }
     }
     if (view.you) setNotice(null);
   }, [view, navigate]);
@@ -85,7 +91,7 @@ function Shell() {
     return () => window.clearTimeout(t);
   }, [path, view, navigate]);
 
-  const needsAccount = path === "/password" || path === "/admin" || path.startsWith("/admin/");
+  const needsAccount = path === "/password" || isAdminPath(path);
   const sendHome = !session.loading && needsAccount && !(path === "/password" ? session.canPlay : session.canPlay && me?.admin);
   useEffect(() => {
     if (sendHome) navigate("/", true);

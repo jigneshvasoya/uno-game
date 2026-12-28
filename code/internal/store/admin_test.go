@@ -34,7 +34,10 @@ func byName(t *testing.T, s *Store, name string) Player {
 
 func session(t *testing.T, s *Store, token string, id int64) {
 	t.Helper()
-	mustDo(t, s.CreateSession(context.Background(), token, id, time.Now().Add(time.Hour)))
+	ctx := context.Background()
+	p := Player{ID: id}
+	mustDo(t, s.pool.QueryRow(ctx, `SELECT password_hash FROM players WHERE id = $1`, id).Scan(&p.PasswordHash))
+	mustDo(t, s.CreateSession(ctx, token, p, time.Now().Add(time.Hour)))
 }
 
 func signedIn(s *Store, token string) bool {
@@ -184,6 +187,40 @@ func TestBlockAndReset(t *testing.T) {
 	want := []string{"Maya accept Arjun", "Maya block Arjun", "Maya unblock Arjun", "Maya reset-password Arjun", "Server computer set-admin Maya"}
 	if got := did(t, s); !reflect.DeepEqual(got, want) {
 		t.Errorf("activity %q, want %q", got, want)
+	}
+}
+
+// REQ-004-AC8, REQ-012-AC7, AC9: a sign-in whose password was checked before a
+// change gets no session once the change is made, also when the change is not
+// committed yet as the session is created.
+func TestNoSessionAfterAccountChanged(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	for name, change := range map[string]string{
+		"Password": `UPDATE players SET password_hash = 'new' WHERE id = $1`,
+		"Block":    `UPDATE players SET state = 'blocked' WHERE id = $1`,
+		"Decline":  `DELETE FROM players WHERE id = $1`,
+	} {
+		p := signUp(t, s, name) // as the sign-in read it
+		tx, err := s.pool.Begin(ctx)
+		mustDo(t, err)
+		_, err = tx.Exec(ctx, change, p.ID)
+		mustDo(t, err)
+		created := make(chan error, 1)
+		go func() { created <- s.CreateSession(ctx, name, p, time.Now().Add(time.Hour)) }()
+		select {
+		case err := <-created:
+			t.Errorf("%s: the session did not wait for the change: %v", name, err)
+			created <- err
+		case <-time.After(200 * time.Millisecond):
+		}
+		mustDo(t, tx.Commit(ctx))
+		if err := <-created; !errors.Is(err, ErrChanged) {
+			t.Errorf("%s: %v, want ErrChanged", name, err)
+		}
+		if signedIn(s, name) {
+			t.Errorf("%s: signed in with the old account", name)
+		}
 	}
 }
 

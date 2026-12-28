@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -41,6 +42,31 @@ func (a *api) tableCall(f func(ctx context.Context, p table.Player) error) gin.H
 		}
 		c.Status(http.StatusNoContent)
 	}
+}
+
+// join: POST /api/game/join. An admin's block that lands after the session
+// was checked, and before the player has a seat, finds nobody to take off the
+// table. So the session is checked again once they have one (REQ-012-AC8).
+func (a *api) join(c *gin.Context) {
+	p := playerOf(c)
+	if err := a.table.Join(c.Request.Context(), p); err != nil {
+		writeTableError(c, err)
+		return
+	}
+	// The check must happen even when the browser has gone.
+	ctx := context.WithoutCancel(c.Request.Context())
+	_, err := a.store.SessionByToken(ctx, sessionOf(c).token, a.now())
+	if errors.Is(err, store.ErrNotFound) {
+		if err := a.table.Remove(ctx, p.ID); err != nil {
+			log.Printf("server: take signed-out player %d off the table: %v", p.ID, err)
+		}
+		writeError(c, http.StatusUnauthorized, "no_session", "Sign in first.")
+		return
+	}
+	if err != nil {
+		log.Printf("server: check the session of player %d after joining: %v", p.ID, err)
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func writeTableError(c *gin.Context, err error) {

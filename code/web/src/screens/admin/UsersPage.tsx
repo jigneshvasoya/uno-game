@@ -58,22 +58,25 @@ export function UsersPage({ me, run, busy }: PageProps) {
   };
 
   // Runs a change, then shows the list as it is now. The button that was
-  // pressed may be gone, so the focus goes to the heading.
+  // pressed may be gone, so the focus goes to the heading. It goes there
+  // before a dialog opens, which holds the focus and then gives it back.
+  const focusHeading = () => heading.current?.focus();
   const changeThenLoad = (work: () => Promise<string | void>) =>
     run(async () => {
       try {
         return await work();
       } catch (e) {
+        focusHeading();
         if (!(e instanceof ApiError) || e.code !== "already_changed") throw e;
         return e.message;
       } finally {
         await load().catch(() => {});
-        heading.current?.focus();
       }
     });
   const change = (user: User, action: UserAction) =>
     changeThenLoad(async () => {
       await adminApi.change(user.id, action);
+      focusHeading();
       return done[action](user.name);
     });
 
@@ -84,6 +87,7 @@ export function UsersPage({ me, run, busy }: PageProps) {
     else
       changeThenLoad(async () => {
         const { password } = await adminApi.resetPassword(user.id);
+        focusHeading();
         setTemporary({ name: user.name, password });
       });
   };
