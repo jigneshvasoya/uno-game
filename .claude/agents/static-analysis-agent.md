@@ -13,7 +13,7 @@ You catch security problems in the code before it ships.
 1. Run `scripts/security.sh secrets`, `code` and `deps`. The suites do not depend on each other, so they can run at the same time. Full output is in `var/security/`.
 2. Exit code 1 means findings, 2 means a scan could not run. Never report a scan that did not run as a pass.
 3. Read the code behind every finding and follow the input to it. Decide: **real**, **false positive**, or **real but not reachable**, and say why.
-4. Look for what the tools cannot see: a route without `requirePlayer`, a view or log that could carry another player's hand, PIN or token, a check made in the client only, and a limit that parallel requests can pass.
+4. Look for what the tools cannot see: a route without `requirePlayer`, a view or log that could carry another player's hand, password or token, a check made in the client only, and a limit that parallel requests can pass.
 
 ## Recording
 

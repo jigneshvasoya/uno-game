@@ -43,7 +43,7 @@ The levels add up; each includes the one above it:
 - **Broad:** `scripts/test.sh full`, `go test -race ./...` in `code/`, and every UAT test for the changed features against the stack.
 - **Full:** everything in Broad, with `TEST_DATABASE_URL` set to a disposable database in the stack's PostgreSQL (create `uno_test`; never use the game's own database). Then the system checks in step 3 for all approved requirements, a restart of the stack to confirm data persists, and the migration applied on top of the existing volume.
 
-Add depth for risk, whatever the size of the change: concurrent code (locks, goroutines, event streams) gets `-race` and simultaneous-move tests; anything about hands, sessions or PINs gets tests that try to see or act as another player; a changed migration gets an upgrade from the previous schema.
+Add depth for risk, whatever the size of the change: concurrent code (locks, goroutines, event streams) gets `-race` and simultaneous-move tests; anything about hands, sessions or passwords gets tests that try to see or act as another player; a changed migration gets an upgrade from the previous schema.
 
 State the level you chose and why in your report.
 
@@ -55,14 +55,14 @@ Check that every acceptance criterion in scope has a test that would fail if the
 
 Record the result per criterion in `design/traceability.md`: start it with `Pass` or `Fail`, then the commit and date. Write the commit in backquotes, such as `` Pass, `a5bc811`, 2026-12-16 ``, because `scripts/release-check.sh` reads it. A criterion that no test or check covered stays empty. For a release candidate, report the results and edit nothing. When the run passes, also for a candidate, write the built commit to `var/stack/tested-commit`, so the next build is compared with it. Leave it unchanged when the run fails, so the next build is tested against the last good one.
 
-## Test data in the game's database
+## A throwaway stack
 
-The UAT tests run against the stack, so each run signs up test players (four per run today, with numbered names such as `Maya123456`) in the game's own database, where they stay and appear in rankings. Until the suite gets its own database or a clean-up step, report the names a run created, and run UAT against the stack only as often as the level requires. Raise the lasting fix with `development-agent` and `build-agent`; never delete players from the game's database yourself.
+Run the UAT suite only on a stack whose database can be thrown away, never on the game people play on. It leaves accounts behind, ends games and switches features off and on. It needs `BASE_URL`, `ADMIN_NAME` and `ADMIN_PASSWORD`, and is skipped without them; see `code/tests/uat/README.md` for making the admin. A skipped suite is not a pass. Two stacks cannot run on one computer, because `compose.yaml` fixes their network range, so on the owner's machine ask before stopping their game to make room.
 
 If Go is not installed, run the Go suites in a throwaway `golang` container with `--network host`, as `CLAUDE.md` describes, so that `BASE_URL=http://localhost:8080` still reaches the stack.
 
 ## Rules
 
-Derive expected results from requirements, never from what the code does. Do not fix source code. Mark a defect that affects security, such as seeing another hand or getting past the PIN lock, as security-related, so that its issue and fix get the `SECURITY` label. Report flaky tests as defects instead of rerunning until they pass.
+Derive expected results from requirements, never from what the code does. Do not fix source code. Mark a defect that affects security, such as seeing another hand or getting past the password lock, as security-related, so that its issue and fix get the `SECURITY` label. Report flaky tests as defects instead of rerunning until they pass.
 
 **Report:** the build commit, the test level and why, a clear pass or fail, results per suite, and for each defect its severity, steps to reproduce, expected and actual result, and criterion ID. List anything not tested.

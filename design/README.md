@@ -24,7 +24,7 @@
 | [ADR-010](decisions/ADR-010-built-in-feature-flags.md) | Keep feature flags in the game's own database | Accepted |
 | [ADR-011](decisions/ADR-011-admin-sign-in-lock.md) | Count wrong passwords for an admin by network address | Accepted |
 
-[Traceability](traceability.md) links every requirement to its design, code and tests.
+[API](api.md) lists every route of the server. [Traceability](traceability.md) links every requirement to its design, code and tests.
 
 ## Layout
 
@@ -35,6 +35,7 @@
 | `diagrams/` | Diagrams shared by several documents |
 | `decisions/` | Architecture decision records |
 | `templates/` | Starting points for designs and decisions |
+| `api.md` | Every route of the server, with its errors |
 | `traceability.md` | Requirement to design, code and tests |
 
 Documents are Markdown, so GitHub displays them and shows changes clearly. Diagrams are styled Mermaid, and the architecture picture is an editable draw.io SVG; see [Diagrams](diagrams/README.md) for how to draw and change them. The card artwork is in [`knowledge-base/card-deck/`](../knowledge-base/card-deck/).
