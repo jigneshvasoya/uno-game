@@ -51,7 +51,7 @@ Use the `uno-rules` skill to look up rules and the `uno-card-deck` skill for car
 The project owner runs the stack on `jignesh-pc` (Ubuntu, arm64, Docker) from `~/workspace/uno-game`, at `https://localhost:8443`. Tests there use `http://localhost:8080`.
 
 - Go is not installed there. Run Go commands in a throwaway container, for example `docker run --rm --network host -v "$PWD/code:/src" -w /src golang:1.27-alpine go test ./...`, with the same `golang` image as `code/docker/Dockerfile`. Add `-v go-mod-cache:/go/pkg/mod` to keep downloaded modules between runs.
-- Its DNS server breaks Go module downloads during image builds. The git-ignored `var/stack/dns-workaround.yaml` pins the hosts; include it with `COMPOSE_FILE=code/docker/compose.yaml:var/stack/dns-workaround.yaml`. Keep it out of git, and keep the committed compose file free of machine-specific settings.
+- Its DNS server breaks Go module downloads during image builds. The git-ignored `var/stack/dns-workaround.yaml` pins the hosts; include it with `COMPOSE_FILE=code/docker/compose.yaml:var/stack/dns-workaround.yaml`. If the database image cannot download from `cdn.alpinelinux.org`, pin that host there too. Keep it out of git, and keep the committed compose file free of machine-specific settings.
 
 ## Pull requests
 
