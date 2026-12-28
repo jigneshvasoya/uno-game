@@ -55,52 +55,54 @@ func (f *fakeSetup) DeleteSampleUsers(context.Context) (int64, error) {
 }
 
 // REQ-012-AC13 to AC16
-func TestSetupAdmin(t *testing.T) {
+func TestAdminFromTheSettingsFileIsReadyAtStart(t *testing.T) {
 	ctx := context.Background()
 	const pw, other = "harbor mint 42", "copper lantern 7"
 	db := &fakeSetup{players: map[string]store.Player{
 		"maya": {Name: "Maya", State: store.StateWaiting, SecretKind: store.SecretNone},
 	}}
-	step := func(name, pw, want string, writes int) {
+	step := func(what, name, pw, want string, writes int) {
 		t.Helper()
-		db.writes = 0
-		msg, err := setupAdmin(ctx, db, name, pw)
-		if err != nil || !strings.Contains(msg, want) || want == "" && msg != "" {
-			t.Errorf("setupAdmin(%q): %q, %v, want %q", name, msg, err, want)
-		}
-		if db.writes != writes {
-			t.Errorf("setupAdmin(%q) saved %d times, want %d", name, db.writes, writes)
-		}
-		if pw != "" && strings.Contains(msg, pw) {
-			t.Errorf("the message shows the password: %q", msg)
-		}
+		t.Run(what, func(t *testing.T) {
+			db.writes = 0
+			msg, err := setupAdmin(ctx, db, name, pw)
+			if err != nil || !strings.Contains(msg, want) || want == "" && msg != "" {
+				t.Errorf("setupAdmin(%q): %q, %v, want %q", name, msg, err, want)
+			}
+			if db.writes != writes {
+				t.Errorf("setupAdmin(%q) saved %d times, want %d", name, db.writes, writes)
+			}
+			if pw != "" && strings.Contains(msg, pw) {
+				t.Errorf("the message shows the password: %q", msg)
+			}
+		})
 	}
 	matches := func(name, pw string) bool {
 		ok, err := password.Check(ctx, db.players[name].PasswordHash, pw)
 		return ok && err == nil
 	}
 
-	step("", "", "", 0)
-	step("Boss", "", "", 0)
-	step("", "too short", "at least 12", 0)
-	step("", "123456789012", "too common", 0)
-	step("", "my ADMIN words", "admin's name", 0)
-	step("no/slash", pw, "ADMIN_NAME", 0)
+	step("no settings change nothing", "", "", "", 0)
+	step("a name without a password changes nothing", "Boss", "", "", 0)
+	step("a short password is refused", "", "too short", "at least 12", 0)
+	step("a common password is refused", "", "123456789012", "too common", 0)
+	step("a password with the admin's name in it is refused", "", "my ADMIN words", "admin's name", 0)
+	step("a name that is not allowed is refused", "no/slash", pw, "ADMIN_NAME", 0)
 
-	step("", pw, "created the admin Admin", 1)
-	step(" ADMIN ", pw, "Admin is the admin", 0)
-	step("Admin", other, "now with the password", 1)
+	step("a missing admin is created", "", pw, "created the admin Admin", 1)
+	step("the same password changes nothing", " ADMIN ", pw, "Admin is the admin", 0)
+	step("another password replaces the old one", "Admin", other, "now with the password", 1)
 	if !matches("admin", other) || matches("admin", pw) {
 		t.Error("the new password did not replace the old one")
 	}
-	step("maya", pw, "Maya is the admin, now", 1)
+	step("a player with that name becomes the admin", "maya", pw, "Maya is the admin, now", 1)
 	if p := db.players["maya"]; !p.Admin || !matches("maya", pw) {
 		t.Errorf("Maya: %+v", p)
 	}
 	blocked := db.players["maya"]
 	blocked.Admin = false
 	db.players["maya"] = blocked
-	step("Maya", pw, "now with", 1) // right password, but no longer an admin
+	step("an admin who lost the role gets it back", "Maya", pw, "now with", 1) // right password, but no longer an admin
 
 	db.down = errors.New("database down")
 	if _, err := setupAdmin(ctx, db, "", pw); !errors.Is(err, db.down) {
@@ -109,7 +111,7 @@ func TestSetupAdmin(t *testing.T) {
 }
 
 // REQ-014-AC1 to AC5
-func TestSetupSamples(t *testing.T) {
+func TestSampleUsersFollowTheirSetting(t *testing.T) {
 	ctx := context.Background()
 	db := &fakeSetup{players: map[string]store.Player{}}
 	run := func(value string) {

@@ -35,7 +35,7 @@ func images(t *testing.T, dir string) map[string]string {
 
 // REQ-010-AC6, AC10: every theme has every card and the back, with the same
 // titles as Classic, so alt text and IDs match in every theme.
-func TestEveryThemeHasEveryImage(t *testing.T) {
+func TestEveryThemeHasAPictureOfEveryCard(t *testing.T) {
 	classic := images(t, filepath.Join("..", "..", "web", "public", "cards"))
 	if len(classic) != 55 {
 		t.Fatalf("classic has %d images, want 55", len(classic))
@@ -64,7 +64,7 @@ func TestEveryThemeHasEveryImage(t *testing.T) {
 }
 
 // REQ-010-AC12
-func TestValid(t *testing.T) {
+func TestUnknownThemeFallsBackToClassic(t *testing.T) {
 	for _, id := range IDs {
 		if !Valid(id) || OrDefault(id) != id {
 			t.Errorf("%s should be valid", id)

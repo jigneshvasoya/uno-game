@@ -1,8 +1,36 @@
 // A stand-in for the server in tests: answers to fetch, and the event stream.
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
+import type { View } from "./types";
 
 export const features = { "sign-ups": true, "card-themes": true, "public-history": true };
+
+/** A game with three players, seen by Maya, whose turn it is. */
+export function gameView(over: Partial<View> = {}): View {
+  return {
+    version: 5,
+    state: "playing",
+    you: { id: 1, hand: ["red-2", "green-4", "wild"], playable: ["red-2", "wild"], canCallUno: false },
+    players: [
+      { id: 1, name: "Maya", cards: 3, connected: true },
+      { id: 2, name: "Arjun", cards: 5, connected: true },
+      { id: 3, name: "Sofia", cards: 1, connected: true },
+    ],
+    starter: 1,
+    turn: 1,
+    direction: 1,
+    discard: "red-7",
+    color: "red",
+    drawPile: 60,
+    waitingFor: "play",
+    catchable: null,
+    revealed: null,
+    pausedBy: null,
+    lastGame: 0,
+    playedMs: 0,
+    ...over,
+  };
+}
 
 type Answer = { status: number; body?: unknown };
 let answers: Record<string, Answer[]> = {};

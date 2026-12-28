@@ -24,9 +24,9 @@ function open(account: Account | null, over = {}) {
   FakeEvents.send("view", table);
 }
 
-describe("signing up and in", () => {
+describe("Signing up and in", () => {
   // REQ-011-AC1, AC4, REQ-004-AC5
-  it("signs up, waits, and lets the player in without refreshing", async () => {
+  it("a new player signs up, waits, and is let in without refreshing", async () => {
     const user = userEvent.setup();
     open(null);
     await user.type(await screen.findByLabelText("Name"), "Priya");
@@ -45,7 +45,7 @@ describe("signing up and in", () => {
   });
 
   // REQ-011-AC5
-  it("tells a declined player, but not one who signed out", async () => {
+  it("a declined player is told so, one who signed out is not", async () => {
     open({ ...maya, state: "waiting" });
     await screen.findByText("Waiting for an admin");
     FakeEvents.send("account", null);
@@ -60,7 +60,7 @@ describe("signing up and in", () => {
     expect(screen.queryByText("Your sign-up was not accepted.")).toBeNull();
   });
 
-  it("explains each change of an account", () => {
+  it("a player who is signed out by someone else is told so", () => {
     expect(accountNotice(maya, null)).toMatch(/signed out/); // blocked or reset
     expect(accountNotice(null, maya)).toBeNull();
     expect(accountNotice(maya, undefined)).toBeNull();
@@ -68,7 +68,7 @@ describe("signing up and in", () => {
   });
 
   // REQ-013-AC5, AC6
-  it("hides signing up while sign-ups are closed", async () => {
+  it("signing up is hidden while sign-ups are closed", async () => {
     const user = userEvent.setup();
     open(null, { "sign-ups": false });
     expect(await screen.findByText(/New sign-ups are closed for now/)).toBeTruthy();
@@ -82,9 +82,9 @@ describe("signing up and in", () => {
   });
 });
 
-describe("choosing a password", () => {
+describe("Choosing a password", () => {
   // REQ-004-AC9, AC10
-  it("comes right after a PIN, without asking for it again", async () => {
+  it("a player with an old PIN chooses a password without typing the PIN again", async () => {
     const user = userEvent.setup();
     open(null);
     await user.type(await screen.findByLabelText("Name"), "Maya");
@@ -106,14 +106,14 @@ describe("choosing a password", () => {
     expect(sent("PUT /api/session/password")).toEqual([{ current: "135790", new: "harbor mint 42" }]);
   });
 
-  it("asks for the PIN again after a refresh, on any page", async () => {
+  it("the PIN is asked again after a refresh, on any page", async () => {
     window.history.replaceState(null, "", "/play");
     open({ ...maya, mustChoosePassword: true });
     expect(await screen.findByLabelText("Your PIN or temporary password")).toBeTruthy();
   });
 
   // REQ-004-AC8
-  it("can be opened from Home and shows the server's refusal", async () => {
+  it("a password can be changed from Home, and a weak one is refused", async () => {
     const user = userEvent.setup();
     open(maya);
     await user.click(await screen.findByText("Change password"));
@@ -129,9 +129,9 @@ describe("choosing a password", () => {
   });
 });
 
-describe("public history", () => {
+describe("Private history", () => {
   // REQ-013-AC5, AC10
-  it("is for accepted players only while it is off", async () => {
+  it("only accepted players see past games while the history is private", async () => {
     open(null, { "public-history": false });
     expect(await screen.findByText("Sign in to see the ranking and past games.")).toBeTruthy();
     expect(screen.queryByText("See all past games")).toBeNull();
@@ -149,8 +149,8 @@ describe("public history", () => {
   });
 });
 
-describe("the stream", () => {
-  it("is opened again when the browser gives up on it", async () => {
+describe("Live updates", () => {
+  it("a lost connection is opened again", async () => {
     vi.useFakeTimers();
     try {
       open(maya);
@@ -163,7 +163,7 @@ describe("the stream", () => {
     }
   });
   // REQ-012-AC9, AC11
-  it("leaves an admin in the admin area when their game ends", async () => {
+  it("an admin stays in the admin area when their own game ends", async () => {
     window.history.replaceState(null, "", "/admin/game");
     answer("GET /api/admin/game", 200, { state: "waiting", players: [] });
     const seated = { ...table, state: "playing", players: [{ id: 1, name: "Maya", cards: 7, connected: true }], you: { hand: [], legal: [] } };
@@ -176,7 +176,7 @@ describe("the stream", () => {
     expect(window.location.pathname).toBe("/admin/game");
     expect(screen.getByText("No game is running.")).toBeTruthy();
   });
-  it("keeps others out of the admin area", async () => {
+  it("players who are not admins cannot open the admin area", async () => {
     window.history.replaceState(null, "", "/admin");
     open(maya);
     await waitFor(() => expect(window.location.pathname).toBe("/"));

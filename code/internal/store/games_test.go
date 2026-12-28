@@ -24,7 +24,7 @@ func openClean(t *testing.T) *Store {
 
 func ms(v int64) *int64 { return &v }
 
-func TestPlayersAndSessions(t *testing.T) {
+func TestSignInsLastUntilSignOutOrExpiry(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	p, err := s.CreatePlayer(ctx, "Maya", "hash")
@@ -58,7 +58,7 @@ func TestPlayersAndSessions(t *testing.T) {
 	}
 }
 
-func TestCurrentGame(t *testing.T) {
+func TestRunningGameIsSavedAndCleared(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	if _, _, ok, err := s.LoadCurrent(ctx); ok || err != nil {
@@ -82,7 +82,7 @@ func TestCurrentGame(t *testing.T) {
 }
 
 // REQ-003-AC1, AC2, REQ-005-AC1 to AC4, REQ-006-AC3, AC4
-func TestHistoryAndRanking(t *testing.T) {
+func TestFinishedGamesFillTheHistoryAndRanking(t *testing.T) {
 	s := openClean(t)
 	ctx := context.Background()
 	ids := map[string]int64{}
@@ -173,7 +173,7 @@ func TestHistoryAndRanking(t *testing.T) {
 }
 
 // REQ-005-AC4: equal wins are ordered by share, then share the rank.
-func TestRank(t *testing.T) {
+func TestEqualWinsAreRankedByShareOfGamesWon(t *testing.T) {
 	got := Rank([]RankedPlayer{
 		{Name: "d", Won: 1, Played: 4},
 		{Name: "b", Won: 2, Played: 4},
@@ -189,5 +189,30 @@ func TestRank(t *testing.T) {
 		if got[i].Name != w.name || got[i].Rank != w.rank {
 			t.Fatalf("Rank = %+v", got)
 		}
+	}
+}
+
+// REQ-003-AC4
+func TestHistoryIsStillThereAfterAServerRestart(t *testing.T) {
+	s := openClean(t)
+	ctx := context.Background()
+	if id, err := s.LastGameID(ctx); id != 0 || err != nil {
+		t.Fatalf("before the first game: %d, %v", id, err)
+	}
+	maya, arjun := signUp(t, s, "Maya"), signUp(t, s, "Arjun")
+	end := time.Now()
+	id, err := s.FinishGame(ctx, FinishedGame{StartedAt: end.Add(-time.Minute), EndedAt: end, PlayedMs: 60000,
+		Results: []Result{{PlayerID: maya.ID, Won: true, Score: 7}, {PlayerID: arjun.ID, CardsLeft: 1}}})
+	mustDo(t, err)
+	s.Close()
+
+	s, err = Open(ctx, testURL(t))
+	mustDo(t, err)
+	defer s.Close()
+	if last, err := s.LastGameID(ctx); last != id || err != nil {
+		t.Errorf("newest game %d, %v, want %d", last, err, id)
+	}
+	if g, err := s.Game(ctx, id); err != nil || len(g.Results) != 2 || g.Results[0].Player.Name != "Maya" || g.Results[0].Score != 7 {
+		t.Errorf("the game after the restart: %+v, %v", g, err)
 	}
 }

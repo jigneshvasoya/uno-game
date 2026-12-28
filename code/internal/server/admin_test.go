@@ -35,7 +35,7 @@ var adminRoutes = []string{
 
 // REQ-012-AC2, AC3: every admin route refuses everyone but an admin who has
 // entered their password.
-func TestAdminRoutesAreClosed(t *testing.T) {
+func TestAdminRequestsAreRefusedToEveryoneElse(t *testing.T) {
 	ts := newGameServer(t)
 	visitor, waiting, player, admin := newBrowser(t, ts), newBrowser(t, ts), newBrowser(t, ts), newBrowser(t, ts)
 	waiting.want(201, "POST", "/api/players", login("Priya"))
@@ -64,7 +64,7 @@ func TestAdminRoutesAreClosed(t *testing.T) {
 }
 
 // REQ-012-AC5: 30 minutes without use close the area.
-func TestAdminAreaCloses(t *testing.T) {
+func TestAdminAreaClosesAfter30MinutesWithoutUse(t *testing.T) {
 	ts := newGameServer(t)
 	b, other := newBrowser(t, ts), newBrowser(t, ts)
 	b.admin("Maya")
@@ -80,7 +80,7 @@ func TestAdminAreaCloses(t *testing.T) {
 }
 
 // REQ-012-AC4: the admin area has its own lock.
-func TestAdminPasswordLock(t *testing.T) {
+func TestWrongPasswordsLockTheAdminArea(t *testing.T) {
 	ts := newGameServer(t)
 	b, stranger := newBrowser(t, ts), newBrowser(t, ts)
 	b.admin("Maya")
@@ -99,7 +99,7 @@ func TestAdminPasswordLock(t *testing.T) {
 }
 
 // REQ-012-AC6
-func TestAdminListsUsers(t *testing.T) {
+func TestAdminSearchesTheUsers(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	b.admin("Maya")
@@ -114,7 +114,7 @@ func TestAdminListsUsers(t *testing.T) {
 }
 
 // REQ-012-AC7, AC8: a blocked player is out at once, on every device.
-func TestBlockPutsPlayerOut(t *testing.T) {
+func TestBlockedPlayerIsOutAtOnceOnEveryDevice(t *testing.T) {
 	ts := newTestServer(t, time.Minute)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -143,7 +143,7 @@ func TestBlockPutsPlayerOut(t *testing.T) {
 }
 
 // REQ-012-AC9, REQ-004-AC6
-func TestResetPassword(t *testing.T) {
+func TestResetGivesATemporaryPasswordThatMustBeReplaced(t *testing.T) {
 	ts := newTestServer(t, time.Minute)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -169,7 +169,7 @@ func TestResetPassword(t *testing.T) {
 }
 
 // REQ-012-AC10, AC3: admins are out of reach, and keep a longer password.
-func TestAdminsCannotBeChanged(t *testing.T) {
+func TestAdminsCannotBeBlockedOrReset(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	b.admin("Maya")
@@ -181,7 +181,7 @@ func TestAdminsCannotBeChanged(t *testing.T) {
 }
 
 // REQ-012-AC11, AC12
-func TestAdminEndsGame(t *testing.T) {
+func TestAdminSeesAndEndsTheGame(t *testing.T) {
 	ts := newGameServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -215,7 +215,7 @@ func TestAdminEndsGame(t *testing.T) {
 
 // REQ-013-AC1, AC2, AC5, AC6, AC7, AC10: switches work at once, on the
 // server and on open pages.
-func TestFeatureSwitches(t *testing.T) {
+func TestFeatureSwitchesWorkAtOnceOnOpenPages(t *testing.T) {
 	ts := newTestServer(t, time.Minute)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -272,7 +272,7 @@ func TestFeatureSwitches(t *testing.T) {
 }
 
 // DES-006, Failure handling: a change that is not saved does not happen.
-func TestAdminChangeNotSaved(t *testing.T) {
+func TestAdminChangeThatIsNotSavedDoesNotHappen(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	b.admin("Maya")

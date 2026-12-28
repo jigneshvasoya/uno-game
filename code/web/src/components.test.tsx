@@ -5,9 +5,9 @@ import { Hand } from "./components/Hand";
 
 afterEach(cleanup);
 
-describe("Hand", () => {
+describe("Hand of cards", () => {
   // DES-002, Accessibility: arrow keys move through the hand, Enter plays
-  it("moves with arrow keys and plays the selected card", () => {
+  it("the arrow keys move through the cards and a click plays one", () => {
     const onPick = vi.fn();
     render(<Hand hand={["red-2", "green-4", "wild"]} playable={["red-2", "wild"]} onPick={onPick} />);
     const cards = screen.getAllByRole("button");
@@ -23,14 +23,14 @@ describe("Hand", () => {
     fireEvent.click(cards[1]);
     expect(onPick).toHaveBeenCalledWith("green-4", 1);
   });
-  it("gives each card alt text", () => {
+  it("each card has a name for screen readers", () => {
     render(<Hand hand={["blue-draw-2"]} playable={[]} onPick={() => {}} />);
     expect(screen.getByAltText("Blue Draw 2")).toBeTruthy();
   });
 });
 
-describe("ColorDialog", () => {
-  it("chooses a color, and cancels with Escape", () => {
+describe("Choosing a color", () => {
+  it("a color can be chosen, and Escape cancels", () => {
     const onChoose = vi.fn();
     const onCancel = vi.fn();
     render(<ColorDialog onChoose={onChoose} onCancel={onCancel} warning="You have a red card, so this can be challenged." />);
@@ -42,7 +42,7 @@ describe("ColorDialog", () => {
     expect(onCancel).toHaveBeenCalled();
   });
   // DES-002: a starting Wild has no Cancel
-  it("has no Cancel for a starting Wild", () => {
+  it("a starting Wild must be answered, so it has no Cancel", () => {
     render(<ColorDialog onChoose={() => {}} />);
     expect(screen.queryByText("Cancel")).toBeNull();
   });

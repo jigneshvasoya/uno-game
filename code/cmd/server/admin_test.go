@@ -58,7 +58,7 @@ func (f *fakeAdmins) Admins(context.Context) ([]string, error) {
 }
 
 // REQ-012-AC1, AC3
-func TestAdminCommand(t *testing.T) {
+func TestAdminCommandMakesListsAndRemovesAdmins(t *testing.T) {
 	ctx := context.Background()
 	db := &fakeAdmins{player: store.Player{ID: 1, Name: "Maya"}}
 	run := func(want string, args []string, typed ...string) {
@@ -91,7 +91,7 @@ func TestAdminCommand(t *testing.T) {
 	run("no admins yet", []string{"list"})
 }
 
-func TestAdminUsage(t *testing.T) {
+func TestAdminCommandRefusesWrongArguments(t *testing.T) {
 	for args, want := range map[string]bool{
 		"list": true, "set Maya": true, "remove Maya": true,
 		"": false, "set": false, "set Maya secret": false, "make Maya": false, "list Maya": false,
@@ -106,7 +106,7 @@ func TestAdminUsage(t *testing.T) {
 	}
 }
 
-func TestPasswordPromptReadsLines(t *testing.T) {
+func TestPasswordPromptReadsOneLineAtATime(t *testing.T) {
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

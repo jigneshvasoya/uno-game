@@ -7,7 +7,7 @@ import (
 )
 
 // REQ-013-AC8: with the house rule off, a Wild does not cancel a Wild Draw 4.
-func TestWildCancelTurnedOff(t *testing.T) {
+func TestWildCannotCancelAWildDraw4WhenTheRuleIsOff(t *testing.T) {
 	s := table("red-7", Red, many("green-5", 8), cards(WildDrawFour, "red-1", "blue-1"), cards(Wild, "red-2", "red-3"), many("red-3", 3))
 	s.Settings.NoWildCancel = true
 	s = mustApply(t, s, playWild(0, WildDrawFour, Blue))
@@ -31,7 +31,7 @@ func TestWildCancelTurnedOff(t *testing.T) {
 }
 
 // DES-006: a game saved before the setting existed keeps the house rule.
-func TestOldSavedGameKeepsWildCancel(t *testing.T) {
+func TestOlderSavedGameStillLetsAWildCancelAWildDraw4(t *testing.T) {
 	data, _ := json.Marshal(DefaultSettings())
 	if strings.Contains(string(data), "noWildCancel") {
 		t.Fatalf("default settings now save the new field: %s", data)

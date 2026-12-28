@@ -53,7 +53,7 @@ func (b *browser) wantNoGame(status int, code string) {
 
 // REQ-011-AC1, AC2, AC4, AC7: a new player waits, and gets in without
 // refreshing.
-func TestSignUpWaitsForAdmin(t *testing.T) {
+func TestNewPlayerWaitsUntilAnAdminAcceptsThem(t *testing.T) {
 	ts := newTestServer(t, time.Minute) // so that only the change ends the stream
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -83,7 +83,7 @@ func TestSignUpWaitsForAdmin(t *testing.T) {
 }
 
 // REQ-011-AC5
-func TestDeclinedSignUpIsGone(t *testing.T) {
+func TestDeclinedSignUpIsDeletedAndItsNameIsFree(t *testing.T) {
 	ts := newTestServer(t, time.Minute)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -104,7 +104,7 @@ func TestDeclinedSignUpIsGone(t *testing.T) {
 
 // REQ-004-AC9, AC10: an existing player signs in with their PIN once, and
 // chooses a password before anything else.
-func TestPinIsReplacedByPassword(t *testing.T) {
+func TestPinSignInMustChooseAPasswordFirst(t *testing.T) {
 	ts := newGameServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -153,7 +153,7 @@ func TestPinIsReplacedByPassword(t *testing.T) {
 }
 
 // REQ-004-AC3, AC8: wrong current passwords count like wrong sign-ins.
-func TestChangePasswordLocks(t *testing.T) {
+func TestWrongCurrentPasswordsLockThePasswordChange(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	b.wantCode(401, "no_session", "PUT", "/api/session/password", map[string]string{})
@@ -170,7 +170,7 @@ func TestChangePasswordLocks(t *testing.T) {
 
 // Changes made with the server command, and sessions that expire, reach an
 // open page with the next keep-alive (DES-005, Two new events).
-func TestStreamChecksItsAccount(t *testing.T) {
+func TestOpenPageNoticesAccountChangesAndExpiry(t *testing.T) {
 	ts := newGameServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -192,7 +192,7 @@ func TestStreamChecksItsAccount(t *testing.T) {
 }
 
 // Signing out ends the streams of that session only.
-func TestSignOutEndsItsStreams(t *testing.T) {
+func TestSigningOutEndsOnlyTheConnectionOfThisDevice(t *testing.T) {
 	ts := newTestServer(t, time.Minute)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -215,7 +215,7 @@ func TestSignOutEndsItsStreams(t *testing.T) {
 }
 
 // A sign-in raises a hash made with older settings to today's (ADR-009).
-func TestOldHashIsRenewed(t *testing.T) {
+func TestSigningInUpgradesAnOldPasswordHash(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	b.want(201, "POST", "/api/players", login("Maya"))
@@ -232,7 +232,7 @@ func TestOldHashIsRenewed(t *testing.T) {
 }
 
 // An account that changes while its stream opens is read again.
-func TestHubNoticesChangeWhileOpening(t *testing.T) {
+func TestAccountChangeWhileAPageOpensIsNotMissed(t *testing.T) {
 	h := newHub()
 	st := h.open("tok")
 	seen := h.changes()
@@ -255,7 +255,7 @@ func TestHubNoticesChangeWhileOpening(t *testing.T) {
 	h.remove(st)
 }
 
-func TestAdminAnswersAreNotStored(t *testing.T) {
+func TestBrowsersDoNotStoreAdminAnswers(t *testing.T) {
 	ts := newGameServer(t)
 	resp, err := http.Get(ts.URL + "/api/admin/users")
 	if err != nil {
@@ -269,31 +269,33 @@ func TestAdminAnswersAreNotStored(t *testing.T) {
 
 // REQ-004-AC8, REQ-012-AC7: a password change or block that lands while a
 // sign-in is checking the old password leaves no session behind.
-func TestSignInDuringAccountChange(t *testing.T) {
+func TestAccountChangeDuringSignInLeavesNobodySignedIn(t *testing.T) {
 	ts := newGameServer(t)
 	newBrowser(t, ts).play("Maya")
 	for name, change := range map[string]func(p *store.Player){
-		"password": func(p *store.Player) { p.PasswordHash = "new" },
-		"block":    func(p *store.Player) { p.State = store.StateBlocked },
+		"a new password": func(p *store.Player) { p.PasswordHash = "new" },
+		"a block":        func(p *store.Player) { p.State = store.StateBlocked },
 	} {
-		before, err := ts.store.PlayerByName(context.Background(), "Maya")
-		if err != nil {
-			t.Fatal(err)
-		}
-		ts.store.onCheck = func() { ts.store.set("Maya", change) }
-		b := newBrowser(t, ts)
-		b.wantCode(409, "already_changed", "POST", "/api/session", login("Maya"))
-		ts.store.onCheck = nil
-		if s, _ := b.call("POST", "/api/game/join", nil); s != 401 {
-			t.Errorf("%s: joining after the refused sign-in = %d, want 401", name, s)
-		}
-		ts.store.set("Maya", func(p *store.Player) { *p = before })
+		t.Run(name, func(t *testing.T) {
+			before, err := ts.store.PlayerByName(context.Background(), "Maya")
+			if err != nil {
+				t.Fatal(err)
+			}
+			ts.store.onCheck = func() { ts.store.set("Maya", change) }
+			b := newBrowser(t, ts)
+			b.wantCode(409, "already_changed", "POST", "/api/session", login("Maya"))
+			ts.store.onCheck = nil
+			if s, _ := b.call("POST", "/api/game/join", nil); s != 401 {
+				t.Errorf("joining after the refused sign-in = %d, want 401", s)
+			}
+			ts.store.set("Maya", func(p *store.Player) { *p = before })
+		})
 	}
 }
 
 // REQ-012-AC8: a block that lands after a join passed the account check, and
 // before it has a seat, still keeps the player off the table.
-func TestJoinDuringBlock(t *testing.T) {
+func TestPlayerBlockedWhileJoiningGetsNoSeat(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	b.play("Maya")
@@ -312,7 +314,7 @@ func TestJoinDuringBlock(t *testing.T) {
 }
 
 // REQ-004: a taken name is refused without the cost of hashing a password.
-func TestTakenNameIsNotHashed(t *testing.T) {
+func TestTakenNameIsRefusedBeforeAnyHashing(t *testing.T) {
 	ts := newGameServer(t)
 	newBrowser(t, ts).play("Maya")
 	created := 0
@@ -325,7 +327,7 @@ func TestTakenNameIsNotHashed(t *testing.T) {
 }
 
 // SEC-006: signing out with a made-up cookie does nothing to other streams.
-func TestSignOutWithMadeUpCookie(t *testing.T) {
+func TestSigningOutWithAMadeUpCookieAffectsNobody(t *testing.T) {
 	st := newFakeStore()
 	a := &api{store: st, now: time.Now, streams: newHub()}
 	rec := httptest.NewRecorder()
@@ -340,7 +342,7 @@ func TestSignOutWithMadeUpCookie(t *testing.T) {
 
 // REQ-004-AC12: a PIN works until its end, and not from then on, neither to
 // sign in nor to choose a password. An admin's reset lets the player back in.
-func TestPinEnds(t *testing.T) {
+func TestPinStopsWorkingAtItsEndDate(t *testing.T) {
 	ts := newGameServer(t)
 	maya, b := newBrowser(t, ts), newBrowser(t, ts)
 	maya.admin("Maya")
@@ -374,7 +376,7 @@ func TestPinEnds(t *testing.T) {
 }
 
 // ADR-011: addresses that belong to one connection count as one.
-func TestNetwork(t *testing.T) {
+func TestAddressesOfOneConnectionCountAsOne(t *testing.T) {
 	for ip, want := range map[string]string{
 		"203.0.113.9":          "203.0.113.9",
 		"::ffff:203.0.113.9":   "203.0.113.9",

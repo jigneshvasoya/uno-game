@@ -5,11 +5,13 @@
     scripts/test-report.py var/test-reports [TITLE]
 
 Reads the JUnit file of each suite in the directory, and writes index.html and
-summary.md beside them. Exits 1 when a test failed or was skipped, or when a
+summary.md beside them. Test names are shown as sentences: TestPlayersCanPause
+as "Players can pause". A test made of named cases counts as its cases. Exits 1 when a test failed or was skipped, or when a
 suite has no results, because none of those is a pass. Exits 2 when it cannot
 read the results.
 """
 import html
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -24,16 +26,55 @@ SUITES = {
     "regression": "Regression: do fixed problems stay fixed?",
 }
 
+# What each Go package is, for people who do not read the code.
+PARTS = {
+    "cmd/server": "Setup and commands",
+    "internal/feature": "Features",
+    "internal/game": "Card rules",
+    "internal/password": "Passwords",
+    "internal/server": "Server",
+    "internal/store": "Database",
+    "internal/table": "Table",
+    "internal/theme": "Card themes",
+    "tests/smoke": "Running game",
+    "tests/regression": "Fixed problems",
+}
+
+# Words of the game and the code that keep their capitals in a sentence.
+NAMES = ("UNO", "Wild Draw 4", "Draw 2", "Wild", "Reverse", "Skip", "Classic", "PIN", "API", "PostgreSQL")
+
 STYLE = """
 :root { color-scheme: light dark }
 body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem }
 table { border-collapse: collapse; width: 100% }
 th, td { text-align: left; padding: .3rem .6rem; border-bottom: 1px solid #8886; overflow-wrap: anywhere }
-td.n, th.n { text-align: right; white-space: nowrap }
+td.n, th.n { text-align: right }
+td.n, th.n, .passed, .failed, .skipped { white-space: nowrap }
 pre { white-space: pre-wrap; overflow-wrap: anywhere }
 summary { cursor: pointer; font-weight: 600; margin: 1rem 0 .5rem }
 .failed, .skipped { font-weight: 700 }
 """
+
+
+def sentence(name):
+    """Returns "Players can play Draw 2" for "TestPlayersCanPlayDraw2"."""
+    words = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+", name.removeprefix("Test"))
+    text = " ".join(words).lower()
+    for known in NAMES:
+        text = re.sub(rf"\b{known}(?=s?\b)", known, text, flags=re.IGNORECASE)
+    return text[:1].upper() + text[1:]
+
+
+def readable(group, name):
+    """Returns the part of the game and the sentence to show for a test."""
+    if " > " in name:  # the web client: "Playing a card > a Wild asks for a color"
+        part, _, test = name.partition(" > ")
+        return part, test[:1].upper() + test[1:]
+    test, _, case = name.partition("/")
+    if group.endswith("tests/uat") and case:  # the steps of a scenario
+        return sentence(test), case[:1].upper() + case[1:].replace("_", " ")
+    part = next((text for package, text in PARTS.items() if group.endswith(package)), group)
+    return part, sentence(test) + (": " + case.replace("_", " ") if case else "")
 
 
 def read_suite(path):
@@ -48,7 +89,10 @@ def read_suite(path):
                 details = "\n".join(filter(None, (found.get("message"), found.text)))
         tests.append((case.get("classname", ""), case.get("name", ""), outcome,
                       float(case.get("time") or 0), details))
-    return tests
+    # A test that passed with all its cases is counted as those cases.
+    parents = {(group, name.partition("/")[0]) for group, name, *_ in tests if "/" in name}
+    return [(*readable(test[0], test[1]), *test[2:]) for test in tests
+            if test[2] != "passed" or test[:2] not in parents]
 
 
 def count(tests, outcome):

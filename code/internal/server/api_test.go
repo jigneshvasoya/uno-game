@@ -20,7 +20,11 @@ import (
 	"github.com/jigneshvasoya/uno-game/code/internal/table"
 )
 
-func (f *fakeStore) Games(context.Context, int64, int) ([]store.GameSummary, bool, error) {
+func (f *fakeStore) Games(_ context.Context, before int64, _ int) ([]store.GameSummary, bool, error) {
+	defer f.lock()()
+	if before != 0 {
+		f.before = before
+	}
 	return []store.GameSummary{}, false, nil
 }
 
@@ -32,7 +36,12 @@ func (f *fakeStore) Game(_ context.Context, id int64) (store.GameDetail, error) 
 }
 
 func (f *fakeStore) PlayerSummary(_ context.Context, id int64) (store.PlayerSummary, error) {
-	return store.PlayerSummary{}, store.ErrNotFound
+	defer f.lock()()
+	p, ok := f.players[id]
+	if !ok || p.State == store.StateWaiting {
+		return store.PlayerSummary{}, store.ErrNotFound
+	}
+	return store.PlayerSummary{ID: id, Name: p.Name}, nil
 }
 
 func (f *fakeStore) Ranking(context.Context) ([]store.RankedPlayer, error) {
@@ -247,7 +256,7 @@ func login(n string) map[string]string {
 }
 
 // REQ-004-AC5: a new name is never created by signing in.
-func TestSignInAndCreate(t *testing.T) {
+func TestSigningInNeverCreatesAPlayer(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	b.want(401, "GET", "/api/session", nil)
@@ -269,28 +278,30 @@ func TestSignInAndCreate(t *testing.T) {
 	}
 }
 
-func TestInputChecks(t *testing.T) {
+func TestBadNamesAndWeakPasswordsAreRefused(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	for _, tc := range []struct {
-		name, password, code string
+		what, name, password, code string
 	}{
-		{"", testPassword, "invalid_name"},
-		{strings.Repeat("a", 21), testPassword, "invalid_name"},
-		{"<b>x</b>", testPassword, "invalid_name"},
+		{"an empty name", "", testPassword, "invalid_name"},
+		{"a name of 21 letters", strings.Repeat("a", 21), testPassword, "invalid_name"},
+		{"a name with HTML in it", "<b>x</b>", testPassword, "invalid_name"},
 		// REQ-004-AC7, AC11: the password rules apply at sign-up.
-		{"Maya", "7 chars", "weak_password"},
-		{"Maya Long", "mAYA lONG", "weak_password"},
-		{"Maya", "Password123", "weak_password"},
+		{"a password of 7 characters", "Maya", "7 chars", "weak_password"},
+		{"the name as password", "Maya Long", "mAYA lONG", "weak_password"},
+		{"a common password", "Maya", "Password123", "weak_password"},
 	} {
-		if out := b.want(400, "POST", "/api/players", map[string]string{"name": tc.name, "password": tc.password}); out["error"] != tc.code {
-			t.Errorf("%q/%q: %v, want %s", tc.name, tc.password, out, tc.code)
-		}
+		t.Run(tc.what, func(t *testing.T) {
+			if out := b.want(400, "POST", "/api/players", map[string]string{"name": tc.name, "password": tc.password}); out["error"] != tc.code {
+				t.Errorf("%q/%q: %v, want %s", tc.name, tc.password, out, tc.code)
+			}
+		})
 	}
 }
 
 // REQ-004-AC2, AC3
-func TestWrongPasswordLocksName(t *testing.T) {
+func TestFiveWrongPasswordsLockTheName(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	b.play("Maya")
@@ -305,7 +316,7 @@ func TestWrongPasswordLocksName(t *testing.T) {
 	}
 }
 
-func TestLimiterExpires(t *testing.T) {
+func TestLockEndsAfter15Minutes(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	l := newLimiter(func() time.Time { return now })
 	for i := 0; i < lockAfter; i++ {
@@ -321,7 +332,7 @@ func TestLimiterExpires(t *testing.T) {
 }
 
 // Sign-ins that were not wrong passwords must not use up tries or memory.
-func TestLimiterTakesBackTries(t *testing.T) {
+func TestOnlyWrongPasswordsCountTowardsTheLock(t *testing.T) {
 	l := newLimiter(time.Now)
 	for range addressLimit + 1 {
 		l.begin("Nobody", "1.2.3.4").cancel()
@@ -341,7 +352,7 @@ func TestLimiterTakesBackTries(t *testing.T) {
 	}
 }
 
-func TestOriginChecked(t *testing.T) {
+func TestRequestsFromOtherSitesAreRefused(t *testing.T) {
 	ts := newGameServer(t)
 	req, _ := http.NewRequest("POST", ts.URL+"/api/players", strings.NewReader(`{"name":"Maya","password":"harbor mint 42"}`))
 	req.Header.Set("Origin", "https://evil.example")
@@ -355,7 +366,7 @@ func TestOriginChecked(t *testing.T) {
 	}
 }
 
-func TestSignedInRoutesNeedSession(t *testing.T) {
+func TestJoiningNeedsASignIn(t *testing.T) {
 	ts := newGameServer(t)
 	b := newBrowser(t, ts)
 	if out := b.want(401, "POST", "/api/game/join", nil); out["error"] != "no_session" {
@@ -365,7 +376,7 @@ func TestSignedInRoutesNeedSession(t *testing.T) {
 
 // REQ-001-AC1, AC2, REQ-002-AC1, AC4 over HTTP: players see each other join
 // and play without refreshing, and never see another hand.
-func TestTwoPlayersOverHTTP(t *testing.T) {
+func TestTwoPlayersSeeMovesWithoutRefreshing(t *testing.T) {
 	ts := newGameServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -437,7 +448,7 @@ func TestTwoPlayersOverHTTP(t *testing.T) {
 }
 
 // REQ-010-AC2, AC3, AC13: POST /api/game/theme.
-func TestThemeOverHTTP(t *testing.T) {
+func TestThemeChangeReachesEveryoneAndIsRefusedToOthers(t *testing.T) {
 	ts := newGameServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

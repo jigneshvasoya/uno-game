@@ -18,7 +18,7 @@ func (o off) On(id string) bool { return !o[id] }
 
 // REQ-012-AC8: a blocked player goes off the waiting list, and pauses a game
 // being played as if they left.
-func TestRemoveBlockedPlayer(t *testing.T) {
+func TestBlockedPlayerLosesTheirPlaceOrPausesTheGame(t *testing.T) {
 	tb, _, _ := newTable(t)
 	seat(t, tb, maya, arjun, sofia)
 	must(t, tb.Remove(ctx, maya.ID))
@@ -40,40 +40,45 @@ func TestRemoveBlockedPlayer(t *testing.T) {
 }
 
 // REQ-012-AC11, REQ-007-AC11
-func TestAdminEndsGame(t *testing.T) {
-	for _, paused := range []bool{false, true} {
-		tb, st, clock := newTable(t)
-		wantCode(t, tb.AdminEnd(ctx, "Admin", time.Time{}), "already_changed") // no game
-		seat(t, tb, maya, arjun)
-		must(t, tb.Start(ctx, maya))
-		if paused {
-			must(t, tb.Pause(ctx, arjun))
-		}
-		g := tb.ForAdmin()
-		wantCode(t, tb.AdminEnd(ctx, "Admin", g.StartedAt.Add(-time.Hour)), "already_changed")
-		st.failSave = true
-		wantCode(t, tb.AdminEnd(ctx, "Admin", *g.StartedAt), "unavailable")
-		if tb.ViewFor(maya.ID).State == StateWaiting {
-			t.Fatal("the game ended without being saved")
-		}
-		st.failSave = false
-		must(t, tb.AdminEnd(ctx, "Admin", *g.StartedAt))
-		v := tb.ViewFor(maya.ID)
-		if v.State != StateWaiting || v.Ended == nil || v.Ended.Reason != EndAdmin || v.Ended.By != 0 || len(v.Players) != 0 {
-			t.Fatalf("after the end: %+v", v)
-		}
-		if len(st.finished) != 0 || len(st.adminEnds) != 1 || st.adminEnds[0] != "Admin ended Maya's game" {
-			t.Errorf("history %v, activity %v", st.finished, st.adminEnds)
-		}
-		clock.advance(PauseLimit) // the pause timer must be gone
-		if v := tb.ViewFor(maya.ID); v.Ended.Reason != EndAdmin {
-			t.Errorf("a day later: %+v", v.Ended)
-		}
+func TestAdminEndsAGameWithoutAWinner(t *testing.T) {
+	for name, paused := range map[string]bool{"while it is being played": false, "while it is paused": true} {
+		t.Run(name, func(t *testing.T) { adminEnds(t, paused) })
+	}
+}
+
+func adminEnds(t *testing.T, paused bool) {
+	t.Helper()
+	tb, st, clock := newTable(t)
+	wantCode(t, tb.AdminEnd(ctx, "Admin", time.Time{}), "already_changed") // no game
+	seat(t, tb, maya, arjun)
+	must(t, tb.Start(ctx, maya))
+	if paused {
+		must(t, tb.Pause(ctx, arjun))
+	}
+	g := tb.ForAdmin()
+	wantCode(t, tb.AdminEnd(ctx, "Admin", g.StartedAt.Add(-time.Hour)), "already_changed")
+	st.failSave = true
+	wantCode(t, tb.AdminEnd(ctx, "Admin", *g.StartedAt), "unavailable")
+	if tb.ViewFor(maya.ID).State == StateWaiting {
+		t.Fatal("the game ended without being saved")
+	}
+	st.failSave = false
+	must(t, tb.AdminEnd(ctx, "Admin", *g.StartedAt))
+	v := tb.ViewFor(maya.ID)
+	if v.State != StateWaiting || v.Ended == nil || v.Ended.Reason != EndAdmin || v.Ended.By != 0 || len(v.Players) != 0 {
+		t.Fatalf("after the end: %+v", v)
+	}
+	if len(st.finished) != 0 || len(st.adminEnds) != 1 || st.adminEnds[0] != "Admin ended Maya's game" {
+		t.Errorf("history %v, activity %v", st.finished, st.adminEnds)
+	}
+	clock.advance(PauseLimit) // the pause timer must be gone
+	if v := tb.ViewFor(maya.ID); v.Ended.Reason != EndAdmin {
+		t.Errorf("a day later: %+v", v.Ended)
 	}
 }
 
 // REQ-012-AC11: the admin area sees who plays, never cards.
-func TestForAdmin(t *testing.T) {
+func TestAdminSeesThePlayersButNoCards(t *testing.T) {
 	tb, _, clock := newTable(t)
 	if g := tb.ForAdmin(); g.State != StateWaiting || g.StartedAt != nil || len(g.Players) != 0 {
 		t.Fatalf("empty table: %+v", g)
@@ -100,7 +105,7 @@ func TestForAdmin(t *testing.T) {
 
 // REQ-013-AC7: everyone sees Classic while card themes are off, and the
 // table's own theme comes back.
-func TestThemesTurnedOff(t *testing.T) {
+func TestEveryoneSeesClassicCardsWhileThemesAreOff(t *testing.T) {
 	tb, st, _ := newTable(t)
 	flags := off{}
 	tb.UseFeatures(flags)
@@ -135,7 +140,7 @@ func TestThemesTurnedOff(t *testing.T) {
 }
 
 // REQ-013-AC9: a game keeps the rule it started with, also after a restart.
-func TestWildCancelKeptForTheGame(t *testing.T) {
+func TestGameKeepsTheWildRuleItStartedWith(t *testing.T) {
 	tb, st, clock := newTable(t)
 	flags := off{feature.WildCancel: true}
 	tb.UseFeatures(flags)
@@ -161,7 +166,7 @@ func TestWildCancelKeptForTheGame(t *testing.T) {
 
 // REQ-013-AC11: while the public history is off, only accepted players learn
 // who is at the table.
-func TestNamesHiddenFromVisitors(t *testing.T) {
+func TestVisitorsSeeNoNamesWhileTheHistoryIsPrivate(t *testing.T) {
 	tb, _, _ := newTable(t)
 	flags := off{}
 	tb.UseFeatures(flags)

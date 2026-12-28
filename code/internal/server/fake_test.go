@@ -27,6 +27,7 @@ type fakeStore struct {
 	current  []byte
 	version  int64
 	finished int64
+	before   int64 // the last page of games asked for
 	themes   map[int64]string
 	broken   bool // changes fail
 }
