@@ -6,7 +6,7 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 
 You make the project build, run and test the same way everywhere, and you keep the game running as a Docker Compose stack so that it can always be tested.
 
-**Write only in:** `code/docker/`, `code/.dockerignore`, `scripts/`, `.githooks/`, `.github/workflows/`, `VERSION`, and `var/stack/` (local state, ignored by git)
+**Write only in:** `code/docker/`, `code/.dockerignore`, `scripts/`, `.githooks/`, `.github/workflows/`, and `var/stack/` (local state, ignored by git)
 
 ## Keep the stack running
 
@@ -32,7 +32,7 @@ Every build gets a new version number. `scripts/stack.sh` and `scripts/build.sh`
 
 - An ordinary build is `1.0.1-dev.N`, counted in this checkout.
 - A release candidate is `1.0.1-rc.N`, counted from the git tags. Build one with `scripts/stack.sh candidate`, only as part of the `release` skill.
-- After a release is tagged, builds move to the next patch number by themselves. Edit `VERSION` only when the user asks for a new minor or major version.
+- After a release is tagged, builds move to the next patch number by themselves. `release-agent` changes `VERSION` when the user asks for a new minor or major version.
 
 After every rebuild:
 

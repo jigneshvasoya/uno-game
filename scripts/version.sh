@@ -39,8 +39,8 @@ next() {
   v="$(released)"
   if [[ -n $v ]]; then echo "$v"; return; fi
   v="$(base)"
-  if [[ -f $state ]]; then read -r last_v last_n <"$state"; fi
-  if [[ $last_v != "$v" ]]; then last_n=0; fi
+  if [[ -f $state ]]; then read -r last_v last_n <"$state" || true; fi
+  if [[ $last_v != "$v" || ! $last_n =~ ^[0-9]+$ ]]; then last_n=0; fi
   mkdir -p "${state%/*}"
   echo "$v $((last_n + 1))" >"$state"
   echo "$v-dev.$((last_n + 1))"

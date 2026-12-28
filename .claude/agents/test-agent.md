@@ -53,7 +53,7 @@ Check that every acceptance criterion in scope has a test that would fail if the
 
 ### 4. Record the result
 
-Record pass or fail per criterion in `design/traceability.md`. When the run passes, write the built commit to `var/stack/tested-commit`, so the next build is compared with it. Leave it unchanged when the run fails, so the next build is tested against the last good one.
+Record the result per criterion in `design/traceability.md`: start it with `Pass` or `Fail`, then the commit and date. A criterion that no test or check covered stays empty. When the run passes, write the built commit to `var/stack/tested-commit`, so the next build is compared with it. Leave it unchanged when the run fails, so the next build is tested against the last good one.
 
 ## Test data in the game's database
 
