@@ -1,8 +1,8 @@
 # REQ-013: Feature flags
 
-- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md). **AC11 and the Off text of Public history are a draft**
 - **Priority:** Must
-- **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md)
+- **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md), [threat model answers](../inbox/2026-12-28-threat-model-answers.md)
 - **Depends on:** REQ-003, REQ-009, REQ-010, REQ-011, REQ-012
 
 ## User story
@@ -31,6 +31,7 @@ As the administrator, I want to turn features on and off in the admin area, so t
 - **REQ-013-AC8:** Given **Wild cancels Wild Draw 4** is off when a game starts, when a Wild Draw 4 waits for an answer in that game, then it can only be challenged or accepted, not cancelled with a Wild. A Wild Draw 4 played as a last card still cannot be challenged, so the next player draws 4 before scoring (REQ-009-AC20).
 - **REQ-013-AC9:** Given a game has started, when **Wild cancels Wild Draw 4** is changed, then that game keeps the rule it started with, also after a pause or restart.
 - **REQ-013-AC10:** Given **Public history** is off, when someone who is not signed in as an accepted player opens the history, a player's summary or the ranking, then they are asked to sign in and see no names or results.
+- **REQ-013-AC11:** Given **Public history** is off, when someone who is not signed in as an accepted player looks at the site or asks the server directly, then they learn how many players are at the table and whether a game is waiting, being played or paused, but not who they are.
 
 ## First flags
 
@@ -41,7 +42,7 @@ All start on, so that nothing changes until an admin changes it.
 | New sign-ups | Anyone can sign up and wait for approval | Sign-ups are closed | At once |
 | Card themes | The starter chooses a theme (REQ-010) | Every card is Classic | At once |
 | Wild cancels Wild Draw 4 | The house rule (REQ-009-AC29 to AC31) | No cancelling: challenge or accept, as on the Mattel 42001pr sheet | Next game |
-| Public history | Anyone can see history and ranking (REQ-003) | Accepted players only | At once |
+| Public history | Anyone can see history and ranking (REQ-003) | Accepted players only, and others see no names at the table | At once |
 
 ## Non-functional needs
 
