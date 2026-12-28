@@ -1,6 +1,6 @@
 # REQ-007: Pause and resume a game
 
-- **Status:** Draft: the change to AC11 waits for approval. The rest was approved by the project owner, 2026-12-15
+- **Status:** Approved by the project owner, 2026-12-15; the change to AC11 approved [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md)
 - **Priority:** Must
 - **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md), [admin ask](../inbox/2026-12-28-admin-and-sign-up-approval.md)
 - **Depends on:** REQ-002, REQ-008

@@ -1,6 +1,6 @@
 # REQ-011: Approve new sign-ups
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md)
 - **Priority:** Must
 - **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md), point 1; closes the open sign-up half of [SEC-003](../../security/risk-register.md)
 - **Depends on:** REQ-001, REQ-004, REQ-012
@@ -33,9 +33,7 @@ As the administrator, I want anyone to be able to sign up but nobody to play unt
 
 - Security: the server enforces the wait. Hiding a button is not enough.
 
-## Proposed decisions
-
-These become decisions when the owner approves this requirement.
+## Decisions
 
 - Existing players are accepted automatically (AC6), so nobody is locked out by the update.
 - Anyone can still see the history and ranking, as in REQ-003, unless an admin turns that off (REQ-013).

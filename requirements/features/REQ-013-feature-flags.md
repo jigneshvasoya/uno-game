@@ -1,6 +1,6 @@
 # REQ-013: Feature flags
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md)
 - **Priority:** Must
 - **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md)
 - **Depends on:** REQ-003, REQ-009, REQ-010, REQ-011, REQ-012
@@ -47,9 +47,7 @@ All start on, so that nothing changes until an admin changes it.
 
 - Reliability: if a flag cannot be read, the request that needs it is refused. The site never guesses a value.
 
-## Proposed decisions
-
-These become decisions when the owner approves this requirement.
+## Decisions
 
 - The four flags above are the first set. A later requirement can add its own flag.
 - While a flag is off, its criteria above take the place of the ones they switch off: REQ-010 for card themes, REQ-009-AC29 to AC31 for the Wild, and REQ-003-AC1 to AC3 and REQ-005-AC1 for public history. Those requirements stay as approved for when the flag is on.

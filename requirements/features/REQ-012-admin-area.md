@@ -1,6 +1,6 @@
 # REQ-012: Admin area and user management
 
-- **Status:** Draft
+- **Status:** Approved by the project owner, [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md)
 - **Priority:** Must
 - **Source:** [Admin and sign-up approval ask](../inbox/2026-12-28-admin-and-sign-up-approval.md); [passwords](../inbox/2026-12-28-passwords.md); the owner's PIN reset from REQ-004-AC6; clearing the table from [SEC-003](../../security/risk-register.md)
 - **Depends on:** REQ-004, REQ-007
@@ -52,9 +52,7 @@ As the administrator, I want pages where I can manage the site's users and the c
 - Accessibility: every admin action works with a keyboard and has a text label.
 - Works on a phone and on a computer.
 
-## Proposed decisions
-
-These become decisions when the owner approves this requirement.
+## Decisions
 
 - The first admin, and any later one, is made on the server computer, so that nobody can become an admin over the internet.
 - An admin has one password, for playing and for the admin area. It is longer than a player's and asked for again at the admin area, so that a browser left signed in does not open it.

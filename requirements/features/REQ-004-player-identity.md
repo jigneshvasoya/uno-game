@@ -1,6 +1,6 @@
 # REQ-004: Recognize returning players
 
-- **Status:** Draft: passwords in place of PINs (AC1 to AC4, AC6 to AC11, the non-functional needs and the decisions) and AC5 wait for approval. The version with PINs was approved by the project owner, 2026-12-15
+- **Status:** Approved by the project owner, 2026-12-15; passwords in place of PINs and AC5 to AC11 approved [2026-12-28](../inbox/2026-12-28-admin-and-passwords-approval.md)
 - **Priority:** Must
 - **Source:** [First version](../inbox/2026-12-15-first-version.md), [answers](../inbox/2026-12-15-answers.md), [admin ask](../inbox/2026-12-28-admin-and-sign-up-approval.md), [passwords](../inbox/2026-12-28-passwords.md). Implied by ranks and history
 - **Depends on:** none
