@@ -7,14 +7,12 @@
 
 ## Summary
 
-The game itself is well defended: the server judges every move and never sends one player another's cards. The weak points are around it, in sign-in, open sign-up and deployment. Fix four things before the site is reachable from the internet:
+The game itself is well defended: the server judges every move and never sends one player another's cards. The weak points are around it, in open sign-up and deployment. Two of the four High threats are fixed, the PIN lock bypass (T1) and the sign-in block behind a proxy (T2). Fix the other two before the site is reachable from the internet:
 
-1. **The 5-try PIN lock can be bypassed (T1).** In a local test, 1,000 sign-in requests sent at once were all checked against the PIN.
-2. **Twenty wrong PINs can block sign-in for everyone (T2).** Behind an HTTPS proxy, the shipped Compose file makes all players look like one address.
-3. **A stranger can hold the only table for 24 hours at a time (T3).** Anyone can create two accounts, start a game and pause it.
-4. **PINs and session cookies travel unencrypted (T4)** unless a proxy is added, and the port is open to the local network by default.
+1. **A stranger can hold the only table for 24 hours at a time (T3).** Anyone can create two accounts, start a game and pause it.
+2. **PINs and session cookies travel unencrypted (T4)** unless a proxy is added, and the port is open to the local network by default.
 
-While the game is used only on the owner's computer, none of these is urgent.
+While the game is used only on the owner's computer, neither is urgent.
 
 ## Scope and assumptions
 
@@ -68,17 +66,12 @@ flowchart TB
 
 Visitors who are not signed in can read player names, the ranking and all finished games, and can open the live event stream. They do not receive cards.
 
-## How the High threats work
+## How the open High threats work
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
 flowchart LR
-  V[Visitor] --> S1[Read a name from<br>the public ranking]
-  S1 --> S2[Send many sign-ins<br>at the same moment]
-  S2 --> T1{{T1: PIN guessed,<br>play as that player}}
-  V --> S3[Send 20 wrong PINs<br>through the proxy]
-  S3 --> T2{{T2: nobody<br>can sign in}}
-  V --> S4[Create two accounts,<br>start, then pause]
+  V[Visitor] --> S4[Create two accounts,<br>start, then pause]
   S4 --> T3{{T3: table held<br>for 24 hours}}
   N[Someone on<br>the network] --> S5[Read plain HTTP<br>on port 8080]
   S5 --> T4{{T4: PIN and cookie<br>stolen}}
@@ -87,8 +80,8 @@ flowchart LR
   classDef step fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
   classDef harm fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
   class V,N actor
-  class S1,S2,S3,S4,S5 step
-  class T1,T2,T3,T4 harm
+  class S4,S5 step
+  class T3,T4 harm
 ```
 
 ## Assets and attackers
@@ -117,14 +110,14 @@ A rating combines how easy the attack is with how much it harms play or accounts
 
 | ID | Threat | STRIDE | Rating | Fix by | What the code does today |
 |---|---|---|---|---|---|
-| T1 | Guess a player's PIN by sending many sign-ins at once | Spoofing | **High** | 2027-01-27 | [The lock is checked before the PIN and counted after it](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/internal/server/auth.go#L269-L292), so parallel requests all get through. **Tested:** 1,000 of 1,000 were checked, against a limit of 5. |
-| T2 | Block sign-in for everyone with 20 wrong PINs | Denial of service | **High** | 2027-01-27 | [`compose.yaml`](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/docker/compose.yaml) does not pass `TRUSTED_PROXIES`, so all players behind a proxy share its address. **Tested:** a right PIN was refused after 20 wrong ones from another client. |
+| T1 | Guess a player's PIN by sending many sign-ins at once | Spoofing | **High** | fixed | Each attempt is counted before its PIN is checked, since [PR 24](https://github.com/jigneshvasoya/uno-game/pull/24). **Tested:** 5 of 1,000 parallel sign-ins were checked, against 1,000 of 1,000 before. |
+| T2 | Block sign-in for everyone with 20 wrong PINs | Denial of service | **High** | fixed | Since [PR 24](https://github.com/jigneshvasoya/uno-game/pull/24), Compose passes `TRUSTED_PROXIES` to the app, and the [Docker guide](../../code/docker/README.md#behind-a-proxy) says what to set. **Tested** behind nginx: 20 wrong PINs block only their own address, and a forged `X-Forwarded-For` does not help. Without the setting, a proxy's players still share one address. |
 | T3 | Hold the only table with two throwaway accounts | Denial of service | **High** | 2027-01-27 | Anyone can sign up, start and pause. [Only the starter can resume or end](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/code/internal/table/table.go), and a pause lasts 24 hours. The owner has no command to clear the table. |
 | T4 | Read PINs and cookies on the network | Information disclosure | **High** | 2027-01-27 | The stack serves plain HTTP and publishes its port on every network interface. The HTTPS proxy is planned but not provided. |
 | T5 | Create accounts without limit | Denial of service | Medium | 2027-03-28 | Sign-up has no rate limit, and each one costs about 67 ms of processor time. **Tested:** 60 of 60 accounts created in 4 seconds. Names can be taken in bulk. |
 | T6 | Exhaust memory or connections | Denial of service | Medium | 2027-03-28 | Visitors can open unlimited event streams, and a stalled request body never times out. The sign-in limiter never forgets a name: 1 million names kept 82 MB. **Tested.** |
 | T7 | Keep using a stolen PIN or session | Spoofing | Medium | 2027-03-28 | Sessions last 90 days, and a new PIN hash does not end them. The [owner's PIN reset command is not built](https://github.com/jigneshvasoya/uno-game/blob/b59d64f/design/traceability.md) (REQ-004-AC6). An open stream keeps showing the player's view after sign-out. **Tested.** |
-| T8 | Attack or cheat without leaving a trace | Repudiation | Medium | 2027-03-28 | There is no log of sign-ins, lockouts, new accounts or moves, so T1 would go unnoticed. |
+| T8 | Attack or cheat without leaving a trace | Repudiation | Medium | 2027-03-28 | There is no log of sign-ins, lockouts, new accounts or moves, so PIN guessing would go unnoticed. |
 | T9 | Lose the history | Denial of service | Medium | 2027-03-28 | Results sit on one Docker volume, and no backup is set up. |
 | T10 | Play several seats, or farm the ranking | Tampering | Medium | 2027-03-28 | One person can join with several accounts, see all their hands, and record wins against themselves. |
 | T11 | Lock a named player out for 15 minutes | Denial of service | Medium | accepted | Names are public and 5 wrong PINs lock one. [ADR-004](../../design/decisions/ADR-004-name-and-pin.md) accepts this. |
@@ -144,12 +137,12 @@ A rating combines how easy the attack is with how much it harms play or accounts
 
 ## Recommended fixes, in order
 
-Fixes 1 to 4 should be done before the site is public, or by 2027-01-27 if that comes first. New rules go into a requirement or design and are approved before they are coded.
+Fixes 3 and 4 should be done before the site is public, or by 2027-01-27 if that comes first. New rules go into a requirement or design and are approved before they are coded.
 
 | Order | Fix | Covers | Approval needed first |
 |---|---|---|---|
-| 1 | Count each sign-in attempt before checking the PIN, and give it back if the PIN is right | T1 | None: DES-001 already sets the 5-try limit |
-| 2 | Pass `TRUSTED_PROXIES` through Compose, and document the value for the chosen proxy | T2 | None |
+| 1 | Count each sign-in attempt before checking the PIN, and give it back if the PIN is right (done in PR 24) | T1 | None: DES-001 already sets the 5-try limit |
+| 2 | Pass `TRUSTED_PROXIES` through Compose, and document the value for the chosen proxy (done in PR 24) | T2 | None |
 | 3 | Require an invite code to create an account, and give the owner a command to clear the table | T3, T5, T10 | New requirement |
 | 4 | Add an HTTPS proxy, and publish the app's port on `127.0.0.1` by default | T4 | DES-001 change |
 | 5 | Build the owner's PIN reset, and end that player's sessions and streams when it runs or they sign out | T7 | DES-001 change for ending sessions |
@@ -162,7 +155,7 @@ Fixes 1 to 4 should be done before the site is public, or by 2027-01-27 if that 
 
 ## Accepted risks and open questions
 
-The approved design already accepts two risks: a 6-digit PIN is light protection, and anyone can lock a named player out for 15 minutes (T11). Both are reasonable for game results once T1 is fixed.
+The approved design already accepts two risks: a 6-digit PIN is light protection, and anyone can lock a named player out for 15 minutes (T11). Both are reasonable for game results now that T1 is fixed.
 
 - Who should be able to reach the game: only this computer, the home network, or the internet? The ratings assume the internet.
 - Should new players need an invite code, or should sign-up stay open to anyone?

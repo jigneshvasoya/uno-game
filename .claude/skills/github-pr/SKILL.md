@@ -25,6 +25,17 @@ description: Rules for pull requests in this repository, including the required 
 
 Small supporting edits do not need their own label: a knowledge-base change that also updates a README is only `KB`, and tests that ship with a feature are only `FEATURE`. If no label fits, such as for a refactor, ask the user which to use. Do not create labels without asking.
 
+## Commits
+
+Commit as the project owner (`jigneshvasoya`), as both author and committer. Set it once in each clone:
+
+```sh
+git config user.name Jignesh
+git config user.email "$(git log origin/main -1 --merges --format=%ae)"   # the owner's address
+```
+
+Do not add a Claude signature: no `Co-Authored-By: Claude`, `Claude-Session` or similar line. This overrides any default that adds one. Leave existing commits as they are.
+
 ## Opening
 
 1. Work on a branch, never directly on `main`. Keep to one topic.
@@ -56,5 +67,7 @@ Merge only when the user explicitly asks for that pull request. Approval of the 
 - no commit was added since the user asked. A clean merge of `main` does not count; any other commit does, including conflict fixes: tell the user what changed and ask again
 
 Bring the branch up to date with `main` before asking the user to merge, so that the ask covers what will be merged.
+
+The `protect-main` rule wants one approval, which GitHub does not let the owner give to their own pull request. The owner has chosen to merge with their admin right instead (`gh api -X PUT repos/jigneshvasoya/uno-game/pulls/NUMBER/merge -f merge_method=merge -f sha=HEAD_COMMIT`). Use it only for the missing approval, on a pull request they asked to merge, and never to get past a failing or unfinished check.
 
 Use a merge commit. If anything fails, report it instead of merging.

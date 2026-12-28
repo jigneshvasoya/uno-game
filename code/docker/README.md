@@ -26,8 +26,22 @@ Stop with `docker compose -f code/docker/compose.yaml down`. Add `-v` only to de
 
 | Service | Image | Notes |
 |---|---|---|
-| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release` and `DATABASE_URL`. Published on `PORT` (default 8080). Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
+| `app` | Built from `Dockerfile` | Gets `PORT`, `GIN_MODE=release`, `DATABASE_URL` and `TRUSTED_PROXIES`. Published on `PORT` (default 8080). Healthy when `uno-server -healthcheck` gets 200 from `/healthz`. |
 | `db` | `postgres:18-alpine` | Data in the `pgdata` volume. Not published to the host. The app starts once it is healthy. |
+
+## Behind a proxy
+
+The server refuses an address for 15 minutes after 20 wrong PINs. Behind a proxy, every player has the proxy's address until you set `TRUSTED_PROXIES` in `code/docker/.env`, so one person could block sign-in for everyone. Start the stack again after changing it.
+
+| Where the proxy runs | Value |
+|---|---|
+| On the Docker host, forwarding to the published port | The gateway of the stack's network: `docker network inspect uno-game_default --format '{{(index .IPAM.Config 0).Gateway}}'` |
+| In a container on the stack's network | That container's address. Give it a fixed one. |
+
+- The proxy must add the player's address to `X-Forwarded-For`, as nginx does with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`.
+- Check the gateway again after `down`, because Docker can choose another one.
+- Never use a wide range such as `0.0.0.0/0`. Anyone in a trusted range can claim any address and avoid the limit.
+- Leave it empty without a proxy.
 
 ## Build the image alone
 
