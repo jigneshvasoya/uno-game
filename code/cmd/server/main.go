@@ -156,7 +156,7 @@ func endPins(ctx context.Context, db pinStore) {
 			log.Printf("end PINs: %v", err)
 		}
 		if n > 0 {
-			log.Printf("deleted %d PINs that nobody replaced with a password", n)
+			log.Printf("deleted %d PINs that nobody replaced with a password", n) //nolint:gosec // n is a count from the database, not text
 		}
 		select {
 		case <-ctx.Done():
