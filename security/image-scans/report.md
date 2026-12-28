@@ -1,6 +1,6 @@
 # Image scan report
 
-- **Scanned:** 2026-12-28, the three images built at commit [`e8edad6`](https://github.com/jigneshvasoya/uno-game/commit/e8edad6) on amd64, by the [Security workflow](https://github.com/jigneshvasoya/uno-game/actions/runs/52353999583). The owner's arm64 images were last scanned from PR 26, and passed.
+- **Scanned:** 2026-12-28, the three images built at commit [`3fc5744`](https://github.com/jigneshvasoya/uno-game/commit/3fc5744) on amd64, by the [Security workflow](https://github.com/jigneshvasoya/uno-game/actions/runs/52367698697). The owner's arm64 images were last scanned from PR 26, and passed.
 - **Tools:** Trivy 0.77.0, hadolint 2.18.0
 - **Kept by:** `image-scan-agent`, with `scripts/security.sh image`
 
@@ -41,5 +41,5 @@ The official images did not have these fixes yet, so the stack builds its own fr
 | No privileged mode, host network or Docker socket | Good |
 | Ports published on `127.0.0.1` only | Good |
 | Proxy: no root, no capabilities, `no-new-privileges`, read-only file system, no Docker socket | Good |
-| Dropped capabilities, `no-new-privileges` and read-only file system for `app` and `db`; memory limits | Missing, SEC-014 |
+| Dropped capabilities, `no-new-privileges` and read-only file system for `app` and `db`; memory limits. The `backup` service has the first three. | Missing, SEC-014 |
 | Base images pinned by digest | Missing, SEC-018 |
