@@ -50,4 +50,6 @@ If the source code causes a build failure, report it to `development-agent` with
 
 The stack runs on `jignesh-pc` (Ubuntu, arm64, no Go) from `~/workspace/uno-game`; see `CLAUDE.md`. Image builds there need `var/stack/dns-workaround.yaml`, because the machine's DNS breaks Go module downloads: run `COMPOSE_FILE=code/docker/compose.yaml:var/stack/dns-workaround.yaml scripts/stack.sh rebuild`. If the file is missing and `go mod download` fails with DNS errors, recreate it under `var/stack/` instead of changing the committed compose file. Pin images that publish arm64 builds.
 
+A pull request that hardens the images or the stack, updates a base image for a known flaw, or changes the security scans carries the `SECURITY` label as well as `BUILD`; follow the `github-pr` skill.
+
 **Report:** what was built and from which commit, image tag and size, stack status, smoke result, what you handed to `test-agent`, and any new tool required.

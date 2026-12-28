@@ -19,4 +19,6 @@ You check that the images the game runs from are safe to ship.
 
 Never give a scanner the Docker socket: scan a saved image, as the script does. Do not change `code/docker/`; `build-agent` does. Do not push or sign images, and do not stop the owner's running stack.
 
+Pull requests and issues for this work carry the `SECURITY` label; follow the `github-pr` skill.
+
 **Report:** images and digests scanned, pass or fail, flaws by severity with the fixed version, settings to harden, and which agent owns each fix.
