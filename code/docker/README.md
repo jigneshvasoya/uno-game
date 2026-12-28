@@ -1,16 +1,18 @@
 # Docker
 
-Dockerfiles and compose files, maintained by `build-agent`.
+The Docker images and the Compose stack that run the game: an HTTPS proxy, the server and PostgreSQL. Maintained by `build-agent`.
+
+## Contents
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | Builds the React client with Node, then the Go server with the client embedded, into a small non-root image. The build context is `code/`. |
-| `db/Dockerfile` | The official PostgreSQL image with a fixed busybox and without `gosu` |
-| `proxy/Dockerfile` | Traefik from its official image, on a base without a shell |
-| `Dockerfile.dockerignore` | Files kept out of that build context |
-| `compose.yaml` | Runs the whole game: the HTTPS proxy, the server and PostgreSQL |
-| `proxy/traefik.yaml` | Sends the proxy's requests to the server, and names the certificate |
-| `.env.example` | Settings for `compose.yaml`. Copy it to `.env`. |
+| [`Dockerfile`](Dockerfile) | Builds the React client with Node, then the Go server with the client embedded, into a small non-root image. The build context is `code/`. |
+| [`db/Dockerfile`](db/Dockerfile) | The official PostgreSQL image with a fixed busybox and without `gosu` |
+| [`proxy/Dockerfile`](proxy/Dockerfile) | Traefik from its official image, on a base without a shell |
+| [`Dockerfile.dockerignore`](Dockerfile.dockerignore) | Files kept out of that build context |
+| [`compose.yaml`](compose.yaml) | Runs the whole game: the HTTPS proxy, the server and PostgreSQL |
+| [`proxy/traefik.yaml`](proxy/traefik.yaml) | Sends the proxy's requests to the server, and names the certificate |
+| [`.env.example`](.env.example) | Settings for `compose.yaml`. Copy it to `.env`. |
 
 ## Run the game
 
@@ -22,6 +24,8 @@ scripts/stack.sh up
 ```
 
 Open <https://localhost:8443>. The script makes the certificate, starts the stack and waits until it answers. Without the certificate, `docker compose up` refuses to start the proxy.
+
+On a new installation, [make the first admin](../README.md#admins) next, because an admin has to accept each player.
 
 Stop with `scripts/stack.sh down`. The database is kept.
 

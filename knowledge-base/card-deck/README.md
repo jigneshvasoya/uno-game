@@ -1,18 +1,22 @@
 # Card deck
 
+The reference deck: original artwork for every card in four themes, the deck list, and the script that generates them.
+
 - **Status:** Accepted by the project owner as the starting reference, 2026-12-15
 - **Type:** Our own artwork, not an external source
 
 ![Card deck overview](deck-overview.png)
 
+## Contents
+
 | Path | Purpose |
 |---|---|
-| `svg/` | One image per distinct card, such as `red-7.svg`, `wild-draw-4.svg` and `back.svg` |
-| `deck.json` | Every card's ID, color, value and number of copies |
-| `deck-overview.svg`, `.png` | The whole deck on one sheet |
-| `generate.py`, `glyphs.json` | Source of the images, for every theme |
-| `themes/<id>/` | The other card themes: `svg/`, `deck-overview.svg` and `.png` |
-| `themes/themes-preview.png` | Seven sample cards in each of the four themes |
+| [`svg/`](svg/) | One image per distinct card, such as `red-7.svg`, `wild-draw-4.svg` and `back.svg` |
+| [`deck.json`](deck.json) | Every card's ID, color, value and number of copies |
+| [`deck-overview.svg`](deck-overview.svg), [`.png`](deck-overview.png) | The whole deck on one sheet |
+| [`generate.py`](generate.py), [`glyphs.json`](glyphs.json) | Source of the images, for every theme |
+| [`themes/<id>/`](themes/) | The other card themes: `svg/`, `deck-overview.svg` and `.png` |
+| [`themes/themes-preview.png`](themes/themes-preview.png) | Seven sample cards in each of the four themes |
 
 ## Design
 
