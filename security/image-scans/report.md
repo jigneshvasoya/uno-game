@@ -1,18 +1,18 @@
 # Image scan report
 
-- **Scanned:** 2026-12-28, app image built from `b59d64f` on amd64. The owner's arm64 image was not scanned.
+- **Scanned:** 2026-12-28, app image built from the code of PR 23 on amd64. The owner's arm64 image was not scanned.
 - **Tools:** Trivy 0.77.0, hadolint 2.18.0
 - **Kept by:** `image-scan-agent`, with `scripts/security.sh image`
 
 ## Result
 
-The scan passes, because its open flaws are tracked in the [risk register](../risk-register.md).
+The scan passes, because its one open flaw is tracked in the [risk register](../risk-register.md).
 
 | Checked | High or Critical, with a fix | Notes |
 |---|---|---|
 | Dockerfile | none | hadolint: one informational note, `USER` by name instead of number |
 | App image, Debian 13.8 base | none | No secrets, no failed image settings |
-| App image, Go program | 23: 2 Critical, 21 High | The Go modules in SEC-013, not the base image |
+| App image, Go program | none | 23 before the module update (SEC-013) |
 | `postgres:18-alpine`, Alpine 3.25.1 | 1 High | SEC-017 |
 | `postgres:18-alpine`, `gosu` | 30: 1 Critical, 29 High | Not usable here; skipped by the scan. See below. |
 
@@ -25,7 +25,6 @@ The bill of materials for the app image is written to `var/security/app.cdx.json
 
 ## Triage
 
-- **Go modules (SEC-013):** the same flaws as in the [static analysis report](../static-analysis/report.md). Updating `code/go.mod` and rebuilding clears them here too.
 - **busybox (SEC-017), CVE-2026-124747:** a flaw in resuming FTP downloads with `wget`. The database container never runs it. It clears when the official image is rebuilt on a newer Alpine package.
 - **`gosu`:** the flaws are in the Go library built into it, mostly in TLS, certificates and HTTP. `gosu` only switches from root to the `postgres` user at start-up and uses none of these.
 

@@ -113,7 +113,7 @@ flowchart LR
 
 A rating combines how easy the attack is with how much it harms play or accounts. Each threat `Tn` is tracked as `SEC-0nn` in the [risk register](../risk-register.md).
 
-**Fix by** follows the [vulnerability management policy](../soc2/policies/vulnerability-management.md): 30 days for High, 90 for Medium and 180 for Low, counted from 2026-12-28. Threats have no CVSS score, so the rating sets the deadline. T13 is the exception: it covers packages with published scores, and the highest is Critical, which gives 15 days.
+**Fix by** follows the [vulnerability management policy](../soc2/policies/vulnerability-management.md): 30 days for High, 90 for Medium and 180 for Low, counted from 2026-12-28. Threats have no CVSS score, so the rating sets the deadline. For packages, the published score sets it.
 
 | ID | Threat | STRIDE | Rating | Fix by | What the code does today |
 |---|---|---|---|---|---|
@@ -129,7 +129,7 @@ A rating combines how easy the attack is with how much it harms play or accounts
 | T10 | Play several seats, or farm the ranking | Tampering | Medium | 2027-03-28 | One person can join with several accounts, see all their hands, and record wins against themselves. |
 | T11 | Lock a named player out for 15 minutes | Denial of service | Medium | accepted | Names are public and 5 wrong PINs lock one. [ADR-004](../../design/decisions/ADR-004-name-and-pin.md) accepts this. |
 | T12 | Recover PINs from a stolen database copy | Information disclosure | Low | 2027-06-26 | PINs are bcrypt hashes, but there are only 1 million. Trying them all takes about 19 processor-hours per player. |
-| T13 | Exploit an outdated package | Elevation of privilege | Low | 2027-01-12 | Several Go modules are behind their fixed versions. See the [static analysis report](../static-analysis/report.md) for which flaws the code can reach. |
+| T13 | Exploit an outdated package | Elevation of privilege | Low | fixed | The outdated Go modules were updated in [PR 23](https://github.com/jigneshvasoya/uno-game/pull/23). The Security workflow checks weekly for new flaws; see the [static analysis report](../static-analysis/report.md). |
 | T14 | Do more damage after a break-in | Elevation of privilege | Low | 2027-06-26 | The app uses the database's superuser account. The containers have no memory, privilege or read-only limits. |
 | T15 | Pose as another player with a look-alike name | Spoofing | Low | 2027-06-26 | Names accept letters from any alphabet, so a Cyrillic "А" passes for a Latin "A". |
 | T16 | Script injection or framing | Tampering | Low | 2027-06-26 | No injection path was found. The server sends no security headers as a second line of defense. **Tested.** |
@@ -156,7 +156,7 @@ Fixes 1 to 4 should be done before the site is public, or by 2027-01-27 if that 
 | 6 | Limit sign-ups and open streams per address, add read and idle timeouts, and clear old limiter entries | T5, T6 | DES-001 change |
 | 7 | Log sign-ins, lockouts, new accounts and game endings, without PINs or tokens | T8 | DES-001 change |
 | 8 | Schedule `pg_dump`, store the copies encrypted, and test a restore | T9, T12 | None |
-| 9 | Update the Go modules | T13 | None |
+| 9 | Update the Go modules (done in PR 23) | T13 | None |
 | 10 | Use a limited database account, container limits and security headers | T14, T16 | DES-001 change |
 | 11 | Refuse names that mix alphabets | T15 | REQ-004 change |
 
