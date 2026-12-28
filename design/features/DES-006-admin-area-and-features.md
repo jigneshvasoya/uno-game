@@ -1,6 +1,6 @@
 # DES-006: Admin area and feature flags
 
-- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); the last game's winner hidden, approved [2026-12-28](../../requirements/inbox/2026-12-28-last-game-winner-approval.md); the admin from `.env` and the sample users approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md)
+- **Status:** Approved by the project owner, [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); names at the table approved [2026-12-28](../../requirements/inbox/2026-12-28-pin-end-design-approval.md); the last game's winner hidden, approved [2026-12-28](../../requirements/inbox/2026-12-28-last-game-winner-approval.md); the admin from `.env` and the sample users approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-from-env-approval.md), with one row corrected [the same day](../../requirements/inbox/2026-12-28-admin-from-env-corrections-approval.md)
 - **Requirements:** REQ-012, REQ-013, REQ-014, and REQ-007-AC11
 - **Decisions:** [ADR-010](../decisions/ADR-010-built-in-feature-flags.md), [ADR-012](../decisions/ADR-012-admin-from-env.md)
 
