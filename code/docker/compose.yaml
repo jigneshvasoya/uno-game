@@ -1,14 +1,52 @@
-# Runs the complete UNO game: the Go server and its PostgreSQL database.
+# Runs the complete UNO game: an HTTPS proxy, the Go server and its PostgreSQL
+# database (DES-001, ADR-008).
 #
 #   cp code/docker/.env.example code/docker/.env   # then set a password
-#   docker compose -f code/docker/compose.yaml up --build
+#   scripts/stack.sh up                                    # also makes the certificate
 #
-# The game is then at http://localhost:8080 (change with PORT).
-# Put an HTTPS proxy in front of it for anything beyond local play (DES-001).
+# The game is then at https://localhost:8443 (change with HTTPS_PORT). Ports are
+# published on 127.0.0.1, so only this computer can reach them (SEC-004).
 
 name: uno-game
 
 services:
+  proxy:
+    image: traefik:v3
+    restart: unless-stopped
+    # The user who made the certificate, so that its key stays private to them.
+    user: "${PROXY_UID:-1000}"
+    command:
+      - --entrypoints.https.address=:8443
+      - --providers.file.filename=/etc/traefik/dynamic.yaml
+      - --ping
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+    ports:
+      - "127.0.0.1:${HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./proxy/traefik.yaml:/etc/traefik/dynamic.yaml:ro
+      - type: bind
+        source: ../../var/certs
+        target: /certs
+        read_only: true
+        bind:
+          create_host_path: false # scripts/stack.sh makes it
+    networks:
+      front:
+        ipv4_address: 172.31.250.2
+    depends_on:
+      app:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+
   app:
     build:
       context: ..
@@ -19,9 +57,16 @@ services:
       PORT: "8080"
       GIN_MODE: release
       DATABASE_URL: postgres://${POSTGRES_USER:-uno}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in code/docker/.env}@db:5432/${POSTGRES_DB:-uno}?sslmode=disable
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # The proxy's address below, and nothing else: whoever is trusted here
+      # can claim any player address and avoid the limit on wrong PINs.
+      TRUSTED_PROXIES: 172.31.250.2
     ports:
-      - "${PORT:-8080}:8080"
+      # Plain HTTP, for checks and tests on this computer.
+      - "127.0.0.1:${PORT:-8080}:8080"
+    networks:
+      default:
+      front:
+        ipv4_address: 172.31.250.3
     depends_on:
       db:
         condition: service_healthy
@@ -51,6 +96,15 @@ services:
       retries: 10
     # Only the app reaches the database, over the compose network.
     # No port is published to the host.
+
+networks:
+  # The proxy and the app only, so the proxy cannot reach the database. The
+  # range is fixed so that the app can trust one address. Change it here, in
+  # all four places, if another network on the computer uses it.
+  front:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/29
 
 volumes:
   pgdata:

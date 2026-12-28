@@ -118,7 +118,7 @@ trivy() {
 # Images are scanned as saved files, so that no scanner gets the Docker socket,
 # which would give it control of the whole machine.
 image() {
-  local app="${IMAGE:-uno-game:local}" db
+  local app="${IMAGE:-uno-game:local}" db proxy
   run "${repo[@]}" "$HADOLINT" hadolint --failure-threshold warning code/docker/Dockerfile
   result "hadolint: Dockerfile" $? 1
   if ! docker save "$app" -o "$out/app.tar"; then
@@ -140,7 +140,14 @@ image() {
     trivy image --scanners vuln --skip-files usr/local/bin/gosu --input "$out/db.tar"
     result "trivy: database image ($db)" $? 1
   fi
-  rm -f "$out/app.tar" "$out/db.tar"
+  proxy="$(sed -n 's/^ *image: \(traefik:.*\)/\1/p' code/docker/compose.yaml)"
+  if ! { docker pull -q "$proxy" && docker save "$proxy" -o "$out/proxy.tar"; }; then
+    result "trivy: proxy image ($proxy)" 125 1
+  else
+    trivy image --scanners vuln --input "$out/proxy.tar"
+    result "trivy: proxy image ($proxy)" $? 1
+  fi
+  rm -f "$out/app.tar" "$out/db.tar" "$out/proxy.tar"
 }
 
 lint() {

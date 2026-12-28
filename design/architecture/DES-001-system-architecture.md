@@ -1,18 +1,18 @@
 # DES-001: System architecture
 
-- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes
+- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture)
 - **Requirements:** REQ-001 to REQ-009
-- **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-004](../decisions/ADR-004-name-and-pin.md), [ADR-005](../decisions/ADR-005-gin-server.md)
+- **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-004](../decisions/ADR-004-name-and-pin.md), [ADR-005](../decisions/ADR-005-gin-server.md), [ADR-008](../decisions/ADR-008-https-proxy.md)
 
 ## Overview
 
-One Go program serves the React client, runs the game and stores the results in PostgreSQL. Docker Compose starts both together. The whole site has one game at a time. Players sign in with a name and PIN, join before the game starts, and can pause and resume it. Every move is saved, so neither a refresh nor a server restart loses the game.
+One Go program serves the React client, runs the game and stores the results in PostgreSQL. Docker Compose starts both together, with a proxy that adds HTTPS. The whole site has one game at a time. Players sign in with a name and PIN, join before the game starts, and can pause and resume it. Every move is saved, so neither a refresh nor a server restart loses the game.
 
 The card rules follow Mattel 42001pr. The points that sheet leaves open are kept apart from everything else as settings.
 
 ## Components
 
-![System architecture: the browser reaches the Go server through an HTTPS proxy; inside the Docker Compose stack, internal/server, internal/table, internal/game and internal/store run in the app container and store talks to PostgreSQL](../diagrams/system-architecture.drawio.svg)
+![System architecture: inside the Docker Compose stack, the browser reaches the Go server through an HTTPS proxy; internal/server, internal/table, internal/game and internal/store run in the app container and store talks to PostgreSQL](../diagrams/system-architecture.drawio.svg)
 
 <sub>Edit [`system-architecture.drawio.svg`](../diagrams/system-architecture.drawio.svg) in draw.io; see [Diagrams](../diagrams/README.md).</sub>
 
@@ -275,9 +275,12 @@ sequenceDiagram
 - **Shuffling:** uses `crypto/rand` in production and a fixed source in tests.
 - **PINs:** 6 digits, stored as bcrypt hashes. After 5 wrong attempts, a name is locked for 15 minutes. Attempts are also limited by network address.
 - **Forgotten PINs:** the owner resets one with a command on the server, run with `docker compose exec`.
-- **Sessions:** a random 128-bit token in an `HttpOnly`, `SameSite=Lax` cookie, also `Secure` over HTTPS. Only its hash is stored. It lasts 90 days.
+- **Sessions:** a random 128-bit token in an `HttpOnly`, `SameSite=Lax` cookie, also `Secure` over HTTPS, which the proxy reports in `X-Forwarded-Proto`. Only its hash is stored. It lasts 90 days.
 - **Input:** request bodies are limited to 4 KB and names to 20 characters. Names are shown only as text. Changes from other sites are refused by checking `Origin`.
 
+- **HTTPS:** players use the proxy's HTTPS address. The proxy and the app's own port listen on `127.0.0.1`, so nothing outside the computer can reach the game.
+- **Player addresses:** the app believes forwarding headers only from the proxy's fixed address, so the limit on wrong PINs counts each player's own address. While the game is on one computer, that is a single address.
+- **Proxy:** runs without root, without Linux capabilities and on a read-only file system. It shares a network with `app` and cannot reach `db`.
 - **Database:** reachable only inside the Compose network, never published on a host port. The password comes from an `.env` file that Git ignores, and is never built into an image.
 
 A 6-digit PIN is light protection. It suits game results, not sensitive data.
@@ -310,14 +313,15 @@ A 6-digit PIN is light protection. It suits game results, not sensitive data.
 
 ## Deployment
 
-A Docker Compose stack starts the whole game with `docker compose up`. The files live in `code/docker/` and are written by `build-agent`.
+A Docker Compose stack runs the whole game. `scripts/stack.sh up` makes the certificate and starts it. The files live in `code/docker/` and are written by `build-agent`.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#4F46E5", "primaryTextColor": "#1E293B", "secondaryColor": "#F1F5F9", "tertiaryColor": "#F8FAFC", "lineColor": "#64748B", "textColor": "#64748B", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "edgeLabelBackground": "#FFFFFF", "noteBkgColor": "#FFF7E6", "noteBorderColor": "#F59E0B", "noteTextColor": "#1E293B", "actorBkg": "#EEF2FF", "actorBorder": "#4F46E5", "actorTextColor": "#1E293B", "actorLineColor": "#94A3B8", "signalColor": "#64748B", "signalTextColor": "#64748B", "sequenceNumberColor": "#FFFFFF"}}}%%
 flowchart LR
-  P[Player's browser] -- "HTTPS" --> PROXY[HTTPS proxy<br>outside the stack]
-  PROXY -- "HTTP, PORT" --> APP
+  P[Player's browser] -- "HTTPS, HTTPS_PORT" --> PROXY
   subgraph Compose[Docker Compose stack]
+    PROXY[proxy<br>Traefik]
+    PROXY -- "HTTP" --> APP
     APP[app<br>Go server and client]
     DB[(db<br>PostgreSQL)]
     VOL[[volume: pgdata]]
@@ -326,12 +330,12 @@ flowchart LR
   end
 
   classDef client fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E293B
-  classDef external fill:#FFFFFF,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:5 4,color:#334155
+  classDef proxy fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#334155
   classDef app fill:#E6F8FC,stroke:#00ADD8,stroke-width:1.5px,color:#0B4F5C
   classDef db fill:#EAF0F7,stroke:#336791,stroke-width:1.5px,color:#1E3A5F
   classDef volume fill:#FFF7E6,stroke:#F59E0B,stroke-width:1.5px,color:#78350F
   class P client
-  class PROXY external
+  class PROXY proxy
   class APP app
   class DB db
   class VOL volume
@@ -340,16 +344,21 @@ flowchart LR
 
 | Service | Image | Notes |
 |---|---|---|
-| `app` | Built from the project's Dockerfile, with the client embedded | Publishes `PORT` (default 8080). Starts once `db` is healthy. Restarts unless stopped. Health check: the server binary run with `-healthcheck`, which calls `/healthz` and exits 0 or 1, because the image has no shell or `curl`. |
+| `proxy` | Official `traefik` image, pinned to a major version | Publishes `HTTPS_PORT` (default 8443) on `127.0.0.1`. Ends HTTPS and passes every request to `app`. Starts once `app` is healthy. Health check: `traefik healthcheck`. |
+| `app` | Built from the project's Dockerfile, with the client embedded | Publishes `PORT` (default 8080) on `127.0.0.1`, for checks and tests on the same computer. Starts once `db` is healthy. Restarts unless stopped. Health check: the server binary run with `-healthcheck`, which calls `/healthz` and exits 0 or 1, because the image has no shell or `curl`. |
 | `db` | Official `postgres` image, pinned to a major version | Not published to the host. Data on the named volume `pgdata`. Health check: `pg_isready`. |
 
 | Setting | Used by | Default |
 |---|---|---|
+| `HTTPS_PORT` | `proxy` | `8443` |
 | `PORT` | `app` | `8080` |
+| `TRUSTED_PROXIES` | `app` | The proxy's fixed address on the network it shares with `app` |
 | `DATABASE_URL` | `app` | Built from the settings below: `postgres://USER:PASSWORD@db:5432/DB?sslmode=disable`. TLS is not used inside the Compose network. |
 | `POSTGRES_DB`, `POSTGRES_USER` | `db`, `app` | `uno`, `uno`; can be changed in `.env` |
 | `POSTGRES_PASSWORD` | `db`, `app` | None. Set in `.env`, which Git ignores; Compose refuses to start without it. |
 
 - Stopping or rebuilding the stack keeps the data; only removing the volume loses it.
-- HTTPS is ended by a proxy in front of the stack, so the session cookie is `Secure`. Locally, the game runs over plain HTTP on `localhost`.
+- **Certificate:** `scripts/stack.sh` makes a self-signed certificate for `localhost` when there is none, or when it is about to expire. It lasts a year. It cannot sign other certificates, and Git ignores it and its key. Browsers show a warning until the owner accepts or trusts it.
+- **Addresses:** players use `https://localhost:8443`. A sign-in there does not carry over to `http://localhost:8080`, because browsers keep `Secure` cookies away from plain HTTP.
+- **Opening to the internet** is a later change to this design. It needs a domain name, a public certificate, which Traefik can fetch and renew by itself, and the High findings in the [risk register](../../security/risk-register.md) closed.
 - Running the server outside Compose, for development, needs only `DATABASE_URL` pointing at any PostgreSQL.

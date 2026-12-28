@@ -17,6 +17,7 @@
 | [ADR-005](decisions/ADR-005-gin-server.md) | Build the server with Gin | Accepted |
 | [ADR-006](decisions/ADR-006-postgres-storage.md) | Store games in PostgreSQL (supersedes ADR-001) | Accepted |
 | [ADR-007](decisions/ADR-007-pregenerated-theme-images.md) | Ship each card theme as generated image files | Accepted |
+| [ADR-008](decisions/ADR-008-https-proxy.md) | Add HTTPS with Traefik in the Compose stack | Accepted |
 
 [Traceability](traceability.md) links every requirement to its design, code and tests.
 

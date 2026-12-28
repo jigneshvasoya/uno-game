@@ -10,9 +10,9 @@ Every open security finding, whatever found it. Reports explain a finding; this 
 | ID | Finding | Severity | Source | Fix belongs to | Due | Status |
 |---|---|---|---|---|---|---|
 | SEC-001 | PIN lock bypassed by sign-ins sent at the same moment (T1) | High | Threat model | `development-agent` | 2027-01-27 | Fixed in [PR 24](https://github.com/jigneshvasoya/uno-game/pull/24), 2026-12-28 |
-| SEC-002 | 20 wrong PINs block sign-in for everyone behind a proxy (T2) | High | Threat model | `build-agent` | 2027-01-27 | Fixed in [PR 24](https://github.com/jigneshvasoya/uno-game/pull/24), 2026-12-28. A proxy needs its address in `TRUSTED_PROXIES`; see the [Docker guide](../code/docker/README.md#behind-a-proxy). |
+| SEC-002 | 20 wrong PINs block sign-in for everyone behind a proxy (T2) | High | Threat model | `build-agent` | 2027-01-27 | Fixed in [PR 24](https://github.com/jigneshvasoya/uno-game/pull/24), 2026-12-28. The stack's own proxy came with [PR 26](https://github.com/jigneshvasoya/uno-game/pull/26), and `TRUSTED_PROXIES` names it. |
 | SEC-003 | A stranger can hold the only table for 24 hours (T3) | High | Threat model | `requirements-agent` | 2027-01-27 | Open |
-| SEC-004 | PINs and cookies travel over plain HTTP; port open to the local network (T4) | High | Threat model | `design-agent`, `build-agent` | 2027-01-27 | Open |
+| SEC-004 | PINs and cookies travel over plain HTTP; port open to the local network (T4) | High | Threat model | `design-agent`, `build-agent` | 2027-01-27 | Fixed in [PR 26](https://github.com/jigneshvasoya/uno-game/pull/26), 2026-12-28, for play on the owner's computer. The internet needs a public certificate first; see [ADR-008](../design/decisions/ADR-008-https-proxy.md). |
 | SEC-005 | Unlimited account creation (T5) | Medium | Threat model | `design-agent` | 2027-03-28 | Open |
 | SEC-006 | Unlimited event streams, no read timeout, limiter never forgets names (T6) | Medium | Threat model | `design-agent` | 2027-03-28 | Open |
 | SEC-007 | A stolen PIN or session cannot be ended; PIN reset not built (T7) | Medium | Threat model | `development-agent` | 2027-03-28 | Open |
@@ -25,7 +25,7 @@ Every open security finding, whatever found it. Reports explain a finding; this 
 | SEC-014 | App uses the database superuser; containers have no limits (T14) | Low | Threat model | `design-agent`, `build-agent` | 2027-06-26 | Open |
 | SEC-015 | Look-alike names from other alphabets (T15) | Low | Threat model | `requirements-agent` | 2027-06-26 | Open |
 | SEC-016 | No security headers (T16) | Low | Threat model | `design-agent` | 2027-06-26 | Open |
-| SEC-017 | busybox flaw in the PostgreSQL base image. Not usable here, but the deadline follows the published score; see the [image report](image-scans/report.md) | High | Image scan | `build-agent` | 2027-01-27 | Open |
+| SEC-017 | busybox flaw in the PostgreSQL and proxy images. Not usable here, but the deadline follows the published score; see the [image report](image-scans/report.md) | High | Image scan | `build-agent` | 2027-01-27 | Open |
 | SEC-018 | Base images pinned by tag, not digest, so a build can change without a commit | Low | Image scan | `build-agent` | 2027-06-26 | Open |
 | SEC-019 | GitHub does not enforce reviews or checks on `main`; branch protection needs a paid plan or a public repository | Medium | SOC 2 | project owner | 2027-03-28 | Fixed 2026-12-28 by the `protect-main` rule: 5 checks and 1 approval, no force-push or deletion. Admins can bypass it; the owner uses that for the approval only. |
 | SEC-020 | No incident response, access, backup or data retention policy | Medium | SOC 2 | `soc2-agent`, project owner | 2027-03-28 | Open |
