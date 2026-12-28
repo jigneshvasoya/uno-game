@@ -13,7 +13,7 @@ The criteria are the AICPA's [2017 Trust Services Criteria, with revised points 
 |---|---|---|
 | Security (CC1 to CC9) | Yes | Part of every SOC 2 report |
 | Availability (A1) | Yes, proposed | One table and one database volume; losing either stops the game |
-| Confidentiality (C1) | Yes, proposed | PIN hashes, sessions and hidden cards |
+| Confidentiality (C1) | Yes, proposed | Password hashes, sessions and hidden cards |
 | Processing Integrity | No, proposed | Game rules are covered by the requirements and tests |
 | Privacy | No, proposed | No contact details are collected. Review if that changes. |
 
@@ -29,7 +29,9 @@ The criteria are the AICPA's [2017 Trust Services Criteria, with revised points 
 | Data | Where | Protection | Kept |
 |---|---|---|---|
 | Player name | `players` | Public by design | No limit set |
-| PIN | `players.pin_hash` | bcrypt hash | No limit set |
+| Password | `players.password_hash` | Argon2id hash. A PIN from before passwords stays a bcrypt hash until its player signs in (SEC-012). | No limit set |
+| Account state, and who is an admin | `players` | Shown only to admins and the player | No limit set |
+| Admin activity: who changed what, with names | `admin_activity` | Shown only to admins | No limit set, also after an account is declined |
 | Session | `sessions.token_hash`, browser cookie | SHA-256 hash; `HttpOnly` cookie | 90 days |
 | Game results and times | `games`, `results` | Public by design | No limit set |
 | Game in progress, with all hands | `current_game` | Readable only by the server | Until the game ends |
