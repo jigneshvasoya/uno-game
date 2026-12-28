@@ -1,7 +1,7 @@
 # DES-001: System architecture
 
-- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture); accounts, passwords and admin changes approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md)
-- **Requirements:** REQ-001 to REQ-009
+- **Status:** Approved by the project owner, 2026-12-16, including the Wild cancel changes, and 2026-12-28 for the HTTPS proxy ([Deployment](#deployment), [Security](#security) and the architecture picture); accounts, passwords and admin changes approved [2026-12-28](../../requirements/inbox/2026-12-28-admin-design-approval.md); the `proxy` and `db` images in [Deployment](#deployment) approved 2026-12-28 with [PR 28](https://github.com/jigneshvasoya/uno-game/pull/28)
+- **Requirements:** REQ-001 to REQ-009 and REQ-011 to REQ-013; REQ-010 is in [DES-004](../features/DES-004-card-themes.md)
 - **Decisions:** [ADR-006](../decisions/ADR-006-postgres-storage.md) (replaces [ADR-001](../decisions/ADR-001-sqlite-storage.md)), [ADR-002](../decisions/ADR-002-server-sent-events.md), [ADR-003](../decisions/ADR-003-react-client.md), [ADR-009](../decisions/ADR-009-name-and-password.md) (replaces [ADR-004](../decisions/ADR-004-name-and-pin.md)), [ADR-005](../decisions/ADR-005-gin-server.md), [ADR-008](../decisions/ADR-008-https-proxy.md)
 
 ## Overview

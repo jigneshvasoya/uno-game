@@ -1,7 +1,7 @@
 # TM-001: UNO game threat model
 
 - **Status:** Draft, for the project owner to review
-- **Checked:** 2026-12-28, at commit [`705cd71`](https://github.com/jigneshvasoya/uno-game/commit/705cd71aa71a82e03082c6fa4589f8c6c2b4569f), with passwords, sign-up approval and the admin area from [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31)
+- **Checked:** 2026-12-28, at commit [`ae3866e`](https://github.com/jigneshvasoya/uno-game/commit/ae3866ed2b909803b0ab9d2c3f7d4baed58736e3). It covers passwords, sign-up approval and the admin area from [PR 31](https://github.com/jigneshvasoya/uno-game/pull/31). The version numbers and release scripts from [PR 30](https://github.com/jigneshvasoya/uno-game/pull/30) run only on the owner's computer and add no route, port or stored data, so they bring no new threat.
 - **Maintained by:** `threat-model-agent`
 - **Design:** [DES-001](../../design/architecture/DES-001-system-architecture.md), [DES-005](../../design/features/DES-005-accounts-and-approval.md), [DES-006](../../design/features/DES-006-admin-area-and-features.md)
 
