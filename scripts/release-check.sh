@@ -7,8 +7,9 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 
 # A missing or reworded table must not look like one without problems.
-grep -qE '^\| REQ-[0-9]+-AC[0-9]+ ' design/traceability.md && grep -qE '^\| SEC-[0-9]+ ' security/risk-register.md ||
-  { echo "cannot read design/traceability.md or security/risk-register.md" >&2; exit 2; }
+if ! grep -qE '^\| REQ-[0-9]+-AC[0-9]+ ' design/traceability.md || ! grep -qE '^\| SEC-[0-9]+ ' security/risk-register.md; then
+  echo "cannot read design/traceability.md or security/risk-register.md" >&2; exit 2
+fi
 
 failed=0
 # check NAME PROBLEMS: passes when there are none.
