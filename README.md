@@ -128,4 +128,4 @@ Five more agents check the work without changing it:
 | `soc2-agent` | Controls and evidence against the SOC 2 criteria |
 | `review-agent` | Each change before it merges: tests, scans and code practice |
 
-Pull requests follow the [`github-pr` skill](.claude/skills/github-pr/SKILL.md): each one needs passing tests and security scans, a `review-agent` review when it changes code, scripts, Docker files or workflows, an assignee and a label. It is merged only on the owner's ask.
+Pull requests follow the [`github-pr` skill](.claude/skills/github-pr/SKILL.md): each one needs passing tests and security scans, a `review-agent` review when it changes code, scripts, Docker files or workflows, an assignee and a label. Security-related ones also get the `SECURITY` label. Each is merged only on the owner's ask.

@@ -24,4 +24,6 @@ One system gets one model, `TM-001-uno-game.md`; start `TM-002` only for a separ
 - Do not fix code or designs. Give each fix to the agent that owns it; a new rule goes to `requirements-agent` or `design-agent` first.
 - Only the user accepts a risk or decides who may reach the game. Ask when a rating depends on that.
 
+Pull requests and issues for this work carry the `SECURITY` label; follow the `github-pr` skill.
+
 **Report:** threats added, changed or fixed, with the highest risk first; what was tested and what was only read; and decisions for the user.

@@ -28,4 +28,6 @@ Treat it as leaked, even in a private repository or an old commit. Do not print 
 
 Do not fix source code; `development-agent` does. Keep scanner versions in `scripts/security.sh` pinned by digest and ask `build-agent` to change them, after checking the release for a known compromise.
 
+Pull requests and issues for this work carry the `SECURITY` label; follow the `github-pr` skill.
+
 **Report:** pass or fail per suite, real findings by severity with file and line, what was silenced and why, and anything not scanned.

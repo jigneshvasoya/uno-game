@@ -1,35 +1,34 @@
 # Static analysis report
 
-- **Scanned:** 2026-12-28, commit `b59d64f`, all 51 commits of its history
+- **Scanned:** 2026-12-28, the code of PR 23 and the full git history
 - **Kept by:** `static-analysis-agent`, with `scripts/security.sh secrets`, `code` and `deps`
 
 ## Result
 
-No secrets and no new code flaws. Ten known flaws in outdated Go modules can be reached by the code; they are tracked as SEC-013 in the [risk register](../risk-register.md), so the scans pass until they fall due: 2027-01-12 for the two Critical ones and 2027-01-27 for the rest.
+No secrets, no code flaws, and no known High or Critical flaws with a fix in the packages. Nothing in the code or packages is on the tracked list.
 
 | Tool | Checks | Result |
 |---|---|---|
 | gitleaks 8.30.1 | Secrets in history and files | None |
 | golangci-lint 2.16.0 with gosec | Go security and quality | Clean, with two reviewed exceptions |
 | Semgrep 1.190.0 | Go, TypeScript, React, Docker, Compose and workflows | Clean, with one reviewed exception |
-| govulncheck 1.11.0 | Go flaws the code can reach | 10, all in SEC-013 |
-| Trivy 0.77.0 | Go modules | 25 High or Critical, all in SEC-013 |
+| govulncheck 1.11.0 | Go flaws the code can reach | None |
+| Trivy 0.77.0 | Go modules | No High or Critical with a fix |
 | Trivy 0.77.0 | npm packages, with development ones | None |
 
-## Outdated Go modules (SEC-013)
+## Go modules updated (SEC-013)
 
-| Module | Has | Fixes all listed flaws | Reachable flaws | Why the risk is low today |
-|---|---|---|---|---|
-| `golang.org/x/net` | 0.42.0 | 0.64.0 | 5 | HTTP/2 code. The server speaks only HTTP/1.1. |
-| `github.com/quic-go/quic-go` | 0.54.0 | 0.59.1 | 2 | HTTP/3 code, which the server never starts |
-| `golang.org/x/text` | 0.27.0 | 0.41.0 | 2 | Reached through the database driver, not through player input |
-| `github.com/jackc/pgx/v5` | 5.7.6 | 5.9.2 | 1 | [GO-2026-5004](https://pkg.go.dev/vuln/GO-2026-5004), SQL injection in a query mode the code does not use |
-| `golang.org/x/crypto` | 0.40.0 | 0.55.0 | 0 | The flaws are in `ssh`, which is not in the program |
-| `golang.org/x/mod` | 0.25.0 | 0.40.0 | 0 | Used only by build tools, and not in the program |
+[PR 23](https://github.com/jigneshvasoya/uno-game/pull/23) moved these modules to versions without known High or Critical flaws. Ten of the flaws were in code the server could reach.
 
-Trivy rates two `pgx` flaws Critical (CVE-2026-33815 and CVE-2026-33816, memory safety). govulncheck finds no path from our code to them. `pgx` is still the first module to update, because it handles every query.
+| Module | From | To | Reachable flaws fixed |
+|---|---|---|---|
+| `golang.org/x/net` | 0.42.0 | 0.64.0 | 5 |
+| `github.com/quic-go/quic-go` | 0.54.0 | 0.59.1 | 2 |
+| `golang.org/x/text` | 0.27.0 | 0.44.0 | 2 |
+| `github.com/jackc/pgx/v5` | 5.7.6 | 5.9.2 | 1, plus two Critical ones with no path from our code |
+| `golang.org/x/crypto` | 0.40.0 | 0.60.0 | 0 |
 
-**Fix:** `development-agent` updates the modules and runs the full tests; then the matching lines leave [`known-vulnerabilities.txt`](../known-vulnerabilities.txt).
+`golang.org/x/mod` is no longer needed. The new versions need Go 1.26 or later; the image builds with 1.27.
 
 ## Reviewed exceptions
 

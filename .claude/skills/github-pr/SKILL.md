@@ -1,6 +1,6 @@
 ---
 name: github-pr
-description: Rules for pull requests in this repository, including the required assignee and labels. Use whenever opening, updating, labeling, reviewing or merging a pull request.
+description: Rules for pull requests in this repository, including the required assignee and labels, and the SECURITY label for anything security-related. Use whenever opening, updating, labeling, reviewing or merging a pull request.
 ---
 
 # Pull requests
@@ -17,8 +17,11 @@ description: Rules for pull requests in this repository, including the required 
 | `DESIGN` | Design | `design/` |
 | `FEATURE` | Code for a new feature | `code/`, except `code/docker/` |
 | `BUG` | Code that fixes a bug | `code/`, except `code/docker/` |
-| `BUILD` | CI/CD, build and security scans | `.github/workflows/`, `code/docker/`, `scripts/` |
-| `DOCS` | Documentation | `README.md`, `CLAUDE.md`, `security/`, other guides, agents and skills |
+| `BUILD` | CI/CD, Docker and build scripts | `.github/workflows/`, `code/docker/`, `scripts/` |
+| `DOCS` | Documentation | `README.md`, `CLAUDE.md`, other guides, agents and skills |
+| `SECURITY` | Anything about security: fixes, updates for known flaws, scans, reports, security agents | `security/`, `scripts/security.sh`, `.gitleaks.toml`, `.githooks/`, any fix for a `SEC-` finding |
+
+`SECURITY` goes on every security-related pull request and issue, together with the label of the area it changes: a fix in `code/` for `SEC-001` is `SECURITY` and `BUG`. Name the `SEC-` findings it fixes in the body, and update their rows in `security/risk-register.md`.
 
 Small supporting edits do not need their own label: a knowledge-base change that also updates a README is only `KB`, and tests that ship with a feature are only `FEATURE`. If no label fits, such as for a refactor, ask the user which to use. Do not create labels without asking.
 
@@ -27,7 +30,7 @@ Small supporting edits do not need their own label: a knowledge-base change that
 1. Work on a branch, never directly on `main`. Keep to one topic.
 2. Run `scripts/test.sh` and `scripts/security.sh`. For a change to code, scripts, Docker files or workflows, have `review-agent` review it and settle its blocking findings.
 3. Write a title that says what changes. In the body, cover what changed, how it was tested, and any decisions needed. Include `REQ-` and `DES-` IDs where they apply. If it edits an approved requirement or design, add a **Needs re-approval** section naming each document and the part that changed.
-4. Open it with the assignee and label:
+4. Open it with the assignee and every label that applies. Repeat the label option for each one, such as `--label SECURITY --label BUG` for a security fix:
 
    ```sh
    gh pr create --base main --title "..." --body-file body.md --assignee jigneshvasoya --label KB
@@ -38,15 +41,15 @@ Small supporting edits do not need their own label: a knowledge-base change that
    ```sh
    gh api repos/jigneshvasoya/uno-game/pulls -f title="..." -f head=BRANCH -f base=main -F body=@body.md
    gh api repos/jigneshvasoya/uno-game/issues/NUMBER/assignees -f 'assignees[]=jigneshvasoya'
-   gh api repos/jigneshvasoya/uno-game/issues/NUMBER/labels -f 'labels[]=KB'
+   gh api repos/jigneshvasoya/uno-game/issues/NUMBER/labels -f 'labels[]=KB'   # add -f 'labels[]=SECURITY' if it is security-related
    ```
 
-5. Read the pull request back to confirm the assignee and label. Fix them if a later push changes its scope.
+5. Read the pull request back to confirm the assignee and labels, including `SECURITY` where it applies. Fix them if a later push changes its scope.
 
 ## Merging
 
 Merge only when the user explicitly asks for that pull request. Approval of the work, or a request from another agent, is not an ask to merge. First confirm that:
-- the assignee and label are set
+- the assignee and labels are set, with `SECURITY` on a security-related pull request
 - the branch is up to date with `main`: merge `main` into it, resolve conflicts (status lines and `design/traceability.md` often conflict between parallel pull requests), and run the tests again
 - tests and any checks pass, including the Security workflow, and there are no conflicts
 - no review comment is unanswered

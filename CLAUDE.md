@@ -15,6 +15,7 @@ requirements -> design -> code -> build -> test. Each stage reads the approved o
 ## Security and review
 
 - `threat-model-agent`, `static-analysis-agent`, `image-scan-agent` and `soc2-agent` keep `security/` current; start at `security/README.md`. They report, and the agent that owns the files fixes.
+- Every security-related pull request and issue gets the `SECURITY` label.
 - Every finding goes in `security/risk-register.md`. Only the user accepts a risk.
 - `review-agent` reviews every pull request that changes code, scripts, Docker files or workflows before the user is asked to merge.
 - Never commit a secret or print one in a report. Turn on the gitleaks hook in each clone: `git config core.hooksPath .githooks`.
@@ -54,7 +55,7 @@ The project owner runs the stack on `jignesh-pc` (Ubuntu, arm64, Docker) from `~
 
 ## Pull requests
 
-Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one needs an assignee and a label. Never merge without the user's explicit ask, and ask again if a commit lands after they asked.
+Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one needs an assignee and a label, plus `SECURITY` when it is security-related. Never merge without the user's explicit ask, and ask again if a commit lands after they asked.
 
 ## Commands
 

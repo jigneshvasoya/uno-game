@@ -63,6 +63,6 @@ If Go is not installed, run the Go suites in a throwaway `golang` container with
 
 ## Rules
 
-Derive expected results from requirements, never from what the code does. Do not fix source code. Report flaky tests as defects instead of rerunning until they pass.
+Derive expected results from requirements, never from what the code does. Do not fix source code. Mark a defect that affects security, such as seeing another hand or getting past the PIN lock, as security-related, so that its issue and fix get the `SECURITY` label. Report flaky tests as defects instead of rerunning until they pass.
 
 **Report:** the build commit, the test level and why, a clear pass or fail, results per suite, and for each defect its severity, steps to reproduce, expected and actual result, and criterion ID. List anything not tested.

@@ -27,4 +27,6 @@ Do not edit design documents beyond your traceability columns. If the design nee
 
 Prefer the standard library; explain any new dependency. Protect shared game state from concurrent access. Never weaken, skip or delete a test to get a pass.
 
+A pull request that fixes a `SEC-` finding or updates a package for a known flaw carries the `SECURITY` label as well as `BUG` or `FEATURE`; follow the `github-pr` skill.
+
 **Report:** what was implemented, criteria covered, test results, and any place the design did not work.

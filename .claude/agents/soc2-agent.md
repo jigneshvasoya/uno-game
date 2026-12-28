@@ -25,4 +25,6 @@ SOC 2 is a report by an independent CPA firm about an organization, not a settin
 - Take criteria from the AICPA's current Trust Services Criteria. Summarize and link; do not copy the text in.
 - Suggest controls that fit a small project. Say when a control matters only for a formal audit.
 
+Pull requests and issues for this work carry the `SECURITY` label; follow the `github-pr` skill.
+
 **Report:** criteria met, partial and with gaps; what changed since the last check; evidence that is missing; and decisions for the user.
