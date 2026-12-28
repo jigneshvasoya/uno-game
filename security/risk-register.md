@@ -1,0 +1,31 @@
+# Risk register
+
+Every open security finding, whatever found it. Reports explain a finding; this list tracks it until it is fixed or accepted.
+
+- **Status:** `Open`, `In progress`, `Fixed` (with the commit or pull request) or `Accepted` (by the owner, with the date). Only the project owner accepts a risk.
+- **Source:** `Threat model`, `Static analysis`, `Image scan` or `SOC 2`. The agent for that source keeps the row current.
+- IDs are never reused. `SEC-001` to `SEC-016` are threats T1 to T16 in [TM-001](threat-model/TM-001-uno-game.md).
+
+| ID | Finding | Severity | Source | Fix belongs to | Status |
+|---|---|---|---|---|---|
+| SEC-001 | PIN lock bypassed by sign-ins sent at the same moment (T1) | High | Threat model | `development-agent` | Open |
+| SEC-002 | 20 wrong PINs block sign-in for everyone behind a proxy (T2) | High | Threat model | `build-agent` | Open |
+| SEC-003 | A stranger can hold the only table for 24 hours (T3) | High | Threat model | `requirements-agent` | Open |
+| SEC-004 | PINs and cookies travel over plain HTTP; port open to the local network (T4) | High | Threat model | `design-agent`, `build-agent` | Open |
+| SEC-005 | Unlimited account creation (T5) | Medium | Threat model | `design-agent` | Open |
+| SEC-006 | Unlimited event streams, no read timeout, limiter never forgets names (T6) | Medium | Threat model | `design-agent` | Open |
+| SEC-007 | A stolen PIN or session cannot be ended; PIN reset not built (T7) | Medium | Threat model | `development-agent` | Open |
+| SEC-008 | No security log (T8) | Medium | Threat model | `design-agent` | Open |
+| SEC-009 | No database backup (T9) | Medium | Threat model | `build-agent` | Open |
+| SEC-010 | One person can play several seats or farm the ranking (T10) | Medium | Threat model | `requirements-agent` | Open |
+| SEC-011 | A named player can be locked out for 15 minutes (T11) | Medium | Threat model | none | Accepted in [ADR-004](../design/decisions/ADR-004-name-and-pin.md), 2026-12-15 |
+| SEC-012 | PINs can be guessed offline from a stolen database copy (T12) | Low | Threat model | `build-agent` | Open |
+| SEC-013 | Go modules behind their fixed versions (T13); see the [static analysis report](static-analysis/report.md) | Low | Static analysis | `development-agent` | Open |
+| SEC-014 | App uses the database superuser; containers have no limits (T14) | Low | Threat model | `design-agent`, `build-agent` | Open |
+| SEC-015 | Look-alike names from other alphabets (T15) | Low | Threat model | `requirements-agent` | Open |
+| SEC-016 | No security headers (T16) | Low | Threat model | `design-agent` | Open |
+| SEC-017 | busybox flaw in the PostgreSQL base image; see the [image report](image-scans/report.md) | Low | Image scan | `build-agent` | Open |
+| SEC-018 | Base images pinned by tag, not digest, so a build can change without a commit | Low | Image scan | `build-agent` | Open |
+| SEC-019 | GitHub does not enforce reviews or checks on `main`; branch protection needs a paid plan or a public repository | Medium | SOC 2 | project owner | Open |
+| SEC-020 | No incident response, access, backup or data retention policy | Medium | SOC 2 | `soc2-agent`, project owner | Open |
+| SEC-021 | Test players from UAT runs are stored in the game's own database | Low | SOC 2 | `development-agent`, `build-agent` | Open |

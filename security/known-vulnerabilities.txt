@@ -1,0 +1,53 @@
+# Known flaws that scripts/security.sh does not fail on, so that a new flaw
+# stands out. Trivy and govulncheck both use this list.
+#
+# "Known" means tracked in security/risk-register.md, not accepted. Each line
+# needs an expiry of at most 90 days; after it, the scan fails again.
+# Remove a line as soon as its fix lands.
+
+# SEC-013: Go modules behind their fixed versions (code/go.mod).
+# github.com/jackc/pgx/v5 v5.7.6
+CVE-2026-33815 exp:2027-03-28
+CVE-2026-33816 exp:2027-03-28
+# github.com/quic-go/quic-go v0.54.0
+CVE-2025-59530 exp:2027-03-28
+# golang.org/x/crypto v0.40.0
+CVE-2025-47913 exp:2027-03-28
+CVE-2026-39828 exp:2027-03-28
+CVE-2026-39829 exp:2027-03-28
+CVE-2026-39830 exp:2027-03-28
+CVE-2026-39831 exp:2027-03-28
+CVE-2026-39832 exp:2027-03-28
+CVE-2026-39835 exp:2027-03-28
+CVE-2026-42508 exp:2027-03-28
+CVE-2026-46597 exp:2027-03-28
+CVE-2026-56854 exp:2027-03-28
+# golang.org/x/mod v0.25.0
+CVE-2026-56864 exp:2027-03-28
+CVE-2026-56865 exp:2027-03-28
+# golang.org/x/net v0.42.0
+CVE-2026-25681 exp:2027-03-28
+CVE-2026-27136 exp:2027-03-28
+CVE-2026-33814 exp:2027-03-28
+CVE-2026-39821 exp:2027-03-28
+CVE-2026-46600 exp:2027-03-28
+CVE-2026-78661 exp:2027-03-28
+CVE-2026-78669 exp:2027-03-28
+CVE-2026-97044 exp:2027-03-28
+# golang.org/x/text v0.27.0
+CVE-2026-56851 exp:2027-03-28
+CVE-2026-56852 exp:2027-03-28
+# The same modules, as govulncheck names the flaws our code can reach
+GO-2025-4233 exp:2027-03-28
+GO-2026-5004 exp:2027-03-28
+GO-2026-5676 exp:2027-03-28
+GO-2026-5970 exp:2027-03-28
+GO-2026-6603 exp:2027-03-28
+GO-2026-6611 exp:2027-03-28
+GO-2026-6612 exp:2027-03-28
+GO-2026-6617 exp:2027-03-28
+GO-2026-6629 exp:2027-03-28
+GO-2026-7052 exp:2027-03-28
+
+# SEC-017: busybox in the postgres:18-alpine image.
+CVE-2026-124747 exp:2027-03-28

@@ -1,0 +1,38 @@
+# Go checks run by scripts/security.sh code. Owned by static-analysis-agent.
+version: "2"
+linters:
+  default: standard        # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - gosec                # security rules (CWE-mapped)
+    - bodyclose            # unclosed HTTP response bodies
+    - errorlint            # errors compared without errors.Is or errors.As
+    - noctx                # requests and queries without a context
+    - rowserrcheck         # unchecked rows.Err
+    - sqlclosecheck        # unclosed rows and statements
+    - nolintlint           # every nolint names its linter and gives a reason
+  settings:
+    nolintlint:
+      require-specific: true
+    staticcheck:
+      checks: ["all", "-ST1000", "-ST1003", "-ST1016", "-ST1020", "-ST1021", "-ST1022", "-QF*"]
+  exclusions:
+    presets:
+      - std-error-handling # unchecked Close and similar
+    rules:
+      # Tests use fixed shuffles, local URLs and fixture files on purpose.
+      - path: _test\.go
+        linters: [gosec, noctx, bodyclose]
+      # Reviewed findings. Each needs a reason, here and in report.md.
+      # The health check only ever calls localhost, with a 3-second timeout.
+      - path: cmd/server/main\.go
+        text: "G704|Client\\)\\.Get must not be called"
+      # Secure is set whenever the request came over HTTPS, so that local play
+      # over plain HTTP works (DES-001). Plain HTTP itself is SEC-004.
+      - path: internal/server/auth\.go
+        text: "G124"
+formatters:
+  enable:
+    - gofmt
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

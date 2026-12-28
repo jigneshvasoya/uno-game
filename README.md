@@ -12,6 +12,7 @@ A multiplayer UNO game for the web: a Go server (Gin) with a React client, stori
 - [Design](#design)
 - [Code](#code)
 - [Build, run and test scripts](#build-run-and-test-scripts)
+- [Security](#security)
 - [Knowledge base](#knowledge-base)
 - [Agents and workflow](#agents-and-workflow)
 
@@ -34,6 +35,7 @@ Open <http://localhost:8080>. [`scripts/stack.sh`](scripts/README.md) wraps the 
 | [`design/`](design/README.md) | Designs, decision records, diagrams, traceability | `design-agent` |
 | [`code/`](code/README.md) | Go server, React client, Docker files and tests | `development-agent`, `build-agent`, `test-agent` |
 | [`scripts/`](scripts/README.md) | Build, run, stack and test scripts | `build-agent` |
+| [`security/`](security/README.md) | Threat model, scan reports, SOC 2 records, risk register | `threat-model-agent`, `static-analysis-agent`, `image-scan-agent`, `soc2-agent` |
 | [`knowledge-base/`](knowledge-base/README.md) | UNO rule sources, notes and the reference card deck | `kb-agent` |
 | [`.claude/agents/`](.claude/agents/) | Agent definitions | project owner |
 | [`.claude/skills/`](.claude/skills/) | Skills the agents use | `kb-agent` for knowledge-base skills, otherwise project owner |
@@ -68,8 +70,17 @@ The [code README](code/README.md) lists the configuration variables, such as `PO
 | `scripts/run.sh` | Run the server locally (`PORT`, default 8080; `DATABASE_URL` required) |
 | `scripts/stack.sh [up\|rebuild\|status\|logs\|down]` | Manage the Docker Compose stack |
 | `scripts/test.sh [unit\|smoke\|uat\|regression\|full]` | Run tests (default `full`). Set `TEST_DATABASE_URL` to include the store tests. |
+| `scripts/security.sh [secrets\|staged\|code\|deps\|image\|lint\|full]` | Run the security scans in Docker (default `full`) |
 
 Running without Docker needs Go (the version in [`code/docker/Dockerfile`](code/docker/Dockerfile)), Node for the client, and a PostgreSQL database. See the [scripts README](scripts/README.md) and the [tests README](code/tests/README.md).
+
+## Security
+
+[`security/`](security/README.md) holds the threat model, the latest scan reports, the SOC 2 control matrix and the [risk register](security/risk-register.md) of open findings. `scripts/security.sh` runs the scanners (gitleaks, golangci-lint with gosec, Semgrep, govulncheck, Trivy, hadolint), and the [Security workflow](.github/workflows/security.yml) runs them on every pull request. Turn on the hook that stops secrets from being committed once in each clone:
+
+```sh
+git config core.hooksPath .githooks
+```
 
 ## Knowledge base
 
@@ -101,5 +112,15 @@ flowchart LR
 1. Put a raw ask in `requirements/inbox/`.
 2. Have each agent do its stage, for example `Use the requirements-agent to process requirements/inbox/my-ask.md`.
 3. Review and approve the result before starting the next stage. Only the project owner approves.
+
+Five more agents check the work without changing it:
+
+| Agent | Checks |
+|---|---|
+| `threat-model-agent` | How the design and code could be attacked |
+| `static-analysis-agent` | Code, packages and git history, for flaws and secrets |
+| `image-scan-agent` | Docker images, Dockerfile and Compose settings |
+| `soc2-agent` | Controls and evidence against the SOC 2 criteria |
+| `review-agent` | Each change before it merges: tests, scans and code practice |
 
 Pull requests follow the [`github-pr` skill](.claude/skills/github-pr/SKILL.md): each one needs an assignee and a label, and is merged only on the owner's ask.

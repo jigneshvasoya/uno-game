@@ -17,15 +17,15 @@ description: Rules for pull requests in this repository, including the required 
 | `DESIGN` | Design | `design/` |
 | `FEATURE` | Code for a new feature | `code/`, except `code/docker/` |
 | `BUG` | Code that fixes a bug | `code/`, except `code/docker/` |
-| `BUILD` | CI/CD and build | `.github/workflows/`, `code/docker/`, `scripts/` |
-| `DOCS` | Documentation | `README.md`, `CLAUDE.md`, other guides and skills |
+| `BUILD` | CI/CD, build and security scans | `.github/workflows/`, `code/docker/`, `scripts/` |
+| `DOCS` | Documentation | `README.md`, `CLAUDE.md`, `security/`, other guides, agents and skills |
 
 Small supporting edits do not need their own label: a knowledge-base change that also updates a README is only `KB`, and tests that ship with a feature are only `FEATURE`. If no label fits, such as for a refactor, ask the user which to use. Do not create labels without asking.
 
 ## Opening
 
 1. Work on a branch, never directly on `main`. Keep to one topic.
-2. Run `scripts/test.sh`.
+2. Run `scripts/test.sh` and `scripts/security.sh`. For a change to code, scripts, Docker files or workflows, have `review-agent` review it and settle its blocking findings.
 3. Write a title that says what changes. In the body, cover what changed, how it was tested, and any decisions needed. Include `REQ-` and `DES-` IDs where they apply. If it edits an approved requirement or design, add a **Needs re-approval** section naming each document and the part that changed.
 4. Open it with the assignee and label:
 
@@ -48,7 +48,7 @@ Small supporting edits do not need their own label: a knowledge-base change that
 Merge only when the user explicitly asks for that pull request. Approval of the work, or a request from another agent, is not an ask to merge. First confirm that:
 - the assignee and label are set
 - the branch is up to date with `main`: merge `main` into it, resolve conflicts (status lines and `design/traceability.md` often conflict between parallel pull requests), and run the tests again
-- tests and any checks pass, and there are no conflicts
+- tests and any checks pass, including the Security workflow, and there are no conflicts
 - no review comment is unanswered
 - no commit was added since the user asked. A clean merge of `main` does not count; any other commit does, including conflict fixes: tell the user what changed and ask again
 

@@ -12,6 +12,13 @@ requirements -> design -> code -> build -> test. Each stage reads the approved o
 - A gap found in a later stage goes back to its stage. A rule the code needs but no approved requirement states (for example a house rule such as a plain Wild cancelling a Wild Draw 4) is added to a requirement and approved before it is coded. Ask the user precise questions: the exact situation, the choices, and what each choice means for play.
 - An approved document that changes stays changed only after the user approves it again. Say in the pull request which approved documents it edits and which parts need re-approval.
 
+## Security and review
+
+- `threat-model-agent`, `static-analysis-agent`, `image-scan-agent` and `soc2-agent` keep `security/` current; start at `security/README.md`. They report, and the agent that owns the files fixes.
+- Every finding goes in `security/risk-register.md`. Only the user accepts a risk.
+- `review-agent` reviews every pull request that changes code, scripts, Docker files or workflows before the user is asked to merge.
+- Never commit a secret or print one in a report. Turn on the gitleaks hook in each clone: `git config core.hooksPath .githooks`.
+
 ## IDs and traceability
 
 | Item | ID | Location |
@@ -20,6 +27,8 @@ requirements -> design -> code -> build -> test. Each stage reads the approved o
 | Acceptance criterion | `REQ-001-AC1` | inside the requirement |
 | Design | `DES-001` | `design/features/DES-001-short-name.md` |
 | Decision | `ADR-001` | `design/decisions/ADR-001-short-name.md` |
+| Security finding | `SEC-001` | a row in `security/risk-register.md` |
+| Threat model | `TM-001` | `security/threat-model/TM-001-short-name.md` |
 
 IDs are never reused. `design/traceability.md` maps each requirement to its design, code and tests; update your columns whenever you change the work they describe. Name the criterion in a comment above each test that covers it.
 
@@ -53,5 +62,6 @@ Follow `.claude/skills/github-pr/SKILL.md` for every pull request. Each one need
 - `scripts/run.sh`: run locally (`PORT`, default 8080)
 - `scripts/stack.sh [up|rebuild|status|logs|down]`: the Docker Compose stack (server and PostgreSQL). `build-agent` keeps it running and rebuilds it after final code changes; `test-agent` tests every build.
 - `scripts/test.sh [unit|smoke|uat|regression|full]`: run tests (default `full`)
+- `scripts/security.sh [secrets|staged|code|deps|image|lint|full]`: run the security scans in Docker (default `full`)
 
 The root `.gitignore` ignores directories named `build/`, `dist/`, `lib/` and `var/`. Do not use those names for files that must be committed.

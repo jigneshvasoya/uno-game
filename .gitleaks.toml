@@ -1,0 +1,19 @@
+# gitleaks configuration, read automatically from the repository root.
+# Scan with scripts/security.sh secrets. Owned by static-analysis-agent.
+title = "uno-game"
+
+# Keep every built-in rule.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "postgres-url-password"
+description = "PostgreSQL connection string with a password in it"
+regex = '''postgres(?:ql)?://[^:/\s'"@]+:([^@\s'"/]{4,})@'''
+secretGroup = 1
+keywords = ["postgres://", "postgresql://"]
+  # Placeholders, not passwords: shell or Compose variables, and example words.
+  [[rules.allowlists]]
+  description = "Variables and documentation placeholders"
+  regexTarget = "secret"
+  regexes = ['''^\$''', '''^(?i:pass|password|change-me)$''']
