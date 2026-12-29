@@ -29,7 +29,7 @@ The criteria are the AICPA's [2017 Trust Services Criteria, with revised points 
 | Data | Where | Protection | Kept |
 |---|---|---|---|
 | Player name | `players` | Public by design | As long as the site runs |
-| Password | `players.password_hash` | Argon2id hash. PINs from before passwords are deleted; two backups made before then keep their hashes until the clean-up (SEC-012). A temporary password ends after 3 days. | As long as the site runs |
+| Password | `players.password_hash` | Argon2id hash. PINs from before passwords are deleted, also from the backups. A temporary password ends after 3 days. | As long as the site runs |
 | Account state, and who is an admin | `players` | Shown only to admins and the player | As long as the site runs |
 | Mark of a sample user | `players.is_sample` | Shown only to admins | Until someone chooses a password for the account, or the sample users are turned off |
 | Admin activity: who changed what, with names | `admin_activity` | Shown only to admins | As long as the site runs, also after an account is declined |

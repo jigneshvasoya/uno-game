@@ -12,8 +12,3 @@
 zap:10035  false-positive  Strict-Transport-Security is left out for localhost on purpose, and check:header-hsts tests it with a domain name
 
 semgrep:cookie-missing-secure:code/internal/server/auth.go  false-positive  Secure is set whenever the request came over HTTPS, which check:cookie tests
-
-# Found by the threat model and other reviews. The report leaves out fixed and accepted ones.
-risk:A06  SEC-021  Test players in the game's own database
-risk:A07  SEC-012  Unused PINs can be guessed from a database copy
-risk:A04  SEC-012  Unused PINs are weakly protected in a database copy

@@ -6,22 +6,20 @@
 
 ## Result
 
-No open finding from the scan. Two Low ones from other reviews are left, and in the [risk register](../risk-register.md), which has their due dates.
+No open finding. The scan of this commit still names SEC-012 and SEC-021, which were closed later that day on the owner's computer: see the [risk register](../risk-register.md).
 
 | Category | Our own checks passed | Open findings |
 |---|---|---|
 | A01 Broken Access Control | 9 of 9 | none |
 | A02 Security Misconfiguration | 12 of 12 | none |
 | A03 Software Supply Chain Failures | 4 of 4 | none |
-| A04 Cryptographic Failures | 6 of 6 | SEC-012 |
+| A04 Cryptographic Failures | 6 of 6 | none |
 | A05 Injection | 3 of 3 | none |
-| A06 Insecure Design | 3 of 3 | SEC-021 |
-| A07 Authentication Failures | 7 of 7 | SEC-012 |
+| A06 Insecure Design | 3 of 3 | none |
+| A07 Authentication Failures | 7 of 7 | none |
 | A08 Software or Data Integrity Failures | 5 of 5 | none |
 | A09 Security Logging and Alerting Failures | 2 of 2 | none |
 | A10 Mishandling of Exceptional Conditions | 2 of 2 | none |
-
-The findings named here come from the threat model and other reviews. No scan can find them.
 
 ## Tools
 
